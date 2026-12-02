@@ -447,6 +447,94 @@ body:has(#uploadBar:not([hidden]):not([style*="display: none"]):not([style*="dis
   min-width: 0;
 }
 
+.notulensi-cols.notulensi-view > .notulensi-side {
+  display: none !important;
+}
+
+/* Mobile (< 960px): Stat, Summary Hub, & Panel Pilih selalu di atas Data Utama */
+@media (max-width: 959.98px) {
+  :is(
+    .osis-cols,
+    .agenda-cols,
+    .dokumen-cols,
+    .absensi-cols,
+    .ap-cols,
+    .angg-cols,
+    .keuangan-cols,
+    .tabungan-cols,
+    .uk-cols,
+    .info-cols,
+    .prof-cols,
+    .logs-cols,
+    .notif-cols,
+    .program-cols,
+    .akses-cols,
+    .notulensi-cols,
+    .poster-cols,
+    .tes-cols,
+    .ww-cols,
+    .hw-cols
+  ) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 14px;
+  }
+
+  :is(
+    .osis-cols > .osis-side,
+    .agenda-cols > .agenda-side,
+    .dokumen-cols > .dokumen-side,
+    .absensi-cols > .absensi-side,
+    .ap-cols > .ap-side,
+    .angg-cols > .angg-side,
+    .keuangan-cols > .keuangan-side,
+    .tabungan-cols > .tabungan-side,
+    .uk-cols > .uk-side,
+    .info-cols > .info-side,
+    .prof-cols > .prof-side,
+    .logs-cols > .logs-side,
+    .notif-cols > .notif-side,
+    .program-cols > .program-side,
+    .akses-cols > .akses-side,
+    .notulensi-cols > .notulensi-side,
+    .poster-cols > .poster-side,
+    .tes-cols > .tes-side,
+    .ww-cols > .ww-side,
+    .hw-cols > .hw-side
+  ) {
+    order: 1 !important;
+  }
+
+  :is(
+    .osis-cols > .osis-main,
+    .agenda-cols > .agenda-main,
+    .dokumen-cols > .dokumen-main,
+    .absensi-cols > .absensi-main,
+    .ap-cols > .ap-main,
+    .angg-cols > .angg-main,
+    .keuangan-cols > .keuangan-main,
+    .tabungan-cols > .tabungan-main,
+    .uk-cols > .uk-main,
+    .info-cols > .info-main,
+    .prof-cols > .prof-main,
+    .logs-cols > .logs-main,
+    .notif-cols > .notif-main,
+    .program-cols > .program-main,
+    .akses-cols > .akses-main,
+    .notulensi-cols > .notulensi-main,
+    .poster-cols > .poster-main,
+    .tes-cols > .tes-main,
+    .ww-cols > .ww-main,
+    .hw-cols > .hw-main
+  ) {
+    order: 2 !important;
+  }
+
+  [class$="-side"] :is(.tb-roster-list, .uk-roster-list) {
+    max-height: 240px;
+  }
+}
+
 @media (min-width: 960px) {
   :is(
     .osis-cols,
