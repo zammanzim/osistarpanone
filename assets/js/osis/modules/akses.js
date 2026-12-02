@@ -15,6 +15,7 @@ const Akses = {
         ["tabungan", "Tabungan"],
         ["uang-kas", "Uang Kas"],
         ["keuangan", "Keuangan"],
+        ["kalender", "Kalender"],
         ["agenda", "Agenda"],
         ["dokumen", "Dokumen"],
         ["poster", "Poster"],
@@ -151,6 +152,36 @@ const Akses = {
     render() {
         const wrap = document.getElementById("aksesWrap");
         if (!wrap) return;
+        const all = Akses.rows || [];
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        setTxt("aksStatTotal", all.length);
+        setTxt("aksStatSuper", all.filter(r => r.is_super).length);
+        setTxt("aksStatAktif", all.filter(r => r.is_super || (Array.isArray(r.halaman) && r.halaman.length > 0)).length);
+        setTxt("aksStatModul", Akses.HALAMAN_OSIS.length + Akses.HALAMAN_WEB.length);
+
+        const sideAng = document.getElementById("aksesSideAngList");
+        const selAng = document.getElementById("aksesFilterAng");
+        if (sideAng && selAng) {
+            const cur = String(selAng.value || "");
+            const opts = Array.from(selAng.options || []);
+            sideAng.innerHTML = opts.map(op => {
+                const v = String(op.value || "");
+                return `<button type="button" class="osis-side-pill${v === cur ? " active" : ""}" data-ang="${escapeHtml(v)}">` +
+                    `<span class="sp-l"><i class="fa-solid ${v ? "fa-graduation-cap" : "fa-layer-group"}"></i> ${escapeHtml(op.textContent || "Semua")}</span>` +
+                    `</button>`;
+            }).join("") +
+            `<a class="osis-side-pill" href="users"><span class="sp-l"><i class="fa-solid fa-user-gear"></i> Kelola Akun OSIS</span><i class="fa-solid fa-arrow-right" style="font-size:0.7rem;color:var(--gray)"></i></a>`;
+            if (!sideAng.dataset.bound) {
+                sideAng.dataset.bound = "1";
+                sideAng.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-ang]");
+                    if (!btn) return;
+                    selAng.value = btn.getAttribute("data-ang") || "";
+                    try { window.Dropdown?.segarkanSemua?.(); } catch {}
+                    selAng.dispatchEvent(new Event("change", { bubbles: true }));
+                });
+            }
+        }
         if (!Akses.rows.length) {
             wrap.innerHTML = `<div class="pesan-empty"><i class="fa-solid fa-users"></i> Belum ada user OSIS.</div>`;
             return;

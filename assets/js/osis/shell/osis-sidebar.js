@@ -1,30 +1,53 @@
 // =========================================================================
-// OSIS SIDEBAR - drawer kiri (folder /osis/*). Disuntik otomatis.
-// CONFIG PUSAT: susunan menu disimpan di server (tabel site_content) dan
-// berlaku untuk SEMUA user. Yang bisa mengatur (tombol "Atur Menu") hanya
-// super_admin + pemegang hak kelola "Site". User biasa hanya melihat.
-// Tambah/hapus/edit/geser urutan lewat mode Atur, tersimpan ke server.
-// Offline: tampil cache terakhir / menu bawaan.
-// Dev: ubah DEFAULT_MENU kalau halaman baru dibikin permanen.
+// OSIS SIDEBAR - navigasi kiri internal (folder /osis/*). Disuntik otomatis.
+// - "Quiet List, Loud Active" + Collapsible Grup + Mini Rail Desktop (72px)
+// - Quick Search (/) + Pin Favorit Pribadi per pengurus (localStorage)
+// - User Dock bawah (Profil, Beranda, Pengaturan, Mode Atur Menu)
+// - Config pusat susunan menu di server (tabel site_content, kunci sidebar_menu)
 // =========================================================================
+
+try {
+  if (localStorage.getItem("osis_sidebar_collapsed") === "1") {
+    document.documentElement.classList.add("osis-side-rail");
+  }
+} catch (e) {}
 
 const OsisSidebar = {
   // Kunci config di site_content untuk area ini.
   KUNCI: "sidebar_menu",
   // Ingatan posisi scroll sidebar (sessionStorage, per tab).
   KUNCI_SCROLL: "osis_sidebar_scroll",
+  // Ingatan mode lipat rail desktop & akordeon grup & pin favorit pribadi.
+  KUNCI_RAIL: "osis_sidebar_collapsed",
+  KUNCI_CLOSED_GRUP: "osis_side_closed_groups",
+  KUNCI_PINS_PREFIX: "osis_side_pins_v1_",
+  MAX_PINS: 6,
 
-  // Urutan tampil = urutan array. Item segrup wajib berurutan; header teks
-  // muncul otomatis tiap nilai "grup" berubah (mis. Umum / Sekretaris).
-  // grup "" di paling atas tampil sebagai kartu unggulan (Dashboard).
-  // populer: true = ikut tampil di grid 2 kolom "Menu Populer" + tetap di grupnya.
-  POPULER_DEFAULT: ["agenda", "tabungan", "program-bulanan", "uang-kas"],
+  // Seed bawaan Pin Favorit pribadi bila pengurus belum pernah mengatur sendiri.
+  POPULER_DEFAULT: ["kalender", "agenda", "program-bulanan", "tabungan", "uang-kas"],
+
+  // Peta migrasi halus dari grup lama "Umum" ke 3 grup baru yang lebih ringkas.
+  LEGACY_UMUM_MAP: {
+    kalender: "Utama",
+    agenda: "Utama",
+    informasi: "Utama",
+    anggota: "Utama",
+    "program-bulanan": "Proker & Media",
+    "program-tahunan": "Proker & Media",
+    poster: "Proker & Media",
+    wawancara: "Rekrutmen & Tes",
+    "hasil-wawancara": "Rekrutmen & Tes",
+    tes: "Rekrutmen & Tes",
+  },
 
   GRUP_META: {
-    umum: { icon: "fa-solid fa-compass", warna: "#e11d2e", bg: "#ffe8ea", fg: "#9f1239" },
-    sekretaris: { icon: "fa-solid fa-folder-open", warna: "#2563eb", bg: "#dbeafe", fg: "#1d4ed8" },
-    bendahara: { icon: "fa-solid fa-coins", warna: "#1a7f37", bg: "#dcfce7", fg: "#166534" },
-    "super admin": { icon: "fa-solid fa-crown", warna: "#ffd11a", bg: "#1a1314", fg: "#ffd11a" },
+    utama: { icon: "fa-solid fa-compass", warna: "#e11d2e", bg: "#ffe8ea", fg: "#9f1239", darkBg: "#34161e", darkFg: "#ff8c99" },
+    umum: { icon: "fa-solid fa-compass", warna: "#e11d2e", bg: "#ffe8ea", fg: "#9f1239", darkBg: "#34161e", darkFg: "#ff8c99" },
+    "proker & media": { icon: "fa-solid fa-rocket", warna: "#ea580c", bg: "#ffedd5", fg: "#c2410c", darkBg: "#331f12", darkFg: "#ffaf66" },
+    "rekrutmen & tes": { icon: "fa-solid fa-clipboard-check", warna: "#7c3aed", bg: "#ede9fe", fg: "#6d28d9", darkBg: "#261a3b", darkFg: "#c4a5ff" },
+    sekretaris: { icon: "fa-solid fa-folder-open", warna: "#2563eb", bg: "#dbeafe", fg: "#1d4ed8", darkBg: "#14243d", darkFg: "#8ab8ff" },
+    bendahara: { icon: "fa-solid fa-coins", warna: "#1a7f37", bg: "#dcfce7", fg: "#166534", darkBg: "#122d1f", darkFg: "#7ce8a8" },
+    "super admin": { icon: "fa-solid fa-crown", warna: "#ffd11a", bg: "#1a1314", fg: "#ffd11a", darkBg: "#2a2112", darkFg: "#ffd666" },
   },
 
   grupMeta(grup) {
@@ -35,24 +58,26 @@ const OsisSidebar = {
         warna: "#f59e0b",
         bg: "#f5efea",
         fg: "#1a1314",
+        darkBg: "#252227",
+        darkFg: "#f4efe9",
       }
     );
   },
 
   DEFAULT_MENU: [
     { href: "index", label: "Dashboard", icon: "fa-solid fa-grip", grup: "", populer: false },
-    { href: "agenda", label: "Agenda", icon: "fa-solid fa-calendar-days", grup: "Umum", populer: true },
-    { href: "anggota", label: "Anggota", icon: "fa-solid fa-users", grup: "Umum", populer: false },
-    { href: "informasi", label: "Informasi", icon: "fa-solid fa-bullhorn", grup: "Umum", populer: false },
-    { href: "wawancara", label: "Wawancara", icon: "fa-solid fa-comments", grup: "Umum", populer: false },
-    { href: "hasil-wawancara", label: "Hasil Wawancara", icon: "fa-solid fa-square-poll-vertical", grup: "Umum", populer: false },
-    { href: "tes", label: "Tes & Kuis", icon: "fa-solid fa-clipboard-question", grup: "Umum", populer: false },
-    { href: "program-bulanan", label: "Program Bulanan", icon: "fa-solid fa-calendar-days", grup: "Umum", populer: true },
-    { href: "program-tahunan", label: "Program Tahunan", icon: "fa-solid fa-calendar", grup: "Umum", populer: false },
-    { href: "poster", label: "Poster", icon: "fa-solid fa-newspaper", grup: "Umum", populer: false },
-    { href: "profil", label: "Profil Saya", icon: "fa-solid fa-circle-user", grup: "Umum", populer: false },
-    { href: "../pengaturan?from=osis", label: "Pengaturan", icon: "fa-solid fa-sliders", grup: "Umum", populer: false },
+    { href: "kalender", label: "Kalender", icon: "fa-solid fa-calendar-check", grup: "Utama", populer: true },
+    { href: "agenda", label: "Agenda", icon: "fa-solid fa-calendar-days", grup: "Utama", populer: true },
+    { href: "informasi", label: "Informasi", icon: "fa-solid fa-bullhorn", grup: "Utama", populer: false },
+    { href: "anggota", label: "Anggota", icon: "fa-solid fa-users", grup: "Utama", populer: false },
+    { href: "program-bulanan", label: "Program Bulanan", icon: "fa-solid fa-calendar-week", grup: "Proker & Media", populer: true },
+    { href: "program-tahunan", label: "Program Tahunan", icon: "fa-solid fa-calendar", grup: "Proker & Media", populer: false },
+    { href: "poster", label: "Poster", icon: "fa-solid fa-newspaper", grup: "Proker & Media", populer: false },
+    { href: "wawancara", label: "Wawancara", icon: "fa-solid fa-comments", grup: "Rekrutmen & Tes", populer: false },
+    { href: "hasil-wawancara", label: "Hasil Wawancara", icon: "fa-solid fa-square-poll-vertical", grup: "Rekrutmen & Tes", populer: false },
+    { href: "tes", label: "Tes & Kuis", icon: "fa-solid fa-clipboard-question", grup: "Rekrutmen & Tes", populer: false },
     { href: "absensi", label: "Absensi", icon: "fa-solid fa-clipboard-user", grup: "Sekretaris", populer: false },
+    { href: "absensi-panitia", label: "Absen Panitia", icon: "fa-solid fa-user-check", grup: "Sekretaris", populer: false },
     { href: "notulensi", label: "Notulensi", icon: "fa-solid fa-clipboard-list", grup: "Sekretaris", populer: false },
     { href: "dokumen", label: "Dokumen", icon: "fa-solid fa-folder-open", grup: "Sekretaris", populer: false },
     { href: "keuangan", label: "Keuangan", icon: "fa-solid fa-wallet", grup: "Bendahara", populer: false },
@@ -69,9 +94,11 @@ const OsisSidebar = {
     ["index", "Dashboard", "fa-solid fa-grip"],
     ["anggota", "Anggota", "fa-solid fa-users"],
     ["absensi", "Absensi", "fa-solid fa-clipboard-user"],
+    ["absensi-panitia", "Absen Panitia", "fa-solid fa-user-check"],
     ["tabungan", "Tabungan", "fa-solid fa-piggy-bank"],
     ["uang-kas", "Uang Kas", "fa-solid fa-coins"],
     ["keuangan", "Keuangan", "fa-solid fa-wallet"],
+    ["kalender", "Kalender", "fa-solid fa-calendar-check"],
     ["agenda", "Agenda", "fa-solid fa-calendar-days"],
     ["dokumen", "Dokumen", "fa-solid fa-folder-open"],
     ["poster", "Poster", "fa-solid fa-newspaper"],
@@ -81,7 +108,7 @@ const OsisSidebar = {
     ["hasil-wawancara", "Hasil Wawancara", "fa-solid fa-square-poll-vertical"],
     ["tes", "Tes & Kuis", "fa-solid fa-clipboard-question"],
     ["program-tahunan", "Program Tahunan", "fa-solid fa-calendar"],
-    ["program-bulanan", "Program Bulanan", "fa-solid fa-calendar-days"],
+    ["program-bulanan", "Program Bulanan", "fa-solid fa-calendar-week"],
     ["profil", "Profil Saya", "fa-solid fa-circle-user"],
     ["akses", "Akses", "fa-solid fa-key", "super"],
     ["users", "Akun OSIS", "fa-solid fa-user-gear", "super"],
@@ -93,33 +120,41 @@ const OsisSidebar = {
   // bisa dipakai buat isi kolom "Ikon" di form tambah/edit.
   ICONS: [
     "fa-solid fa-grip",
-    "fa-solid fa-house",
+    "fa-solid fa-compass",
+    "fa-solid fa-rocket",
     "fa-solid fa-users",
-    "fa-solid fa-user",
+    "fa-solid fa-bullhorn",
+    "fa-solid fa-calendar-check",
+    "fa-solid fa-calendar-days",
+    "fa-solid fa-calendar-week",
+    "fa-solid fa-calendar",
     "fa-solid fa-clipboard-user",
+    "fa-solid fa-user-check",
     "fa-solid fa-clipboard-list",
     "fa-solid fa-clipboard-check",
     "fa-solid fa-clipboard-question",
+    "fa-solid fa-comments",
+    "fa-solid fa-square-poll-vertical",
     "fa-solid fa-piggy-bank",
     "fa-solid fa-coins",
     "fa-solid fa-wallet",
-    "fa-solid fa-calendar-days",
-    "fa-solid fa-calendar",
     "fa-solid fa-folder-open",
     "fa-solid fa-newspaper",
     "fa-solid fa-file-lines",
     "fa-solid fa-list-check",
-    "fa-solid fa-star-half-stroke",
     "fa-solid fa-key",
-    "fa-solid fa-gear",
-    "fa-solid fa-link",
+    "fa-solid fa-user-gear",
+    "fa-solid fa-clock-rotate-left",
     "fa-solid fa-paper-plane",
     "fa-solid fa-bell",
+    "fa-solid fa-link",
   ],
 
   // Config dari server (null = belum dimuat / tidak ada -> pakai bawaan).
   serverMenu: null,
   _scrollAwal: null, // posisi scroll sidebar yang mau dipulihkan (sekali pas load)
+  searchQuery: "",
+  _grupAktifDibuka: false,
   editMode: false,
   editIndex: -1, // -1 = tambah baru, >=0 = lagi edit item ke-N
   draft: null, // draf mode atur (disimpan ke server pas pencet "Selesai")
@@ -146,7 +181,21 @@ const OsisSidebar = {
   _aksesLokal() {
     try {
       if (typeof OsisAuth !== "undefined" && OsisAuth.getAkses) return OsisAuth.getAkses();
-      return JSON.parse(localStorage.getItem("osis_akses") || "null");
+      const a = JSON.parse(localStorage.getItem("osis_akses") || "null");
+      if (a && a.super) {
+        const sim = JSON.parse(sessionStorage.getItem("osis_simulasi") || "null");
+        if (sim && sim.aktif) {
+          return {
+            ...a,
+            super: false,
+            lintas_angkatan: false,
+            halaman: sim.mode === "custom" && Array.isArray(sim.halaman) ? sim.halaman : [],
+            angkatan_id: sim.angkatan_id || a.angkatan_id || null,
+            angkatan: sim.angkatan || a.angkatan || "",
+          };
+        }
+      }
+      return a;
     } catch (e) {
       return null;
     }
@@ -201,7 +250,7 @@ const OsisSidebar = {
     };
   },
 
-  // Normalisasi array menu; fallback isi populer bawaan kalau data lama belum punya field "populer".
+  // Normalisasi array menu; fallback isi populer bawaan & auto-upgrade grup "Umum" lama.
   normalisasiDaftar(rawArr) {
     if (!Array.isArray(rawArr)) return [];
     const punyaPopuler = rawArr.some(
@@ -211,7 +260,7 @@ const OsisSidebar = {
         !Array.isArray(x) &&
         Object.prototype.hasOwnProperty.call(x, "populer"),
     );
-    const items = rawArr
+    let items = rawArr
       .map((x) => OsisSidebar.normalizeItem(x))
       .filter((x) => x.href && x.label);
     if (!punyaPopuler) {
@@ -220,6 +269,71 @@ const OsisSidebar = {
           it.populer = true;
         }
       });
+    }
+    if (items.length && !items.some((it) => OsisSidebar.slugHref(it.href) === "kalender")) {
+      const idxAg = items.findIndex((it) => OsisSidebar.slugHref(it.href) === "agenda");
+      const entriKal = {
+        href: "kalender",
+        label: "Kalender",
+        icon: "fa-solid fa-calendar-check",
+        super: false,
+        grup: idxAg >= 0 ? items[idxAg].grup || "Utama" : "Utama",
+        populer: true,
+      };
+      if (idxAg >= 0) items.splice(idxAg, 0, entriKal);
+      else items.push(entriKal);
+    }
+    if (items.length && !items.some((it) => OsisSidebar.slugHref(it.href) === "absensi-panitia")) {
+      const idxAbs = items.findIndex((it) => OsisSidebar.slugHref(it.href) === "absensi");
+      const entriAp = {
+        href: "absensi-panitia",
+        label: "Absen Panitia",
+        icon: "fa-solid fa-user-check",
+        super: false,
+        grup: idxAbs >= 0 ? items[idxAbs].grup || "Sekretaris" : "Sekretaris",
+        populer: false,
+      };
+      if (idxAbs >= 0) items.splice(idxAbs + 1, 0, entriAp);
+      else items.push(entriAp);
+    }
+
+    // Migrasi halus bila cache/DB masih menyimpan grup tunggal "Umum" lama.
+    const adaUmumLama = items.some((it) => String(it.grup || "").trim().toLowerCase() === "umum");
+    const sudahGrupBaru = items.some((it) =>
+      ["utama", "proker & media", "rekrutmen & tes"].includes(String(it.grup || "").trim().toLowerCase()),
+    );
+    if (adaUmumLama && !sudahGrupBaru) {
+      items = items.filter((it) => {
+        const sl = OsisSidebar.slugHref(it.href);
+        return sl !== "profil" && sl !== "pengaturan";
+      });
+      items.forEach((it) => {
+        if (String(it.grup || "").trim().toLowerCase() === "umum") {
+          const sl = OsisSidebar.slugHref(it.href);
+          it.grup = OsisSidebar.LEGACY_UMUM_MAP[sl] || "Utama";
+        }
+      });
+      const prioGrup = ["", "utama", "proker & media", "rekrutmen & tes", "sekretaris", "bendahara"];
+      const urutanGrup = [];
+      prioGrup.forEach((g) => {
+        const hit = items.find((m) => String(m.grup || "").trim().toLowerCase() === g);
+        if (hit) urutanGrup.push(String(hit.grup || "").trim());
+      });
+      items.forEach((m) => {
+        const g = String(m.grup || "").trim();
+        if (g.toLowerCase() !== "super admin" && !urutanGrup.includes(g)) urutanGrup.push(g);
+      });
+      const hitSuper = items.find((m) => String(m.grup || "").trim().toLowerCase() === "super admin");
+      if (hitSuper && !urutanGrup.includes(String(hitSuper.grup || "").trim())) {
+        urutanGrup.push(String(hitSuper.grup || "").trim());
+      }
+      const rapi = [];
+      urutanGrup.forEach((g) => {
+        items.forEach((m) => {
+          if (String(m.grup || "").trim() === g) rapi.push(m);
+        });
+      });
+      items = rapi;
     }
     return items;
   },
@@ -288,13 +402,12 @@ const OsisSidebar = {
   perbaruiUndo() {
     const btn = document.getElementById("osisSideUndo");
     if (!btn) return;
-    btn.style.display = OsisSidebar.editMode ? "" : "none";
     btn.disabled = !OsisSidebar._undo || !OsisSidebar._undo.length;
   },
 
-  // Tandai tombol "Selesai" kalau draf belum disimpan (titik kuning).
+  // Tandai tombol "Simpan" kalau draf belum disimpan (titik kuning).
   tandaiKotor() {
-    const btn = document.getElementById("osisSideAtur");
+    const btn = document.getElementById("osisSideSimpan") || document.getElementById("osisSideAtur");
     if (!btn) return;
     const kotor =
       OsisSidebar.editMode &&
@@ -451,6 +564,7 @@ const OsisSidebar = {
   },
 
   // Entri super (mis. Akses) cuma tampil untuk super_admin.
+  // Profil & Pengaturan dikeluarkan dari list tengah karena sudah ada di User Dock bawah.
   menuTampil() {
     let superUser = false;
     try {
@@ -462,7 +576,335 @@ const OsisSidebar = {
         superUser = !!(u && u.mode === "osis" && a && a.super);
       }
     } catch (e) {}
-    return OsisSidebar.getMenu().filter((m) => !m.super || superUser);
+    return OsisSidebar.getMenu().filter((m) => {
+      if (m.super && !superUser) return false;
+      const sl = OsisSidebar.slugHref(m.href);
+      if (sl === "profil" || sl === "pengaturan") return false;
+      return true;
+    });
+  },
+
+  // ---- Mode Mini Rail Desktop (280px <-> 72px) ----
+  isCollapsed() {
+    try {
+      return localStorage.getItem(OsisSidebar.KUNCI_RAIL) === "1";
+    } catch (e) {
+      return false;
+    }
+  },
+
+  isRailDesktop() {
+    return (
+      typeof window !== "undefined" &&
+      window.innerWidth >= 900 &&
+      !OsisSidebar.editMode &&
+      OsisSidebar.isCollapsed()
+    );
+  },
+
+  setCollapsed(val) {
+    const on = !!val;
+    try {
+      localStorage.setItem(OsisSidebar.KUNCI_RAIL, on ? "1" : "0");
+    } catch (e) {}
+    OsisSidebar.sembunyiTip();
+    OsisSidebar.terapkanMode();
+    OsisSidebar.perbaruiTombolCollapse();
+  },
+
+  toggleCollapse() {
+    if (OsisSidebar.editMode) return;
+    OsisSidebar.setCollapsed(!OsisSidebar.isCollapsed());
+  },
+
+  perbaruiTombolCollapse() {
+    const btn = document.getElementById("osisSideCollapse");
+    if (!btn) return;
+    const rail = OsisSidebar.isCollapsed();
+    const lbl = rail ? "Lebarkan Sidebar [" : "Kecilkan Sidebar [";
+    btn.title = lbl;
+    btn.setAttribute("aria-label", lbl);
+    btn.setAttribute("data-tip", rail ? "Lebarkan Sidebar" : "");
+    const ico = btn.querySelector("i");
+    if (ico) {
+      ico.className = rail ? "fa-solid fa-angles-right" : "fa-solid fa-angles-left";
+    }
+  },
+
+  // ---- Collapsible Grup (Accordion) ----
+  getClosedGroups() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(OsisSidebar.KUNCI_CLOSED_GRUP) || "[]");
+      if (Array.isArray(raw)) {
+        return new Set(raw.map((x) => String(x || "").trim().toLowerCase()).filter(Boolean));
+      }
+    } catch (e) {}
+    return new Set();
+  },
+
+  simpanClosedGroups(setObj) {
+    try {
+      localStorage.setItem(OsisSidebar.KUNCI_CLOSED_GRUP, JSON.stringify([...setObj]));
+    } catch (e) {}
+  },
+
+  pastikanGrupAktifBuka(items) {
+    if (OsisSidebar._grupAktifDibuka) return;
+    OsisSidebar._grupAktifDibuka = true;
+    const cur = OsisSidebar.halamanAktif();
+    const hit = (items || []).find((m) => OsisSidebar.slugHref(m.href) === cur);
+    const g = hit ? String(hit.grup || "").trim().toLowerCase() : "";
+    if (!g) return;
+    const closed = OsisSidebar.getClosedGroups();
+    if (closed.has(g)) {
+      closed.delete(g);
+      OsisSidebar.simpanClosedGroups(closed);
+    }
+  },
+
+  toggleGrup(namaGrup) {
+    if (OsisSidebar.searchQuery.trim()) return;
+    const k = String(namaGrup || "").trim().toLowerCase();
+    if (!k) return;
+    const closed = OsisSidebar.getClosedGroups();
+    const jadiTutup = !closed.has(k);
+    if (jadiTutup) closed.add(k);
+    else closed.delete(k);
+    OsisSidebar.simpanClosedGroups(closed);
+    const nav = document.getElementById("osisSideNav");
+    if (!nav) return;
+    nav.querySelectorAll(".osis-side-group").forEach((sec) => {
+      if (String(sec.dataset.grup || "").trim().toLowerCase() === k) {
+        sec.classList.toggle("is-closed", jadiTutup);
+        const btn = sec.querySelector(".osis-side-sec");
+        if (btn) btn.setAttribute("aria-expanded", jadiTutup ? "false" : "true");
+      }
+    });
+  },
+
+  // ---- Pin Favorit Pribadi per Pengurus (localStorage) ----
+  pinKey() {
+    const id = OsisSidebar.uid();
+    return OsisSidebar.KUNCI_PINS_PREFIX + (id ? String(id) : "anon");
+  },
+
+  getPinSlugs(availItems) {
+    const items = Array.isArray(availItems) ? availItems : OsisSidebar.menuTampil();
+    const validSet = new Set(items.map((m) => OsisSidebar.slugHref(m.href)).filter(Boolean));
+    try {
+      const raw = localStorage.getItem(OsisSidebar.pinKey());
+      if (raw !== null) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          const out = [];
+          arr.forEach((s) => {
+            const k = String(s || "").trim().toLowerCase();
+            if (k && k !== "index" && validSet.has(k) && !out.includes(k)) out.push(k);
+          });
+          return out.slice(0, OsisSidebar.MAX_PINS);
+        }
+      }
+    } catch (e) {}
+    const seed = [];
+    items.forEach((m) => {
+      const sl = OsisSidebar.slugHref(m.href);
+      if (m.populer && sl && sl !== "index" && !seed.includes(sl)) seed.push(sl);
+    });
+    return seed.slice(0, 5);
+  },
+
+  togglePin(slug) {
+    const sl = String(slug || "").trim().toLowerCase();
+    if (!sl || sl === "index") return;
+    const avail = OsisSidebar.menuTampil();
+    const cur = OsisSidebar.getPinSlugs(avail);
+    const idx = cur.indexOf(sl);
+    let dipasang = false;
+    if (idx >= 0) {
+      cur.splice(idx, 1);
+    } else {
+      if (cur.length >= OsisSidebar.MAX_PINS) {
+        if (typeof showToast === "function") {
+          showToast("Favorit penuh (maks " + OsisSidebar.MAX_PINS + " menu). Lepas satu dulu.", "info");
+        }
+        return;
+      }
+      cur.push(sl);
+      dipasang = true;
+    }
+    try {
+      localStorage.setItem(OsisSidebar.pinKey(), JSON.stringify(cur));
+    } catch (e) {}
+    OsisSidebar.sembunyiTip();
+    OsisSidebar.renderPins(avail);
+    const nav = document.getElementById("osisSideNav");
+    if (nav) {
+      nav.querySelectorAll(".side-pin-btn").forEach((b) => {
+        if (String(b.dataset.pin || "").toLowerCase() === sl) {
+          b.classList.toggle("pinned", dipasang);
+          const ttl = dipasang ? "Lepas dari Favorit" : "Sematkan ke Favorit";
+          b.title = ttl;
+          b.setAttribute("aria-label", ttl);
+        }
+      });
+    }
+    if (typeof showToast === "function") {
+      showToast(dipasang ? "Disematkan ke Favorit." : "Dilepas dari Favorit.", dipasang ? "success" : "info");
+    }
+  },
+
+  renderPins(availItems) {
+    try {
+      window.dispatchEvent(new CustomEvent("osis:sidebar-menu", { detail: availItems || null }));
+    } catch (e) {}
+    const wrap = document.getElementById("osisSidePinWrap");
+    if (!wrap) return;
+    if (OsisSidebar.editMode || OsisSidebar.searchQuery.trim()) {
+      wrap.hidden = true;
+      wrap.innerHTML = "";
+      return;
+    }
+    const items = Array.isArray(availItems) ? availItems : OsisSidebar.menuTampil();
+    const slugs = OsisSidebar.getPinSlugs(items);
+    const bySlug = new Map();
+    items.forEach((m) => {
+      const s = OsisSidebar.slugHref(m.href);
+      if (s && !bySlug.has(s)) bySlug.set(s, m);
+    });
+    const pinned = slugs.map((s) => bySlug.get(s)).filter(Boolean);
+    if (!pinned.length) {
+      wrap.hidden = true;
+      wrap.innerHTML = "";
+      return;
+    }
+    const cur = OsisSidebar.halamanAktif();
+    wrap.hidden = false;
+    wrap.innerHTML =
+      '<div class="osis-pin-strip">' +
+      '<span class="pin-lbl" title="Favorit Saya (klik ikon pin di daftar menu untuk mengatur)"><i class="fa-solid fa-star"></i></span>' +
+      '<div class="pin-list">' +
+      pinned
+        .map((m) => {
+          const sl = OsisSidebar.slugHref(m.href);
+          const aktif = sl && sl === cur ? " active" : "";
+          return (
+            '<a href="' +
+            OsisSidebar.esc(m.href) +
+            '" class="osis-pin-chip' +
+            aktif +
+            '" data-tip="' +
+            OsisSidebar.esc(m.label) +
+            '" data-tip-pos="bottom" aria-label="' +
+            OsisSidebar.esc(m.label) +
+            '"><i class="' +
+            OsisSidebar.esc(m.icon) +
+            '"></i></a>'
+          );
+        })
+        .join("") +
+      "</div></div>";
+  },
+
+  // ---- User Dock Bawah ----
+  inisialNama(teks) {
+    const bersih = String(teks || "").trim();
+    if (!bersih) return "O";
+    const kata = bersih.split(/\s+/).filter(Boolean);
+    if (kata.length >= 2) return (kata[0][0] + kata[1][0]).toUpperCase();
+    return bersih.slice(0, 2).toUpperCase();
+  },
+
+  resolveFotoUrl(path) {
+    const p = String(path || "").trim();
+    if (!p) return "";
+    if (typeof getFoto === "function") return getFoto(p, true);
+    if (p.startsWith("http") || p.startsWith("data:")) return p;
+    const base =
+      typeof R2_PUBLIC_BASE === "string" && R2_PUBLIC_BASE.startsWith("http")
+        ? R2_PUBLIC_BASE.replace(/\/$/, "")
+        : "https://media.osistarpanone.my.id";
+    return base + "/" + p.replace(/^\/+/, "");
+  },
+
+  perbaruiUserDock() {
+    const card = document.getElementById("osisSideUserCard");
+    const ava = document.getElementById("osisSideUserAva");
+    const nm = document.getElementById("osisSideUserName");
+    const rl = document.getElementById("osisSideUserRole");
+    if (!card || !ava || !nm || !rl) return;
+    const u = OsisSidebar._userLokal();
+    const a = OsisSidebar._aksesLokal();
+    const nama = u ? String(u.nama || u.username || "Pengurus OSIS").trim() : "Pengurus OSIS";
+    let jabatan = "Panel Pengurus";
+    if (u && u.mode === "osis") {
+      if (a && a.super) jabatan = "Super Admin";
+      else jabatan = String(u.jabatan || (a && a.sekbid_nama) || "Pengurus OSIS").trim();
+    }
+    nm.textContent = nama;
+    rl.textContent = jabatan;
+    card.classList.toggle("active", OsisSidebar.halamanAktif() === "profil");
+    card.setAttribute("data-tip", nama + " · Profil Saya");
+
+    const fotoUrl = u && u.foto ? OsisSidebar.resolveFotoUrl(u.foto) : "";
+    const inisial = OsisSidebar.inisialNama(nama);
+    if (ava.dataset.fotoSig !== fotoUrl + "|" + inisial) {
+      ava.dataset.fotoSig = fotoUrl + "|" + inisial;
+      if (fotoUrl) {
+        ava.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = fotoUrl;
+        img.alt = "";
+        img.decoding = "async";
+        img.onerror = () => {
+          ava.textContent = inisial;
+        };
+        ava.appendChild(img);
+      } else {
+        ava.textContent = inisial;
+      }
+    }
+  },
+
+  // ---- Floating Tooltip (Mode Rail & Chip Pin Favorit) ----
+  pastikanTipEl() {
+    let tip = document.getElementById("osisSideTip");
+    if (!tip && document.body) {
+      tip = document.createElement("div");
+      tip.id = "osisSideTip";
+      tip.className = "osis-side-tip";
+      tip.setAttribute("role", "tooltip");
+      tip.hidden = true;
+      document.body.appendChild(tip);
+    }
+    return tip;
+  },
+
+  tampilTip(el, teks, pos) {
+    if (!el || !teks) return OsisSidebar.sembunyiTip();
+    const tip = OsisSidebar.pastikanTipEl();
+    if (!tip) return;
+    tip.textContent = teks;
+    tip.hidden = false;
+    tip.classList.toggle("pos-bottom", pos === "bottom");
+    const r = el.getBoundingClientRect();
+    if (pos === "bottom") {
+      const w = tip.offsetWidth || 80;
+      const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+      tip.style.left = Math.round(left) + "px";
+      tip.style.top = Math.round(r.bottom + 7) + "px";
+    } else {
+      const h = tip.offsetHeight || 28;
+      const sb = document.getElementById("osisSidebar");
+      const sbRight = sb ? sb.getBoundingClientRect().right : r.right;
+      const top = Math.max(8, Math.min(window.innerHeight - h - 8, r.top + r.height / 2 - h / 2));
+      tip.style.left = Math.round(sbRight + 10) + "px";
+      tip.style.top = Math.round(top) + "px";
+    }
+  },
+
+  sembunyiTip() {
+    const tip = document.getElementById("osisSideTip");
+    if (tip) tip.hidden = true;
   },
 
   esc(s) {
@@ -498,20 +940,27 @@ const OsisSidebar = {
     if (sb) sb.classList.add("open");
     if (bg) bg.classList.add("open");
     document.body.style.overflow = "hidden";
+    try {
+      window.dispatchEvent(new CustomEvent("osis:sidebar-state", { detail: { open: true } }));
+    } catch (e) {}
   },
 
   close() {
+    OsisSidebar.sembunyiTip();
     const sb = document.getElementById("osisSidebar");
     const bg = document.getElementById("osisSidebarBg");
     if (sb) sb.classList.remove("open");
     if (bg) bg.classList.remove("open");
     if (
       !document.querySelector(
-        ".agenda-form.open, .notulensi-form.open, .proker-form.open, .dokumen-form.open, .task-form.open, .kas-form.open, .evaluasi-form.open, .angg-popup.open",
+        ".kal-modal.open, .agenda-form.open, .notulensi-form.open, .proker-form.open, .dokumen-form.open, .task-form.open, .kas-form.open, .evaluasi-form.open, .angg-popup.open",
       )
     ) {
       document.body.style.overflow = "";
     }
+    try {
+      window.dispatchEvent(new CustomEvent("osis:sidebar-state", { detail: { open: false } }));
+    } catch (e) {}
   },
 
   halamanAktif() {
@@ -522,7 +971,7 @@ const OsisSidebar = {
   },
 
   // Isi judul halaman di top-nav (desktop): ikon + nama dari menu sidebar.
-  // Gak ketemu di menu (halaman baru, dsb) -> pakai judul tab.
+  // Gak ketemu di menu (halaman baru, profil, dsb) -> pakai preset / judul tab.
   perbaruiJudul() {
     const el = document.querySelector(".osis-top-judul");
     if (!el) return;
@@ -530,6 +979,11 @@ const OsisSidebar = {
     const span = el.querySelector("span");
     if (!ico || !span) return;
     const hal = OsisSidebar.halamanAktif();
+    if (hal === "profil") {
+      ico.className = "fa-solid fa-circle-user";
+      span.textContent = "Profil Saya";
+      return;
+    }
     const item = OsisSidebar.getMenu().find(
       (m) => OsisSidebar.slugHref(m.href) === hal,
     );
@@ -555,62 +1009,143 @@ const OsisSidebar = {
                 #osisSideBtn { flex-shrink: 0; }
                 .osis-sidebar-bg { position: fixed; inset: 0; background: rgba(15,10,11,.55); z-index: 290; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s ease, visibility .2s ease; }
                 .osis-sidebar-bg.open { opacity: 1; visibility: visible; pointer-events: auto; }
-                .osis-sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(300px, 86vw); background: var(--white); border-right: 3px solid var(--bd); z-index: 295; transform: translateX(-105%); transition: transform .25s cubic-bezier(.34,1.2,.64,1), width .22s ease; display: flex; flex-direction: column; }
+                .osis-sidebar { position: fixed; top: 0; left: 0; bottom: 0; width: min(280px, 86vw); background: var(--white); border-right: 3px solid var(--bd); z-index: 295; transform: translateX(-105%); transition: transform .25s cubic-bezier(.34,1.2,.64,1), width .2s ease; display: flex; flex-direction: column; }
                 .osis-sidebar.open { transform: none; }
-                .osis-sidebar-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 2.5px solid var(--bd); background: var(--white); }
-                .osis-side-head-logo { width: 46px; height: 46px; flex-shrink: 0; }
+                .osis-sidebar-head { display: flex; align-items: center; gap: 10px; padding: 12px 13px; border-bottom: 2.5px solid var(--bd); background: var(--white); flex-shrink: 0; }
+                .osis-side-head-logo { width: 40px; height: 40px; flex-shrink: 0; }
                 .osis-side-head-logo img { height: 100%; width: 100%; object-fit: contain; display: block; }
                 .osis-sidebar-head .t { flex: 1; min-width: 0; }
-                .osis-sidebar-head h2 { font-size: .95rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .osis-sidebar-head h2 { font-size: .92rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.12; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                 .osis-side-subrow { display: flex; align-items: center; gap: 6px; margin-top: 3px; min-width: 0; }
-                .osis-sidebar-head p { font-size: .58rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--red); white-space: nowrap; }
-                .osis-side-ang { display: inline-block; max-width: 112px; padding: 1px 6px; border: 1.5px solid var(--bd); border-radius: 999px; background: var(--yellow); color: var(--on-yellow); font-size: .56rem; font-weight: 900; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
-                .osis-side-stripes { height: 5px; flex-shrink: 0; border-bottom: 2.5px solid var(--bd); background: repeating-linear-gradient(-45deg, var(--red) 0 10px, var(--inv-bg) 10px 20px, var(--yellow) 20px 30px, var(--inv-bg) 30px 40px); color: var(--on-yellow); }
+                .osis-sidebar-head p { font-size: .56rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--red); white-space: nowrap; }
+                .osis-side-ang { display: inline-block; max-width: 106px; padding: 1px 6px; border: 1.5px solid var(--bd); border-radius: 999px; background: var(--yellow); color: var(--on-yellow); font-size: .55rem; font-weight: 900; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+                #osisSideCollapse { display: none; width: 32px; height: 32px; flex-shrink: 0; border: 2px solid var(--bd); border-radius: 9px; background: var(--paper-2); color: var(--ink); font-size: .78rem; cursor: pointer; place-items: center; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform .12s, box-shadow .12s, background .12s; }
+                #osisSideCollapse:hover { background: var(--yellow); color: var(--on-yellow); transform: translate(-1px,-1px); box-shadow: 2.5px 2.5px 0 var(--sh); }
+                #osisSideCollapse:active { transform: translate(1px,1px); box-shadow: none; }
                 .osis-top-judul { display: none; }
-                .osis-sidebar nav { flex: 1; overflow-y: auto; padding: 12px 12px 18px; display: flex; flex-direction: column; gap: 4px; }
-                .osis-side-dash { display: flex; align-items: center; gap: 11px; padding: 9px 11px; margin-bottom: 8px; border: 2.5px solid var(--bd); border-radius: 14px; background: var(--white); color: var(--ink); text-decoration: none; box-shadow: 3px 3px 0 var(--sh); transition: transform .12s, box-shadow .12s, background .12s; }
-                .osis-side-dash:hover { background: #fffbeb; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--sh); }
-                .osis-side-dash:active { transform: translate(1.5px, 1.5px); box-shadow: 1px 1px 0 var(--sh); }
-                .osis-side-dash.active { background: var(--red); color: #fff; }
-                .osis-side-dash .dic { width: 34px; height: 34px; border-radius: 10px; border: 2px solid var(--bd); background: var(--yellow); color: var(--on-yellow); display: grid; place-items: center; font-size: .95rem; flex-shrink: 0; box-shadow: 2px 2px 0 var(--sh); }
+
+                /* Top Area: Quick Search + Pin Favorit Pribadi */
+                .osis-side-top { padding: 10px 11px 6px; display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; background: var(--white); }
+                .osis-sidebar.editing .osis-side-top { display: none; }
+                .osis-side-search { position: relative; display: flex; align-items: center; gap: 7px; height: 36px; padding: 0 9px 0 11px; border: 2px solid var(--line); border-radius: 11px; background: var(--paper-2); transition: border-color .14s, background .14s, box-shadow .14s; }
+                .osis-side-search:focus-within { border-color: var(--bd); background: var(--white); box-shadow: 2px 2px 0 var(--sh); }
+                .osis-side-search > i { font-size: .76rem; color: var(--gray); flex-shrink: 0; pointer-events: none; }
+                .osis-side-search:focus-within > i { color: var(--red); }
+                .osis-side-search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: inherit; font-size: .8rem; font-weight: 700; color: var(--ink); }
+                .osis-side-search input::-webkit-search-cancel-button { display: none; }
+                .osis-side-search .s-kbd { font-size: .62rem; font-weight: 900; padding: 1px 6px; border-radius: 6px; border: 1.5px solid var(--line); background: var(--white); color: var(--gray); line-height: 1.3; pointer-events: none; }
+                .osis-side-search:focus-within .s-kbd, .osis-side-search.has-val .s-kbd { display: none; }
+                .osis-side-search .s-clr { display: none; width: 20px; height: 20px; border: none; border-radius: 6px; background: rgba(26,19,20,.09); color: var(--ink); font-size: .65rem; cursor: pointer; place-items: center; flex-shrink: 0; }
+                .osis-side-search.has-val .s-clr { display: grid; }
+                .osis-side-search .s-clr:hover { background: var(--red); color: #fff; }
+                #osisSideRailSearch { display: none; width: 40px; height: 38px; margin: 0 auto; border: 2px solid var(--line); border-radius: 11px; background: var(--paper-2); color: var(--ink); font-size: .84rem; cursor: pointer; place-items: center; transition: background .12s, border-color .12s, box-shadow .12s, transform .12s; }
+                #osisSideRailSearch:hover { background: var(--yellow); color: var(--on-yellow); border-color: var(--bd); box-shadow: 2px 2px 0 var(--sh); transform: translate(-1px,-1px); }
+
+                /* Strip 1 Baris Pin Favorit Pribadi */
+                #osisSidePinWrap[hidden] { display: none !important; }
+                .osis-pin-strip { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 11px; background: var(--paper-2); border: 1.5px solid var(--line); }
+                .osis-pin-strip .pin-lbl { width: 20px; height: 20px; display: grid; place-items: center; font-size: .66rem; color: #d97706; flex-shrink: 0; }
+                .osis-pin-strip .pin-list { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 1px; }
+                .osis-pin-strip .pin-list::-webkit-scrollbar { display: none; }
+                .osis-pin-chip { width: 31px; height: 31px; border-radius: 9px; border: 1.5px solid rgba(26,19,20,.14); background: var(--white); color: var(--ink); display: grid; place-items: center; font-size: .78rem; text-decoration: none; flex-shrink: 0; transition: transform .12s, box-shadow .12s, background .12s, border-color .12s, color .12s; }
+                .osis-pin-chip:hover { background: var(--yellow); color: var(--on-yellow); border-color: var(--bd); transform: translate(-1px,-1px); box-shadow: 2px 2px 0 var(--sh); }
+                .osis-pin-chip:active { transform: translate(1px,1px); box-shadow: none; }
+                .osis-pin-chip.active { background: var(--red); color: #fff; border-color: var(--bd); box-shadow: 2px 2px 0 var(--sh); }
+
+                /* Area Scroll Menu */
+                .osis-sidebar nav { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 4px 10px 14px; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: rgba(26,19,20,.18) transparent; }
+                .osis-sidebar nav::-webkit-scrollbar { width: 5px; }
+                .osis-sidebar nav::-webkit-scrollbar-thumb { background: rgba(26,19,20,.16); border-radius: 999px; }
+                .osis-sidebar nav:hover::-webkit-scrollbar-thumb { background: rgba(26,19,20,.3); }
+
+                /* Dashboard Row di Pucuk Nav */
+                .osis-side-dash { display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin: 2px 2px 4px 0; border: 2px solid var(--line); border-radius: 12px; background: var(--paper-2); color: var(--ink); text-decoration: none; transition: transform .12s, box-shadow .12s, background .12s, border-color .12s; }
+                .osis-side-dash:hover { background: var(--white); border-color: var(--bd); transform: translate(-1px,-1px); box-shadow: 2.5px 2.5px 0 var(--sh); }
+                .osis-side-dash:active { transform: translate(1px,1px); box-shadow: none; }
+                .osis-side-dash.active { background: var(--red); color: #fff; border: 2.5px solid var(--bd); box-shadow: 3px 3px 0 var(--sh); }
+                .osis-side-dash.active:hover { background: var(--red); transform: none; box-shadow: 3px 3px 0 var(--sh); }
+                .osis-side-dash .dic { width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid var(--bd); background: var(--yellow); color: var(--on-yellow); display: grid; place-items: center; font-size: .82rem; flex-shrink: 0; }
                 .osis-side-dash .dt { flex: 1; min-width: 0; }
-                .osis-side-dash .dt b { display: block; font-size: .9rem; font-weight: 900; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                .osis-side-dash .dt small { display: block; font-size: .64rem; font-weight: 700; color: var(--gray); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-                .osis-side-dash.active .dt small { color: rgba(255,255,255,.86); }
-                .osis-side-dash .darr { width: 22px; height: 22px; border-radius: 999px; background: var(--paper-2); border: 1.5px solid var(--bd); display: grid; place-items: center; font-size: .62rem; color: var(--ink); flex-shrink: 0; }
-                .osis-side-dash.active .darr { background: var(--yellow); color: var(--on-yellow); }
-                .osis-pop-box { margin-bottom: 6px; padding: 10px; border: 2.5px solid var(--bd); border-radius: 16px; background-color: var(--paper-2); background-image: radial-gradient(rgba(26,19,20,.09) 1.1px, transparent 1.1px); background-size: 10px 10px; box-shadow: 3px 3px 0 var(--sh); }
-                .osis-pop-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
-                .osis-pop-title { display: inline-flex; align-items: center; gap: 6px; font-size: .66rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
-                .osis-pop-title i { color: var(--red); font-size: .76rem; }
-                .osis-pop-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1.5px solid var(--bd); border-radius: 999px; background: var(--yellow); color: var(--on-yellow); font-size: .54rem; font-weight: 900; letter-spacing: .06em; text-transform: uppercase; }
-                .osis-pop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-                .osis-pop-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 8px 9px; border: 2px solid var(--bd); border-radius: 12px; background: var(--white); color: var(--ink); text-decoration: none; box-shadow: 2px 2px 0 var(--sh); transition: transform .12s, box-shadow .12s, background .12s; min-width: 0; }
-                .osis-pop-tile:hover { background: var(--yellow); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--sh); color: var(--on-yellow); }
-                .osis-pop-tile:active { transform: translate(1px, 1px); box-shadow: none; }
-                .osis-pop-tile.active { background: var(--red); color: #fff; box-shadow: 2px 2px 0 var(--sh); }
-                .osis-pop-tile .pic { width: 26px; height: 26px; border-radius: 8px; border: 1.5px solid var(--bd); background: var(--paper-2); color: var(--red); display: grid; place-items: center; font-size: .8rem; flex-shrink: 0; transition: background .12s, color .12s; }
-                .osis-pop-tile:hover .pic { background: var(--white); color: var(--ink); }
-                .osis-pop-tile.active .pic { background: var(--yellow); color: var(--on-yellow); }
-                .osis-pop-tile .plbl { font-size: .75rem; font-weight: 800; line-height: 1.18; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
-                .osis-pop-tile:last-child:nth-child(odd) { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 9px; }
-                .osis-side-sec { display: flex; align-items: center; gap: 7px; font-size: .64rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--gray); padding: 12px 4px 4px; margin-top: 6px; border-top: 2px dashed var(--line); }
-                .osis-side-sec.first { margin-top: 2px; border-top: none; padding-top: 6px; }
-                .osis-side-sec .sec-ico { width: 19px; height: 19px; border-radius: 6px; border: 1.5px solid var(--bd); background: var(--sec-bg, var(--paper-2)); color: var(--sec-fg, var(--ink)); display: grid; place-items: center; font-size: .56rem; flex-shrink: 0; }
-                .osis-side-sec .sec-lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); opacity: .78; }
-                .osis-side-sec .sec-cnt { padding: 1px 7px; border-radius: 999px; background: var(--paper-2); border: 1.5px solid rgba(26,19,20,.16); font-size: .56rem; font-weight: 900; color: var(--gray); letter-spacing: 0; }
-                .osis-sidebar-link { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 2px solid transparent; border-radius: 12px; background: transparent; font-size: .85rem; font-weight: 800; text-decoration: none; color: var(--ink); box-shadow: none; transition: background .12s, border-color .12s, transform .12s, box-shadow .12s; }
-                .osis-sidebar-link:hover { background: var(--paper-2); border-color: rgba(26,19,20,.2); }
+                .osis-side-dash .dt b { display: block; font-size: .85rem; font-weight: 800; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+                /* Collapsible Grup (Accordion) */
+                .osis-side-group { display: flex; flex-direction: column; margin-top: 4px; }
+                .osis-side-group.first { margin-top: 1px; }
+                .osis-side-sec { width: 100%; border: none; background: transparent; font-family: inherit; cursor: pointer; display: flex; align-items: center; gap: 7px; padding: 7px 6px 5px; border-radius: 9px; text-align: left; color: var(--gray); transition: background .12s, color .12s; }
+                .osis-side-sec:hover { background: rgba(26,19,20,.045); color: var(--ink); }
+                .osis-side-sec .sec-dot { width: 19px; height: 19px; border-radius: 6px; border: 1.5px solid var(--bd); background: var(--sec-bg, var(--paper-2)); color: var(--sec-fg, var(--ink)); display: grid; place-items: center; font-size: .55rem; flex-shrink: 0; }
+                .osis-side-sec .sec-lbl { flex: 1; min-width: 0; font-size: .63rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--ink); opacity: .76; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                .osis-side-sec .sec-cnt { font-size: .56rem; font-weight: 800; color: var(--gray); opacity: .8; padding: 0 4px; }
+                .osis-side-sec .sec-chev { font-size: .58rem; color: var(--gray); transition: transform .18s ease; flex-shrink: 0; }
+                .osis-side-group.is-closed .osis-side-sec .sec-chev { transform: rotate(-90deg); }
+                .osis-side-group-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .2s cubic-bezier(.34,1.08,.64,1); }
+                .osis-side-group.is-closed .osis-side-group-body { grid-template-rows: 0fr; }
+                .osis-side-group-inner { overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding: 1px 4px 4px 1px; }
+
+                /* "Quiet List, Loud Active" Menu Row */
+                .osis-side-row { position: relative; display: flex; align-items: center; }
+                .osis-sidebar-link { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 7px 30px 7px 8px; border: 2px solid transparent; border-radius: 11px; background: transparent; font-size: .84rem; font-weight: 700; text-decoration: none; color: var(--ink); box-shadow: none; transition: background .12s, border-color .12s, box-shadow .12s, color .12s; }
+                .osis-side-row:hover .osis-sidebar-link:not(.active) { background: var(--paper-2); }
                 .osis-sidebar-link:active { transform: translate(1px, 1px); }
-                .osis-sidebar-link.active { background: var(--red); color: #fff; border-color: var(--bd); box-shadow: 2.5px 2.5px 0 var(--sh); }
-                .osis-sidebar-link .sic { width: 28px; height: 28px; border-radius: 9px; border: 1.5px solid rgba(26,19,20,.14); background: var(--paper-2); display: grid; place-items: center; flex-shrink: 0; color: var(--red); font-size: .84rem; transition: background .12s, border-color .12s, color .12s; }
-                .osis-sidebar-link:hover .sic { background: var(--yellow); border-color: var(--bd); color: var(--on-yellow); }
+                .osis-sidebar-link .sic { width: 25px; height: 25px; border-radius: 8px; border: 1.5px solid transparent; background: transparent; display: grid; place-items: center; flex-shrink: 0; color: var(--gray); font-size: .85rem; transition: background .12s, border-color .12s, color .12s; }
+                .osis-side-row:hover .osis-sidebar-link:not(.active) .sic { color: var(--red); }
+                .osis-sidebar-link .slbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .osis-sidebar-link.active { background: var(--red); color: #fff; font-weight: 800; border: 2.5px solid var(--bd); box-shadow: 3px 3px 0 var(--sh); }
                 .osis-sidebar-link.active .sic { background: var(--yellow); border-color: var(--bd); color: var(--on-yellow); }
-                .osis-sidebar-foot { padding: 10px 12px 12px; border-top: 3px solid var(--bd); background: var(--paper); display: flex; flex-direction: column; gap: 8px; }
-                .osis-side-atur { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 9px 12px; border: 2.5px solid var(--bd); border-radius: 12px; background: var(--paper-2); font-size: .78rem; font-weight: 900; color: var(--ink); cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
+                .side-pin-btn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 23px; height: 23px; border: none; border-radius: 7px; background: transparent; color: var(--gray); font-size: .64rem; cursor: pointer; display: grid; place-items: center; opacity: 0; transition: opacity .12s, background .12s, color .12s; }
+                .osis-side-row:hover .side-pin-btn { opacity: .72; }
+                .side-pin-btn:hover { opacity: 1 !important; background: rgba(26,19,20,.1); color: var(--ink); }
+                .side-pin-btn.pinned { opacity: .78; color: var(--red); }
+                .osis-side-row.active .side-pin-btn { color: rgba(255,255,255,.85); }
+                .osis-side-row.active .side-pin-btn.pinned { color: var(--yellow); opacity: .95; }
+                .osis-side-row.active .side-pin-btn:hover { background: rgba(0,0,0,.2); color: #fff; }
+                @media (hover: none) {
+                    .side-pin-btn { opacity: .36; }
+                    .side-pin-btn.pinned { opacity: .88; }
+                }
+                .side-search-empty { padding: 18px 10px; text-align: center; font-size: .78rem; font-weight: 700; color: var(--gray); }
+                .side-search-empty i { display: block; font-size: 1.2rem; color: var(--red); margin-bottom: 6px; opacity: .75; }
+
+                /* User Dock Footer */
+                .osis-sidebar-foot { padding: 9px 10px 11px; border-top: 2.5px solid var(--bd); background: var(--paper); display: flex; flex-direction: column; gap: 7px; flex-shrink: 0; }
+                .osis-udock-normal { display: flex; flex-direction: column; gap: 7px; }
+                .osis-udock-edit { display: none; gap: 6px; align-items: center; }
+                .osis-sidebar.editing .osis-udock-normal { display: none; }
+                .osis-sidebar.editing .osis-udock-edit { display: flex; }
+                .osis-user-card { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border: 2px solid var(--bd); border-radius: 13px; background: var(--white); color: var(--ink); text-decoration: none; box-shadow: 2.5px 2.5px 0 var(--sh); transition: transform .12s, box-shadow .12s, background .12s; min-width: 0; }
+                .osis-user-card:hover { background: var(--paper-2); transform: translate(-1px,-1px); box-shadow: 3.5px 3.5px 0 var(--sh); }
+                .osis-user-card:active { transform: translate(1px,1px); box-shadow: 1px 1px 0 var(--sh); }
+                .osis-user-card.active { background: var(--red); color: #fff; }
+                .osis-user-card .ud-ava { width: 34px; height: 34px; border-radius: 9px; border: 2px solid var(--bd); background: var(--yellow); color: var(--on-yellow); display: grid; place-items: center; font-size: .76rem; font-weight: 900; flex-shrink: 0; overflow: hidden; }
+                .osis-user-card .ud-ava img { width: 100%; height: 100%; object-fit: cover; display: block; }
+                .osis-user-card .ud-info { flex: 1; min-width: 0; }
+                .osis-user-card .ud-info b { display: block; font-size: .8rem; font-weight: 900; line-height: 1.18; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .osis-user-card .ud-info small { display: block; font-size: .63rem; font-weight: 700; color: var(--gray); line-height: 1.2; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+                .osis-user-card.active .ud-info small { color: rgba(255,255,255,.86); }
+                .osis-user-card .ud-arr { font-size: .64rem; color: var(--gray); flex-shrink: 0; }
+                .osis-user-card.active .ud-arr { color: var(--yellow); }
+                .osis-udock-bar { display: flex; gap: 6px; }
+                .osis-udock-btn { flex: 1; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 6px 7px; border: 2px solid var(--bd); border-radius: 10px; background: var(--paper-2); color: var(--ink); font-family: inherit; font-size: .72rem; font-weight: 800; text-decoration: none; cursor: pointer; box-shadow: 1.5px 1.5px 0 var(--sh); transition: transform .1s, box-shadow .1s, background .12s, color .12s; white-space: nowrap; }
+                .osis-udock-btn i { font-size: .75rem; color: var(--red); transition: color .12s; }
+                .osis-udock-btn:hover { background: var(--yellow); color: var(--on-yellow); transform: translate(-1px,-1px); box-shadow: 2.5px 2.5px 0 var(--sh); }
+                .osis-udock-btn:hover i { color: var(--on-yellow); }
+                .osis-udock-btn:active { transform: translate(1px,1px); box-shadow: none; }
+
+                /* Tombol Mode Editor di Footer */
+                .osis-side-atur { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 10px; border: 2.5px solid var(--bd); border-radius: 11px; background: var(--green); color: #fff; font-size: .78rem; font-weight: 900; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
                 .osis-side-atur:active { transform: translate(1px,1px); box-shadow: none; }
-                .osis-side-atur.done { background: var(--green); color: #fff; }
-                .osis-side-atur.kotor::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--bd); color: var(--on-yellow); }
+                .osis-side-atur.kotor::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); border: 2px solid var(--bd); }
+                .osis-side-batal { padding: 9px 11px; border: 2.5px solid var(--bd); border-radius: 11px; background: var(--white); color: var(--ink); font-size: .76rem; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
+                .osis-side-batal:active { transform: translate(1px,1px); box-shadow: none; }
+                .osis-side-undo { width: 40px; height: 39px; flex-shrink: 0; border: 2.5px solid var(--bd); border-radius: 11px; background: var(--paper-2); color: var(--ink); font-size: .82rem; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; display: grid; place-items: center; }
+                .osis-side-undo:active:not(:disabled) { transform: translate(1px,1px); box-shadow: none; }
+                .osis-side-undo:disabled { opacity: .35; cursor: default; box-shadow: none; }
+
+                /* Floating Tooltip (Rail & Pin Chip) */
+                .osis-side-tip { position: fixed; z-index: 340; pointer-events: none; padding: 5px 10px; border-radius: 9px; border: 2px solid var(--bd); background: var(--inv-bg); color: var(--inv-fg); font-size: .74rem; font-weight: 800; line-height: 1.25; white-space: nowrap; box-shadow: 2.5px 2.5px 0 var(--sh); }
+                .osis-side-tip[hidden] { display: none !important; }
+
+                /* Mode Editor Drag & Drop */
                 .side-edit-row { display: flex; align-items: center; gap: 8px; padding: 7px 6px 7px 10px; border-radius: 12px; cursor: pointer; }
                 .side-edit-row:hover { background: rgba(26, 19, 20, .06); }
                 .side-edit-row .sic { width: 22px; text-align: center; color: var(--red); flex-shrink: 0; font-size: .95rem; }
@@ -635,17 +1170,12 @@ const OsisSidebar = {
                 .side-grup-grip:hover { background: rgba(26, 19, 20, .08); color: var(--ink); }
                 .side-sec-pen { border: none; background: none; color: var(--gray); cursor: pointer; font-size: .6rem; padding: 3px 5px; border-radius: 7px; }
                 .side-sec-pen:hover { color: var(--ink); background: rgba(26, 19, 20, .08); }
-                .side-add-big { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; margin-bottom: 4px; border: none; border-radius: 12px; background: var(--paper-2); font-size: .8rem; font-weight: 900; color: var(--ink); cursor: pointer; font-family: inherit; }
-                .side-add-big:hover { filter: brightness(.95); }
-                .side-tools { display: flex; gap: 8px; margin-bottom: 4px; }
+                .side-add-big { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 10px; margin-bottom: 4px; border: 2px solid var(--bd); border-radius: 11px; background: var(--yellow); font-size: .8rem; font-weight: 900; color: var(--on-yellow); cursor: pointer; font-family: inherit; box-shadow: 2px 2px 0 var(--sh); }
+                .side-add-big:hover { filter: brightness(.97); }
+                .side-tools { display: flex; gap: 8px; margin: 6px 0 4px; }
                 .side-tools .side-add-big { flex: 1; width: auto; margin-bottom: 0; }
-                .side-info { width: 46px; flex-shrink: 0; border: 2.5px solid var(--bd); border-radius: 12px; background: var(--paper-2); color: var(--ink); font-size: .85rem; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
+                .side-info { width: 42px; flex-shrink: 0; border: 2px solid var(--bd); border-radius: 11px; background: var(--paper-2); color: var(--ink); font-size: .85rem; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
                 .side-info:active { transform: translate(1px, 1px); box-shadow: none; }
-                .side-atur-baris { display: flex; gap: 8px; }
-                .side-atur-baris .osis-side-atur { flex: 1; width: auto; }
-                .osis-side-undo { width: 46px; flex-shrink: 0; border: 2.5px solid var(--bd); border-radius: 12px; background: var(--paper-2); color: var(--ink); font-size: .85rem; cursor: pointer; box-shadow: 2px 2px 0 var(--sh); font-family: inherit; }
-                .osis-side-undo:active:not(:disabled) { transform: translate(1px,1px); box-shadow: none; }
-                .osis-side-undo:disabled { opacity: .35; cursor: default; box-shadow: none; }
                 .side-edit-pen { color: var(--gray); flex-shrink: 0; padding: 8px 6px; border-radius: 8px; cursor: pointer; }
                 .side-edit-pen:hover { color: var(--ink); background: rgba(26, 19, 20, .08); }
                 .side-reset { border: none; background: none; color: var(--red-dark); font-size: .7rem; font-weight: 800; cursor: pointer; text-decoration: underline; font-family: inherit; padding: 10px 4px; margin-top: 4px; }
@@ -665,21 +1195,63 @@ const OsisSidebar = {
                 .uni-hapus { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 14px; padding: 10px; border: 2.5px solid var(--bd); border-radius: 12px; background: #ffe9e9; color: var(--red-dark); font-family: inherit; font-size: .78rem; font-weight: 900; cursor: pointer; }
                 .uni-hapus:hover { background: #ffdcdc; }
                 .uni-hint { margin: 6px 0 0; font-size: .68rem; color: var(--gray); line-height: 1.35; }
+
+                /* Desktop Static & Mini Rail (72px) */
                 @media (min-width: 900px) {
-                    body.osis-side-static { padding-left: 300px; }
-                    body.osis-side-static.osis-side-anim { transition: padding-left .22s ease; }
-                    body.osis-side-static.osis-side-edit-wide { padding-left: 392px; }
-                    body.osis-side-static .osis-sidebar { transform: none; transition: width .22s ease; }
-                    body.osis-side-static .osis-sidebar.editing { width: min(392px, 94vw); }
+                    body.osis-side-static { padding-left: 280px; }
+                    body.osis-side-static.osis-side-anim { transition: padding-left .2s ease; }
+                    body.osis-side-static.osis-side-edit-wide { padding-left: 384px; }
+                    body.osis-side-static .osis-sidebar { width: 280px; transform: none; transition: width .2s ease; }
+                    body.osis-side-static .osis-sidebar.editing { width: min(384px, 94vw); }
                     body.osis-side-static #osisSideBtn { display: none; }
                     body.osis-side-static .top-nav .brand { display: none; }
                     body.osis-side-static .top-nav { height: 76.4px; }
-                    body.osis-side-static .osis-sidebar-head { height: 76.4px; flex-shrink: 0; }
+                    body.osis-side-static .osis-sidebar-head { height: 76.4px; }
+                    body.osis-side-static #osisSideCollapse { display: grid; }
+                    body.osis-side-static .osis-sidebar.editing #osisSideCollapse { display: none; }
                     body.osis-side-static .osis-top-judul { display: flex; align-items: center; gap: 10px; min-width: 0; }
                     body.osis-side-static .osis-top-judul i { color: var(--red); font-size: 1.25rem; }
                     body.osis-side-static .osis-top-judul span { font-size: 1.45rem; font-weight: 900; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
                     body.osis-side-static .osis-sidebar-bg { display: none !important; }
                     body.osis-side-static #osisSideClose { display: none; }
+
+                    /* Mode Mini Rail 72px */
+                    html.osis-side-rail:not(.osis-side-editing) body.osis-side-static { padding-left: 72px; }
+                    html.osis-side-rail:not(.osis-side-editing) body.osis-side-static .osis-sidebar { width: 72px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-head { justify-content: center; padding: 12px 8px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-head-logo,
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-head .t { display: none; }
+                    html.osis-side-rail:not(.osis-side-editing) #osisSideCollapse { width: 38px; height: 38px; font-size: .86rem; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-top { padding: 8px 8px 4px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-search,
+                    html.osis-side-rail:not(.osis-side-editing) #osisSidePinWrap { display: none !important; }
+                    html.osis-side-rail:not(.osis-side-editing) #osisSideRailSearch { display: grid; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar nav { padding: 4px 8px 12px; align-items: center; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-dash { width: 42px; height: 42px; padding: 0; margin: 2px auto 4px; justify-content: center; border-radius: 12px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-dash .dt { display: none; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-dash .dic { border: none; background: transparent; color: var(--ink); width: auto; height: auto; font-size: .96rem; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-dash.active .dic { color: #fff; background: transparent; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-group { width: 100%; align-items: center; margin-top: 4px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-group::before { content: ""; display: block; width: 26px; height: 2px; border-radius: 2px; background: var(--line); margin: 3px auto 5px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-group.first::before { display: none; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-sec { display: none; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-group.is-closed .osis-side-group-body { grid-template-rows: 1fr; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-group-inner { padding: 1px 2px 3px; align-items: center; width: 100%; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-side-row { width: 100%; justify-content: center; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-link { flex: 0 0 42px; width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 12px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-link .slbl,
+                    html.osis-side-rail:not(.osis-side-editing) .side-pin-btn { display: none !important; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-link .sic { width: auto; height: auto; border: none; background: transparent; font-size: .95rem; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-link.active .sic { color: #fff; background: transparent; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-sidebar-foot { padding: 8px 8px 10px; align-items: center; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-udock-normal { width: 100%; align-items: center; gap: 6px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-user-card { width: 42px; height: 42px; padding: 0; justify-content: center; border-radius: 12px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-user-card .ud-info,
+                    html.osis-side-rail:not(.osis-side-editing) .osis-user-card .ud-arr { display: none; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-user-card .ud-ava { width: 100%; height: 100%; border: none; border-radius: 10px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-udock-bar { flex-direction: column; width: 100%; align-items: center; gap: 5px; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-udock-btn { flex: 0 0 auto; width: 40px; height: 36px; padding: 0; }
+                    html.osis-side-rail:not(.osis-side-editing) .osis-udock-btn span { display: none; }
                 }
             `;
       const darkLink = document.querySelector('link[href*="dark.css"]');
@@ -687,8 +1259,7 @@ const OsisSidebar = {
       else document.head.appendChild(st);
     }
 
-    // Mode desktop dipasang duluan (sebelum sidebar dibuat) biar transform-nya
-    // gak berubah di tengah jalan — mencegah animasi slide-in pas load.
+    // Mode desktop & rail dipasang duluan sebelum sidebar dibuat.
     OsisSidebar.terapkanMode();
 
     const header = document.querySelector("header.top-nav");
@@ -725,7 +1296,7 @@ const OsisSidebar = {
     sb.setAttribute("aria-label", "Menu OSIS");
     sb.innerHTML = `
             <div class="osis-sidebar-head">
-                <div class="osis-side-head-logo"><img id="osisSideLogoImg" src="${sideLogoSrc}" width="46" height="46" decoding="sync" alt="Logo OSIS" /></div>
+                <div class="osis-side-head-logo"><img id="osisSideLogoImg" src="${sideLogoSrc}" width="40" height="40" decoding="sync" alt="Logo OSIS" /></div>
                 <div class="t">
                     <h2>OSIS TARPAN ONE</h2>
                     <div class="osis-side-subrow">
@@ -733,15 +1304,40 @@ const OsisSidebar = {
                         <span class="osis-side-ang" id="osisSideAng" style="display:none"></span>
                     </div>
                 </div>
+                <button type="button" id="osisSideCollapse" title="Kecilkan Sidebar ["><i class="fa-solid fa-angles-left"></i></button>
                 <button class="icon-btn" id="osisSideClose" title="Tutup" style="width:34px; height:34px; flex-shrink:0"><i class="fa-solid fa-xmark"></i></button>
             </div>
-            <div class="osis-side-stripes" aria-hidden="true"></div>
+            <div class="osis-side-top">
+                <label class="osis-side-search" id="osisSideSearchWrap">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="search" id="osisSideSearch" placeholder="Cari menu..." autocomplete="off" spellcheck="false" />
+                    <span class="s-kbd">/</span>
+                    <button type="button" class="s-clr" id="osisSideSearchClear" title="Bersihkan pencarian" aria-label="Bersihkan pencarian"><i class="fa-solid fa-xmark"></i></button>
+                </label>
+                <button type="button" id="osisSideRailSearch" data-tip="Cari Menu (/)" aria-label="Cari Menu"><i class="fa-solid fa-magnifying-glass"></i></button>
+                <div id="osisSidePinWrap" hidden></div>
+            </div>
             <nav id="osisSideNav"></nav>
             <div class="osis-sidebar-foot">
-                <a href="../index#/" class="osis-sidebar-link"><span class="sic"><i class="fa-solid fa-house"></i></span>Beranda Website</a>
-                <div class="side-atur-baris">
-                    <button class="osis-side-atur" id="osisSideAtur" type="button" style="display:none"><i class="fa-solid fa-gear"></i><span>Atur Menu</span></button>
-                    <button class="osis-side-undo" id="osisSideUndo" type="button" title="Batalkan aksi terakhir" style="display:none"><i class="fa-solid fa-clock-rotate-left"></i></button>
+                <div class="osis-udock-normal">
+                    <a href="profil" class="osis-user-card" id="osisSideUserCard" data-tip="Profil Saya">
+                        <span class="ud-ava" id="osisSideUserAva">O</span>
+                        <span class="ud-info">
+                            <b id="osisSideUserName">Pengurus OSIS</b>
+                            <small id="osisSideUserRole">Panel Pengurus</small>
+                        </span>
+                        <i class="fa-solid fa-chevron-right ud-arr"></i>
+                    </a>
+                    <div class="osis-udock-bar">
+                        <a href="../index#/" class="osis-udock-btn" data-tip="Beranda Publik"><i class="fa-solid fa-house"></i><span>Beranda</span></a>
+                        <a href="../pengaturan?from=osis" class="osis-udock-btn" data-tip="Pengaturan"><i class="fa-solid fa-sliders"></i><span>Setelan</span></a>
+                        <button type="button" class="osis-udock-btn" id="osisSideAtur" data-tip="Atur Susunan Menu" style="display:none"><i class="fa-solid fa-pen-ruler"></i><span>Atur</span></button>
+                    </div>
+                </div>
+                <div class="osis-udock-edit">
+                    <button class="osis-side-atur" id="osisSideSimpan" type="button"><i class="fa-solid fa-check"></i><span>Simpan</span></button>
+                    <button class="osis-side-batal" id="osisSideBatal" type="button">Batal</button>
+                    <button class="osis-side-undo" id="osisSideUndo" type="button" title="Batalkan aksi terakhir"><i class="fa-solid fa-rotate-left"></i></button>
                 </div>
             </div>`;
     document.body.appendChild(bg);
@@ -769,6 +1365,7 @@ const OsisSidebar = {
     const navEl = sb.querySelector("#osisSideNav");
     let tScroll = null;
     navEl.addEventListener("scroll", () => {
+      OsisSidebar.sembunyiTip();
       clearTimeout(tScroll);
       tScroll = setTimeout(() => {
         try {
@@ -781,17 +1378,102 @@ const OsisSidebar = {
         sessionStorage.setItem(OsisSidebar.KUNCI_SCROLL, String(navEl.scrollTop));
       } catch (e) {}
     });
+
+    // Delegasi klik akordeon grup & tombol pin favorit pribadi di nav
+    navEl.addEventListener("click", (e) => {
+      if (OsisSidebar.editMode) return;
+      const pinBtn = e.target.closest(".side-pin-btn");
+      if (pinBtn) {
+        e.preventDefault();
+        e.stopPropagation();
+        OsisSidebar.togglePin(pinBtn.dataset.pin);
+        return;
+      }
+      const secBtn = e.target.closest(".osis-side-sec");
+      if (secBtn) {
+        e.preventDefault();
+        OsisSidebar.toggleGrup(secBtn.dataset.grup);
+      }
+    });
+
+    // Pencarian cepat menu
+    const sInp = sb.querySelector("#osisSideSearch");
+    const sWrap = sb.querySelector("#osisSideSearchWrap");
+    const sClr = sb.querySelector("#osisSideSearchClear");
+    const sinkronCari = () => {
+      const q = String(sInp.value || "");
+      OsisSidebar.searchQuery = q;
+      sWrap.classList.toggle("has-val", !!q.trim());
+      OsisSidebar.renderMenu();
+    };
+    sInp.addEventListener("input", sinkronCari);
+    sInp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const first = navEl.querySelector("a.osis-side-dash, a.osis-sidebar-link");
+        if (first && first.getAttribute("href")) {
+          e.preventDefault();
+          location.href = first.getAttribute("href");
+        }
+      } else if (e.key === "Escape" && sInp.value) {
+        e.preventDefault();
+        e.stopPropagation();
+        sInp.value = "";
+        sinkronCari();
+      }
+    });
+    sClr.addEventListener("click", (e) => {
+      e.preventDefault();
+      sInp.value = "";
+      sinkronCari();
+      sInp.focus();
+    });
+    sb.querySelector("#osisSideRailSearch").addEventListener("click", () => {
+      OsisSidebar.setCollapsed(false);
+      requestAnimationFrame(() => sInp.focus());
+    });
+
+    // Tooltip melayang untuk mode Mini Rail & chip Pin Favorit
+    sb.addEventListener("pointerover", (e) => {
+      if (e.pointerType === "touch") return;
+      const t = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      if (!t || !sb.contains(t)) return OsisSidebar.sembunyiTip();
+      const teks = t.getAttribute("data-tip") || "";
+      if (!teks) return OsisSidebar.sembunyiTip();
+      const pos = t.getAttribute("data-tip-pos") || "";
+      if (pos === "bottom") {
+        OsisSidebar.tampilTip(t, teks, "bottom");
+      } else if (OsisSidebar.isRailDesktop()) {
+        OsisSidebar.tampilTip(t, teks, "right");
+      } else {
+        OsisSidebar.sembunyiTip();
+      }
+    });
+    sb.addEventListener("pointerleave", () => OsisSidebar.sembunyiTip());
+    sb.addEventListener("click", () => OsisSidebar.sembunyiTip());
+
     if (!OsisSidebar.serverMenu) {
       const awal = OsisSidebar.bacaCache();
       if (awal) OsisSidebar.serverMenu = awal;
     }
+    OsisSidebar.perbaruiTombolCollapse();
     OsisSidebar.perbaruiAngkatan();
+    OsisSidebar.perbaruiUserDock();
     OsisSidebar.renderMenu();
+
+    sb.querySelector("#osisSideCollapse").addEventListener("click", () =>
+      OsisSidebar.toggleCollapse(),
+    );
     sb.querySelector("#osisSideClose").addEventListener("click", () =>
       OsisSidebar.close(),
     );
     sb.querySelector("#osisSideAtur").addEventListener("click", () =>
       OsisSidebar.toggleAtur(),
+    );
+    sb.querySelector("#osisSideSimpan").addEventListener("click", () =>
+      OsisSidebar.toggleAtur(),
+    );
+    sb.querySelector("#osisSideBatal").addEventListener("click", () =>
+      OsisSidebar.toggleAtur(true),
     );
     sb.querySelector("#osisSideUndo").addEventListener("click", () =>
       OsisSidebar.undo(),
@@ -805,14 +1487,40 @@ const OsisSidebar = {
         if (document.querySelector(".uni-overlay")) return; // biarin popup yang nutup
         if (OsisSidebar.editMode) OsisSidebar.toggleAtur(true);
         else OsisSidebar.close();
+        return;
+      }
+      const tag = (e.target && e.target.tagName) || "";
+      const diInput =
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        !!(e.target && e.target.isContentEditable);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        if (document.querySelector(".uni-overlay")) return;
+        e.preventDefault();
+        if (window.innerWidth < 900) OsisSidebar.open();
+        else if (OsisSidebar.isCollapsed()) OsisSidebar.setCollapsed(false);
+        requestAnimationFrame(() => sInp.focus());
+        return;
+      }
+      if (diInput || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "[" && window.innerWidth >= 900 && !OsisSidebar.editMode) {
+        e.preventDefault();
+        OsisSidebar.toggleCollapse();
+      } else if (e.key === "/" && !OsisSidebar.editMode && sb.classList.contains("open") || (e.key === "/" && window.innerWidth >= 900 && !OsisSidebar.editMode)) {
+        if (document.querySelector(".uni-overlay, .kal-modal.open, .agenda-form.open")) return;
+        e.preventDefault();
+        if (OsisSidebar.isCollapsed()) OsisSidebar.setCollapsed(false);
+        requestAnimationFrame(() => sInp.focus());
       }
     });
     if (typeof getSidebarMenu === "function") {
       OsisSidebar.sinkronAsync();
     }
-    window.addEventListener("osis:angkatan-ready", () =>
-      OsisSidebar.perbaruiAngkatan(),
-    );
+    window.addEventListener("osis:angkatan-ready", () => {
+      OsisSidebar.perbaruiAngkatan();
+      OsisSidebar.perbaruiUserDock();
+    });
     // Animasi geser padding nyala abis frame pertama — biar pas load gak nge-slide.
     requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add("osis-side-anim")));
     window.addEventListener("resize", () => OsisSidebar.terapkanMode());
@@ -823,17 +1531,21 @@ const OsisSidebar = {
     if (typeof getSidebarMenu !== "function") return;
     OsisSidebar._sudahSinkron = true;
     OsisSidebar.muat();
+    OsisSidebar.perbaruiUserDock();
     if (typeof OsisAuth !== "undefined" && OsisAuth.refreshAkses) {
       const jmlSebelum = OsisSidebar.menuTampil().length;
       const aturSebelum = OsisSidebar.bisaAtur();
       OsisAuth.refreshAkses()
         .then(() => {
           OsisSidebar.perbaruiAngkatan();
+          OsisSidebar.perbaruiUserDock();
           if (
             OsisSidebar.menuTampil().length !== jmlSebelum ||
             OsisSidebar.bisaAtur() !== aturSebelum
           ) {
             OsisSidebar.renderMenu();
+          } else {
+            OsisSidebar.renderPins();
           }
         })
         .catch(() => {});
@@ -864,7 +1576,7 @@ const OsisSidebar = {
                   (a && a.super) ||
                   (typeof u.lintas_angkatan === "boolean" ? u.lintas_angkatan : jab === "PEMBINA" || ang === "PEMBINA")
                 );
-          let id = !lintas ? (u.angkatan_id ? Number(u.angkatan_id) : 0) : Number(localStorage.getItem("osis_angkatan_aktif") || 0);
+          let id = !lintas ? Number((a && a.angkatan_id) || u.angkatan_id || 0) : Number(localStorage.getItem("osis_angkatan_aktif") || 0);
           if (lintas && !(id > 0 && (!Array.isArray(list) || !list.length || list.some((x) => Number(x.id) === id)))) {
             id = u.angkatan_id ? Number(u.angkatan_id) : 0;
             if (!id && Array.isArray(list) && list.length) {
@@ -885,7 +1597,7 @@ const OsisSidebar = {
   },
 
   // ---- mode atur (hanya pengelola Site / super_admin) ----
-  // Masuk = mulai draf lokal. Tombol "Selesai" = simpan, Esc = batalin.
+  // Masuk = mulai draf lokal. Tombol "Simpan" = simpan, Batal/Esc = batalin.
   toggleAtur(forceClose) {
     if (!forceClose && !OsisSidebar.bisaAtur()) {
       if (typeof showToast === "function")
@@ -899,21 +1611,16 @@ const OsisSidebar = {
     OsisSidebar.editIndex = -1;
     OsisSidebar.draft = keluar ? null : OsisSidebar.menuTersimpan();
     OsisSidebar._undo = []; // riwayat undo cuma buat sesi atur ini
+    OsisSidebar.sembunyiTip();
     const sb = document.getElementById("osisSidebar");
     if (sb) sb.classList.toggle("editing", OsisSidebar.editMode);
+    document.documentElement.classList.toggle("osis-side-editing", OsisSidebar.editMode);
     document.body.classList.toggle("osis-side-edit-wide", OsisSidebar.editMode);
-    const btn = document.getElementById("osisSideAtur");
-    if (btn) {
-      btn.classList.toggle("done", OsisSidebar.editMode);
-      btn.innerHTML = OsisSidebar.editMode
-        ? "<i class=\"fa-solid fa-check\"></i><span>Selesai</span>"
-        : "<i class=\"fa-solid fa-gear\"></i><span>Atur Menu</span>";
-    }
     if (keluar) {
       const berubah =
         draft && !OsisSidebar.menuSama(draft, OsisSidebar.menuTersimpan());
       if (berubah && !forceClose) {
-        // Tombol "Selesai": semua perubahan draf dikirim (upload di belakang).
+        // Tombol "Simpan": semua perubahan draf dikirim (upload di belakang).
         OsisSidebar.simpanKeServer(draft, "Sidebar disimpan.");
         return; // simpanKeServer udah render + tandai tombol
       }
@@ -1004,12 +1711,12 @@ const OsisSidebar = {
             },
             {
               name: "populer",
-              label: "Menu Populer (grid 2 kolom atas)",
+              label: "Favorit Bawaan (seed awal untuk pengurus)",
               type: "select",
               value: src && src.populer ? "1" : "0",
               options: [
                 { value: "0", label: "Tidak (hanya tampil di grup)" },
-                { value: "1", label: "Ya — sematkan ke Populer atas" },
+                { value: "1", label: "Ya — jadikan Favorit Bawaan" },
               ],
             },
           ],
@@ -1091,11 +1798,11 @@ const OsisSidebar = {
     OsisSidebar.mulaiEdit(-1);
   },
 
-  // Info cara pakai mode atur (dulu teks hint di atas list).
+  // Info cara pakai mode atur.
   infoAtur() {
     if (typeof showPopup !== "function") return;
     showPopup(
-      "Mode atur — klik baris buat edit, klik bintang (★) buat sematkan ke Menu Populer di atas, tahan di kartunya buat geser urutan. Garis merah = posisi akhir item: taruh tepat di bawah kepala grup biar jadi item pertama grup itu, atau tepat di atas kepala grup biar jadi item terakhir grup sebelumnya. Perubahan disimpen pas pencet \"Selesai\".",
+      "Mode atur — klik baris buat edit, klik bintang (★) buat jadikan Favorit Bawaan pengurus, tahan di kartunya buat geser urutan. Garis merah = posisi akhir item: taruh tepat di bawah kepala grup biar jadi item pertama grup itu, atau tepat di atas kepala grup biar jadi item terakhir grup sebelumnya. Perubahan disimpen pas pencet \"Simpan\".",
       "info",
     );
   },
@@ -1235,151 +1942,185 @@ const OsisSidebar = {
   // Isi ulang daftar menu (tampil biasa / mode atur)
   renderMenu() {
     const nav = document.getElementById("osisSideNav");
-    // Tombol Atur hanya untuk pengelola (super_admin selalu lolos).
     const atur = document.getElementById("osisSideAtur");
     if (atur && !OsisSidebar.editMode) {
       atur.style.display = OsisSidebar.bisaAtur() ? "" : "none";
     }
-    OsisSidebar.tandaiKotor(); // titik kuning kalau draf belum disimpan
-    OsisSidebar.perbaruiUndo(); // tombol undo di footer
-    OsisSidebar.perbaruiJudul(); // judul halaman di top-nav (desktop)
+    OsisSidebar.tandaiKotor();
+    OsisSidebar.perbaruiUndo();
+    OsisSidebar.perbaruiJudul();
     OsisSidebar.perbaruiAngkatan();
+    OsisSidebar.perbaruiUserDock();
     if (!nav) return;
     if (OsisSidebar.editMode) {
       if (!OsisSidebar.bisaAtur()) {
         OsisSidebar.editMode = false;
         OsisSidebar.draft = null;
+        document.documentElement.classList.remove("osis-side-editing");
+        document.body.classList.remove("osis-side-edit-wide");
         OsisSidebar.renderMenu();
         return;
       }
+      OsisSidebar.renderPins([]);
       OsisSidebar.renderEditor(nav);
       return;
     }
+
     const cur = OsisSidebar.halamanAktif();
-    const items = OsisSidebar.menuTampil();
-    if (!items.length) {
+    const allItems = OsisSidebar.menuTampil();
+    OsisSidebar.pastikanGrupAktifBuka(allItems);
+    OsisSidebar.renderPins(allItems);
+
+    if (!allItems.length) {
       nav.innerHTML = "<div class=\"side-hint\">Menu kosong.</div>";
       return;
     }
+
+    const q = String(OsisSidebar.searchQuery || "").trim().toLowerCase();
+    const items = q
+      ? allItems.filter((m) => {
+          const hay = (m.label + " " + (m.grup || "") + " " + m.href).toLowerCase();
+          return hay.includes(q);
+        })
+      : allItems;
+
+    if (!items.length) {
+      nav.innerHTML =
+        '<div class="side-search-empty"><i class="fa-solid fa-magnifying-glass"></i>Tidak ada menu yang cocok dengan "<b>' +
+        OsisSidebar.esc(OsisSidebar.searchQuery.trim()) +
+        '</b>".</div>';
+      return;
+    }
+
+    const pinSet = new Set(OsisSidebar.getPinSlugs(allItems));
+    const closedSet = q ? new Set() : OsisSidebar.getClosedGroups();
+
     const isAktif = (m) => {
       const slug = OsisSidebar.slugHref(m.href);
       return !!(slug && slug === cur);
     };
+
     const dashHtml = (m) => {
       const aktif = isAktif(m) ? " active" : "";
-      const slug = OsisSidebar.slugHref(m.href);
-      const sub = slug === "index" ? "Ringkasan & pintasan" : "Menu utama";
       return (
-        "<a href=\"" +
+        '<a href="' +
         OsisSidebar.esc(m.href) +
-        "\" class=\"osis-side-dash" +
+        '" class="osis-side-dash' +
         aktif +
-        "\"><span class=\"dic\"><i class=\"" +
-        OsisSidebar.esc(m.icon) +
-        "\"></i></span><span class=\"dt\"><b>" +
+        '" data-tip="' +
         OsisSidebar.esc(m.label) +
-        "</b><small>" +
-        OsisSidebar.esc(sub) +
-        "</small></span><span class=\"darr\"><i class=\"fa-solid fa-arrow-right\"></i></span></a>"
-      );
-    };
-    const popTileHtml = (m) => {
-      const aktif = isAktif(m) ? " active" : "";
-      return (
-        "<a href=\"" +
-        OsisSidebar.esc(m.href) +
-        "\" class=\"osis-pop-tile" +
-        aktif +
-        "\"><span class=\"pic\"><i class=\"" +
+        '"><span class="dic"><i class="' +
         OsisSidebar.esc(m.icon) +
-        "\"></i></span><span class=\"plbl\">" +
+        '"></i></span><span class="dt"><b>' +
         OsisSidebar.esc(m.label) +
-        "</span></a>"
-      );
-    };
-    const linkHtml = (m) => {
-      const aktif = isAktif(m) ? " active" : "";
-      return (
-        "<a href=\"" +
-        OsisSidebar.esc(m.href) +
-        "\" class=\"osis-sidebar-link" +
-        aktif +
-        "\"><span class=\"sic\"><i class=\"" +
-        OsisSidebar.esc(m.icon) +
-        "\"></i></span>" +
-        OsisSidebar.esc(m.label) +
-        "</a>"
+        "</b></span></a>"
       );
     };
 
-    // 1. Bagian paling atas: Dashboard (atau item tanpa grup di posisi awal).
+    const rowHtml = (m) => {
+      const aktif = isAktif(m) ? " active" : "";
+      const slug = OsisSidebar.slugHref(m.href);
+      const pinned = !!(slug && pinSet.has(slug));
+      const pinBtn =
+        slug && slug !== "index"
+          ? '<button type="button" class="side-pin-btn' +
+            (pinned ? " pinned" : "") +
+            '" data-pin="' +
+            OsisSidebar.esc(slug) +
+            '" title="' +
+            (pinned ? "Lepas dari Favorit" : "Sematkan ke Favorit") +
+            '" aria-label="' +
+            (pinned ? "Lepas dari Favorit" : "Sematkan ke Favorit") +
+            '"><i class="fa-solid fa-thumbtack"></i></button>'
+          : "";
+      return (
+        '<div class="osis-side-row' +
+        aktif +
+        '"><a href="' +
+        OsisSidebar.esc(m.href) +
+        '" class="osis-sidebar-link' +
+        aktif +
+        '" data-tip="' +
+        OsisSidebar.esc(m.label) +
+        '"><span class="sic"><i class="' +
+        OsisSidebar.esc(m.icon) +
+        '"></i></span><span class="slbl">' +
+        OsisSidebar.esc(m.label) +
+        "</span></a>" +
+        pinBtn +
+        "</div>"
+      );
+    };
+
+    // 1. Bagian atas: Dashboard (atau item tanpa grup di urutan awal).
     const topItems = [];
     for (let i = 0; i < items.length; i++) {
       if (String(items[i].grup || "").trim()) break;
       topItems.push(items[i]);
     }
-    if (!topItems.length) {
+    if (!q && !topItems.length) {
       const dash = items.find((m) => OsisSidebar.slugHref(m.href) === "index");
       if (dash) topItems.push(dash);
     }
     const topSet = new Set(topItems);
-
-    // 2. Menu Populer (grid 2 kolom) — item tetap ada di grup aslinya di bawah.
-    const popItems = items.filter((m) => m.populer && !topSet.has(m));
     const restItems = items.filter((m) => !topSet.has(m));
 
-    const cntGrup = {};
+    // 2. Kelompokkan item berurutan ke dalam blok Collapsible Grup.
+    const blocks = [];
     restItems.forEach((m) => {
       const g = String(m.grup || "").trim();
-      cntGrup[g] = (cntGrup[g] || 0) + 1;
+      const last = blocks[blocks.length - 1];
+      if (last && last.grup === g) last.list.push(m);
+      else blocks.push({ grup: g, list: [m] });
     });
 
     let html = topItems.map(dashHtml).join("");
-    if (popItems.length) {
-      html +=
-        "<div class=\"osis-pop-box\">" +
-        "<div class=\"osis-pop-head\">" +
-        "<span class=\"osis-pop-title\"><i class=\"fa-solid fa-fire\"></i>Menu Populer</span>" +
-        "<span class=\"osis-pop-tag\"><i class=\"fa-solid fa-bolt\"></i>Cepat</span>" +
-        "</div>" +
-        "<div class=\"osis-pop-grid\">" +
-        popItems.map(popTileHtml).join("") +
-        "</div></div>";
-    }
-
-    // 3. Menu Grup di bawah (selalu terbuka semua).
-    let grupAkhir = null;
-    let kepalaKe = 0;
-    restItems.forEach((m) => {
-      const grup = String(m.grup || "").trim();
-      if (grup !== grupAkhir) {
-        if (grup) {
-          const meta = OsisSidebar.grupMeta(grup);
-          const firstCls = kepalaKe === 0 ? " first" : "";
-          html +=
-            "<div class=\"osis-side-sec" +
-            firstCls +
-            "\" style=\"--sec-bg:" +
-            meta.bg +
-            ";--sec-fg:" +
-            meta.fg +
-            "\">" +
-            "<span class=\"sec-ico\"><i class=\"" +
-            meta.icon +
-            "\"></i></span>" +
-            "<span class=\"sec-lbl\">" +
-            OsisSidebar.esc(grup) +
-            "</span>" +
-            "<span class=\"sec-cnt\">" +
-            (cntGrup[grup] || 0) +
-            "</span></div>";
-          kepalaKe++;
-        }
-        grupAkhir = grup;
+    blocks.forEach((blk, idx) => {
+      if (!blk.grup) {
+        html += blk.list.map(rowHtml).join("");
+        return;
       }
-      html += linkHtml(m);
+      const meta = OsisSidebar.grupMeta(blk.grup);
+      const isClosed = closedSet.has(blk.grup.toLowerCase());
+      const cls =
+        "osis-side-group" +
+        (idx === 0 ? " first" : "") +
+        (isClosed ? " is-closed" : "");
+      html +=
+        '<section class="' +
+        cls +
+        '" data-grup="' +
+        OsisSidebar.esc(blk.grup) +
+        '">' +
+        '<button type="button" class="osis-side-sec" data-grup="' +
+        OsisSidebar.esc(blk.grup) +
+        '" aria-expanded="' +
+        (isClosed ? "false" : "true") +
+        '" style="--sec-bg:' +
+        meta.bg +
+        ";--sec-fg:" +
+        meta.fg +
+        ";--sec-dark-bg:" +
+        meta.darkBg +
+        ";--sec-dark-fg:" +
+        meta.darkFg +
+        '">' +
+        '<span class="sec-dot"><i class="' +
+        meta.icon +
+        '"></i></span>' +
+        '<span class="sec-lbl">' +
+        OsisSidebar.esc(blk.grup) +
+        "</span>" +
+        '<span class="sec-cnt">' +
+        blk.list.length +
+        "</span>" +
+        '<i class="fa-solid fa-chevron-down sec-chev"></i>' +
+        "</button>" +
+        '<div class="osis-side-group-body"><div class="osis-side-group-inner">' +
+        blk.list.map(rowHtml).join("") +
+        "</div></div></section>";
     });
-    // Pertahanin posisi scroll pas list digambar ulang (cache -> server).
+
     if (OsisSidebar._scrollAwal == null) {
       try {
         OsisSidebar._scrollAwal =
@@ -1388,8 +2129,8 @@ const OsisSidebar = {
         OsisSidebar._scrollAwal = 0;
       }
     }
-    const bekas = nav.scrollTop || OsisSidebar._scrollAwal || 0;
-    OsisSidebar._scrollAwal = 0;
+    const bekas = q ? 0 : nav.scrollTop || OsisSidebar._scrollAwal || 0;
+    if (!q) OsisSidebar._scrollAwal = 0;
     nav.innerHTML = html;
     if (bekas > 0) nav.scrollTop = bekas;
   },
@@ -1840,28 +2581,498 @@ const OsisSidebar = {
 
   terapkanMode() {
     const desktop = window.innerWidth >= 900;
+    document.documentElement.classList.toggle(
+      "osis-side-rail",
+      desktop && OsisSidebar.isCollapsed(),
+    );
     document.body.classList.toggle("osis-side-static", desktop);
     if (desktop) {
       document.getElementById("osisSidebar")?.classList.remove("open");
       document.getElementById("osisSidebarBg")?.classList.remove("open");
       if (
         !document.querySelector(
-          ".agenda-form.open, .notulensi-form.open, .proker-form.open, .dokumen-form.open, .task-form.open, .kas-form.open, .evaluasi-form.open, .angg-popup.open",
+          ".kal-modal.open, .agenda-form.open, .notulensi-form.open, .proker-form.open, .dokumen-form.open, .task-form.open, .kas-form.open, .evaluasi-form.open, .angg-popup.open",
         )
       ) {
         document.body.style.overflow = "";
       }
+    } else {
+      OsisSidebar.sembunyiTip();
     }
   },
 };
 
 window.OsisSidebar = OsisSidebar;
 
+// =========================================================================
+// OSIS SMART FAB + SPEED-DIAL
+// Memindahkan tombol aksi di .osis-hero menjadi tombol melayang kanan bawah:
+// - 1 tombol aktif  -> klik langsung jalan (pill + teks di desktop, bulat di HP)
+// - >1 tombol aktif -> klik mekar Speed-Dial ke atas (aksi utama paling bawah)
+// - 0 tombol aktif / hero sedang disembunyikan -> FAB otomatis hilang
+// =========================================================================
+const OsisFab = {
+  WRAP_SEL:
+    ".osis-hero :is(.osis-hero-acts, .abs-hero-actions, .ap-hero-actions, .angg-hero-acts, .info-hero-acts, .kal-hero-acts, .kas-hero-actions, .prof-hero-acts, .tb-hero-actions, .uk-hero-acts, .ww-status-btns, .hw-hero-act)",
+  _terpasang: false,
+  _raf: 0,
+  terbuka: false,
+  lastSig: "",
+  closedIco: "fa-solid fa-plus",
+  closedLbl: "Aksi Cepat",
+  items: [],
+  elFab: null,
+  elBg: null,
+  elMain: null,
+  elMenu: null,
+
+  escHtml(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  },
+
+  cleanIcon(cls) {
+    const s = String(cls || "").trim();
+    return /^[a-zA-Z0-9\s_-]+$/.test(s) && s ? s : "fa-solid fa-bolt";
+  },
+
+  pasang() {
+    if (OsisFab._terpasang || !document.body) return;
+    OsisFab._terpasang = true;
+
+    const bg = document.createElement("div");
+    bg.id = "osisFabBg";
+    bg.className = "osis-fab-bg";
+    bg.addEventListener("click", () => OsisFab.tutup());
+
+    const fab = document.createElement("div");
+    fab.id = "osisFab";
+    fab.className = "osis-fab";
+    fab.hidden = true;
+    fab.innerHTML =
+      '<div class="osis-fab-menu" id="osisFabMenu" role="menu"></div>' +
+      '<button type="button" class="osis-fab-main" id="osisFabMain"></button>';
+
+    document.body.appendChild(bg);
+    document.body.appendChild(fab);
+
+    OsisFab.elBg = bg;
+    OsisFab.elFab = fab;
+    OsisFab.elMenu = fab.querySelector("#osisFabMenu");
+    OsisFab.elMain = fab.querySelector("#osisFabMain");
+
+    OsisFab.elMain.addEventListener("click", () => {
+      if (!OsisFab.items.length) return;
+      if (OsisFab.items.length === 1) {
+        OsisFab.items[0].el?.click();
+        return;
+      }
+      if (OsisFab.terbuka) OsisFab.tutup();
+      else OsisFab.buka();
+    });
+
+    OsisFab.elMenu.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-fab-idx]");
+      if (!btn) return;
+      const idx = Number(btn.getAttribute("data-fab-idx"));
+      const target = OsisFab.items[idx]?.el;
+      OsisFab.tutup();
+      if (target) target.click();
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && OsisFab.terbuka) OsisFab.tutup();
+    });
+
+    const obs = new MutationObserver((muts) => {
+      for (let i = 0; i < muts.length; i++) {
+        const t = muts[i].target;
+        if (t === bg || fab.contains(t)) continue;
+        if (t === document.body && muts[i].attributeName === "class") continue;
+        OsisFab.jadwalkan();
+        break;
+      }
+    });
+    obs.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ["style", "class", "hidden", "disabled"],
+    });
+
+    window.addEventListener("load", () => OsisFab.jadwalkan(), { once: true });
+    OsisFab.sinkron();
+  },
+
+  jadwalkan() {
+    if (OsisFab._raf) return;
+    OsisFab._raf = requestAnimationFrame(() => {
+      OsisFab._raf = 0;
+      OsisFab.sinkron();
+    });
+  },
+
+  buka() {
+    if (!OsisFab.elFab || OsisFab.items.length <= 1) return;
+    OsisFab.terbuka = true;
+    OsisFab.elFab.classList.add("open");
+    OsisFab.elBg?.classList.add("open");
+    OsisFab.elMain?.setAttribute("aria-expanded", "true");
+    OsisFab.perbaruiMainMulti();
+  },
+
+  tutup() {
+    if (!OsisFab.terbuka) return;
+    OsisFab.terbuka = false;
+    OsisFab.elFab?.classList.remove("open");
+    OsisFab.elBg?.classList.remove("open");
+    if (OsisFab.items.length > 1) {
+      OsisFab.elMain?.setAttribute("aria-expanded", "false");
+      OsisFab.perbaruiMainMulti();
+    }
+  },
+
+  perbaruiMainMulti() {
+    const m = OsisFab.elMain;
+    if (!m) return;
+    const ico = OsisFab.terbuka ? "fa-solid fa-xmark" : OsisFab.closedIco;
+    const lbl = OsisFab.terbuka ? "Tutup" : OsisFab.closedLbl;
+    m.title = lbl;
+    m.setAttribute("aria-label", lbl);
+    m.innerHTML =
+      `<span class="osis-fab-ico"><i class="${OsisFab.cleanIcon(ico)}"></i></span>` +
+      `<span class="osis-fab-lbl">${OsisFab.escHtml(lbl)}</span>` +
+      `<span class="osis-fab-cnt">${OsisFab.items.length}</span>`;
+  },
+
+  ambilAksiAktif() {
+    const hasil = [];
+    const wraps = document.querySelectorAll(OsisFab.WRAP_SEL);
+    wraps.forEach((wrap) => {
+      if (wrap.hidden || wrap.style.display === "none") return;
+      let p = wrap.parentElement;
+      while (p && p !== document.body) {
+        if (p.hidden || p.style.display === "none") return;
+        if (
+          !p.classList.contains("osis-hero-foot") &&
+          window.getComputedStyle(p).display === "none"
+        ) {
+          return;
+        }
+        p = p.parentElement;
+      }
+      wrap.querySelectorAll(":scope > button, :scope > a").forEach((el) => {
+        if (el.hidden || el.disabled || el.style.display === "none") return;
+        if (window.getComputedStyle(el).display === "none") return;
+        const icon = OsisFab.cleanIcon(el.querySelector("i")?.className);
+        const rawTxt = String(el.textContent || "")
+          .replace(/\s+/g, " ")
+          .trim();
+        const label =
+          rawTxt ||
+          el.getAttribute("title") ||
+          el.getAttribute("aria-label") ||
+          "Aksi";
+        const primary = el.classList.contains("btn-red");
+        hasil.push({ el, icon, label, primary });
+      });
+    });
+    // Pastikan aksi utama (.btn-red) di urutan pertama (paling dekat ke jempol)
+    hasil.sort((a, b) => Number(b.primary) - Number(a.primary));
+    return hasil;
+  },
+
+  sinkron() {
+    OsisSplitScroll.sinkronMode();
+    const fab = OsisFab.elFab;
+    if (!fab) return;
+    const items = OsisFab.ambilAksiAktif();
+    OsisFab.items = items;
+
+    if (!items.length) {
+      OsisFab.tutup();
+      fab.hidden = true;
+      document.body.classList.remove("has-osis-fab");
+      OsisFab.lastSig = "";
+      return;
+    }
+
+    fab.hidden = false;
+    document.body.classList.add("has-osis-fab");
+
+    const sig = items
+      .map((it) => `${it.icon}|${it.label}|${it.primary ? 1 : 0}`)
+      .join(";;");
+    if (sig === OsisFab.lastSig) return;
+    OsisFab.lastSig = sig;
+
+    if (items.length === 1) {
+      OsisFab.tutup();
+      const it = items[0];
+      OsisFab.elMenu.innerHTML = "";
+      OsisFab.elMain.removeAttribute("aria-expanded");
+      OsisFab.elMain.title = it.label;
+      OsisFab.elMain.setAttribute("aria-label", it.label);
+      OsisFab.elMain.innerHTML =
+        `<span class="osis-fab-ico"><i class="${it.icon}"></i></span>` +
+        `<span class="osis-fab-lbl">${OsisFab.escHtml(it.label)}</span>`;
+      return;
+    }
+
+    const adaPrimary = items.some((x) => x.primary);
+    OsisFab.closedIco = adaPrimary ? "fa-solid fa-plus" : items[0].icon;
+    OsisFab.closedLbl = "Aksi Cepat";
+    OsisFab.elMain.setAttribute(
+      "aria-expanded",
+      OsisFab.terbuka ? "true" : "false",
+    );
+    OsisFab.perbaruiMainMulti();
+
+    OsisFab.elMenu.innerHTML = items
+      .map(
+        (it, idx) =>
+          `<button type="button" class="osis-fab-item${it.primary ? " is-primary" : ""}" role="menuitem" data-fab-idx="${idx}">` +
+          `<span class="osis-fab-item-ico"><i class="${it.icon}"></i></span>` +
+          `<span class="osis-fab-item-txt">${OsisFab.escHtml(it.label)}</span>` +
+          `</button>`,
+      )
+      .join("");
+  },
+};
+
+window.OsisFab = OsisFab;
+
+/* =========================================================================
+   SPLIT SCROLL DESKTOP (>= 960px):
+   1. Saat .osis-hero masih terlihat, scroll turun menaikkan hero sampai ngumpet
+      di balik .top-nav dulu supaya workspace terbuka 1 layar penuh.
+   2. Begitu hero ngumpet, scroll dikunci per section (kursor di kiri = kiri saja,
+      kursor di kanan = kanan saja).
+   3. Saat section di bawah kursor mentok paling atas & lanjut scroll ke atas,
+      .osis-hero turun nongol kembali.
+   ========================================================================= */
+const OsisSplitScroll = {
+  COLS_SEL:
+    ".osis-cols, .agenda-cols, .dokumen-cols, .absensi-cols, .ap-cols, " +
+    ".angg-cols, .keuangan-cols, .tabungan-cols, .uk-cols, .info-cols, " +
+    ".kal-cols, .prof-cols, .logs-cols, .notif-cols, .program-cols, " +
+    ".akses-cols, .notulensi-cols, .poster-cols, .tes-cols, .ww-cols, .hw-cols",
+  PANE_SEL:
+    ".osis-main, .osis-side, .agenda-main, .agenda-side, .dokumen-main, .dokumen-side, " +
+    ".absensi-main, .absensi-side, .ap-main, .ap-side, .angg-main, .angg-side, " +
+    ".keuangan-main, .keuangan-side, .tabungan-main, .tabungan-side, .uk-main, .uk-side, " +
+    ".info-main, .info-side, .kal-board, .kal-side, .prof-main, .prof-side, " +
+    ".logs-main, .logs-side, .notif-main, .notif-side, .program-main, .program-side, " +
+    ".akses-main, .akses-side, .notulensi-main, .notulensi-side, .poster-main, .poster-side, " +
+    ".tes-main, .tes-side, .ww-main, .ww-side, .hw-main, .hw-side",
+  terpasang: false,
+  _raf: 0,
+  _lastTs: 0,
+  _targetWinY: 0,
+  _carryPane: null,
+  _carryLeft: 0,
+
+  cariColsAktif() {
+    if (window.innerWidth < 960) return null;
+    if (document.getElementById("infoPageWrap")?.classList.contains("is-single")) {
+      return null;
+    }
+    const list = document.querySelectorAll(OsisSplitScroll.COLS_SEL);
+    for (let i = 0; i < list.length; i++) {
+      const el = list[i];
+      if (el.classList.contains("notulensi-view")) continue;
+      if (el.offsetParent === null) continue;
+      return el;
+    }
+    return null;
+  },
+
+  sinkronMode() {
+    if (!document.body) return;
+    const aktif = !!OsisSplitScroll.cariColsAktif();
+    document.body.classList.toggle("osis-split-active", aktif);
+    if (!aktif) OsisSplitScroll.hentiAnim();
+  },
+
+  hentiAnim() {
+    if (OsisSplitScroll._raf) {
+      cancelAnimationFrame(OsisSplitScroll._raf);
+      OsisSplitScroll._raf = 0;
+    }
+    OsisSplitScroll._lastTs = 0;
+    OsisSplitScroll._carryPane = null;
+    OsisSplitScroll._carryLeft = 0;
+  },
+
+  gerakHalus(targetWinY, pane, sisaPane) {
+    OsisSplitScroll._targetWinY = targetWinY;
+    if (pane && sisaPane > 0.5) {
+      if (OsisSplitScroll._carryPane === pane) {
+        OsisSplitScroll._carryLeft += sisaPane;
+      } else {
+        OsisSplitScroll._carryPane = pane;
+        OsisSplitScroll._carryLeft = sisaPane;
+      }
+    }
+    if (OsisSplitScroll._raf) return;
+    OsisSplitScroll._lastTs = performance.now();
+    const step = (ts) => {
+      const dt = Math.min(48, Math.max(4, ts - OsisSplitScroll._lastTs));
+      OsisSplitScroll._lastTs = ts;
+      const k = 1 - Math.pow(1 - 0.3, dt / 16.67);
+
+      const curY = window.scrollY || document.documentElement.scrollTop || 0;
+      const diffY = OsisSplitScroll._targetWinY - curY;
+      let masihJalan = false;
+
+      if (Math.abs(diffY) > 0.6) {
+        window.scrollTo({ top: curY + diffY * k, behavior: "instant" });
+        masihJalan = true;
+      } else if (Math.abs(diffY) > 0.05) {
+        window.scrollTo({ top: OsisSplitScroll._targetWinY, behavior: "instant" });
+      }
+
+      const cp = OsisSplitScroll._carryPane;
+      if (cp && OsisSplitScroll._carryLeft > 0.6) {
+        const ambil = OsisSplitScroll._carryLeft * k;
+        cp.scrollTop += ambil;
+        OsisSplitScroll._carryLeft -= ambil;
+        masihJalan = true;
+      } else if (cp && OsisSplitScroll._carryLeft > 0) {
+        cp.scrollTop += OsisSplitScroll._carryLeft;
+        OsisSplitScroll._carryLeft = 0;
+        OsisSplitScroll._carryPane = null;
+      }
+
+      if (masihJalan) {
+        OsisSplitScroll._raf = requestAnimationFrame(step);
+      } else {
+        OsisSplitScroll.hentiAnim();
+      }
+    };
+    OsisSplitScroll._raf = requestAnimationFrame(step);
+  },
+
+  adaNestedScrollable(tgt, pane, dy) {
+    let cur = tgt;
+    while (cur && cur !== pane) {
+      const sh = cur.scrollHeight;
+      const ch = cur.clientHeight;
+      if (sh > ch + 1) {
+        const oy =
+          cur.tagName === "TEXTAREA" || cur.classList.contains("dd-opts")
+            ? "auto"
+            : window.getComputedStyle(cur).overflowY;
+        if (oy === "auto" || oy === "scroll") {
+          if ((dy < 0 && cur.scrollTop > 0) || (dy > 0 && cur.scrollTop + ch < sh - 1)) {
+            return true;
+          }
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return false;
+  },
+
+  onWheel(e) {
+    if (window.innerWidth < 960 || e.defaultPrevented || e.ctrlKey || e.metaKey) return;
+    let dy = e.deltaY;
+    if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+    const isTrackpad = e.deltaMode === 0 && Math.abs(dy) < 50;
+    if (e.deltaMode === 1) dy *= 36;
+    else if (e.deltaMode === 2) dy *= window.innerHeight;
+
+    const tgt = e.target;
+    if (!(tgt instanceof Element)) return;
+    if (tgt.closest(".osis-sidebar, .uni-overlay, .popup-overlay, [role='dialog'], .modal-bg")) {
+      return;
+    }
+
+    const cols = OsisSplitScroll.cariColsAktif();
+    if (!cols) return;
+    const pane = tgt.closest(OsisSplitScroll.PANE_SEL);
+    if (!pane || !cols.contains(pane)) return;
+    if (OsisSplitScroll.adaNestedScrollable(tgt, pane, dy)) return;
+
+    const docEl = document.documentElement;
+    const winY = window.scrollY || docEl.scrollTop || 0;
+    const maxWinY = Math.max(0, docEl.scrollHeight - window.innerHeight);
+    const nav = document.querySelector("header.top-nav");
+    const navH = nav ? nav.getBoundingClientRect().height : 76.4;
+    const colsDocTop = winY + cols.getBoundingClientRect().top;
+    const dockY = Math.max(0, Math.min(colsDocTop - (navH + 14), maxWinY));
+    const effWinY = OsisSplitScroll._raf ? OsisSplitScroll._targetWinY : winY;
+    const paneBisaScroll = pane.scrollHeight > pane.clientHeight + 1;
+
+    if (dy > 0) {
+      if (effWinY < dockY - 1) {
+        e.preventDefault();
+        const pakaiWin = Math.min(dy, dockY - effWinY);
+        const sisaPane = dy - pakaiWin;
+        if (isTrackpad) {
+          OsisSplitScroll.hentiAnim();
+          window.scrollTo({ top: Math.min(dockY, winY + pakaiWin), behavior: "instant" });
+          if (sisaPane > 0.5 && paneBisaScroll) pane.scrollTop += sisaPane;
+        } else {
+          OsisSplitScroll.gerakHalus(
+            Math.min(dockY, effWinY + pakaiWin),
+            paneBisaScroll ? pane : null,
+            sisaPane,
+          );
+        }
+        return;
+      }
+      if (OsisSplitScroll._raf && OsisSplitScroll._targetWinY >= dockY - 1) {
+        OsisSplitScroll.hentiAnim();
+        if (Math.abs(winY - dockY) > 0.5) {
+          window.scrollTo({ top: dockY, behavior: "instant" });
+        }
+      }
+      if (!paneBisaScroll) e.preventDefault();
+      return;
+    }
+
+    // dy < 0 (scroll ke atas)
+    if (pane.scrollTop > 0.5 && !(OsisSplitScroll._raf && OsisSplitScroll._targetWinY < winY)) {
+      return;
+    }
+    if (effWinY > 0.5) {
+      e.preventDefault();
+      const targetBaru = Math.max(0, effWinY + dy);
+      if (isTrackpad) {
+        OsisSplitScroll.hentiAnim();
+        window.scrollTo({ top: Math.max(0, winY + dy), behavior: "instant" });
+      } else {
+        OsisSplitScroll.gerakHalus(targetBaru, null, 0);
+      }
+    }
+  },
+
+  pasang() {
+    if (OsisSplitScroll.terpasang || !document.body) return;
+    if (document.body.getAttribute("data-mode") === "publik") return;
+    OsisSplitScroll.terpasang = true;
+    OsisSplitScroll.sinkronMode();
+    window.addEventListener("wheel", OsisSplitScroll.onWheel, { passive: false });
+    window.addEventListener("resize", () => OsisSplitScroll.sinkronMode(), { passive: true });
+  },
+};
+
+window.OsisSplitScroll = OsisSplitScroll;
+
 document.addEventListener("DOMContentLoaded", () => {
   OsisSidebar.pasang();
   OsisSidebar.sinkronAsync();
+  OsisFab.pasang();
+  OsisSplitScroll.pasang();
 });
 if (document.readyState !== "loading") {
   OsisSidebar.pasang();
   OsisSidebar.sinkronAsync();
+  OsisFab.pasang();
+  OsisSplitScroll.pasang();
 }

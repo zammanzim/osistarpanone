@@ -198,3 +198,7 @@
     min-width: 0;
   }
 }
+.osis-badge.u-st-belum {
+  background: #ffe9e9;
+  color: var(--red-dark);
+}

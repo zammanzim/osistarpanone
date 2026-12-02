@@ -19,6 +19,7 @@ const Absensi = {
     // pilihan terakhir disimpan per angkatan di localStorage).
     langsung: { anggota: [], periodeTahun: [], periodeSemua: [], tahunFokus: null, tahun: null, q: "", activeIdx: 0, saving: false, _rosterSiap: false },
     config: { loaded: false, tahunAktif: [], tahunDefault: null, draft: null, saving: false },
+    _hydratingForm: false,
 
     STATUS: ["izin", "sakit", "alpha"],
 
@@ -116,6 +117,8 @@ const Absensi = {
         document.getElementById("absensiWrap")?.addEventListener("click", (e) => {
             const eb = e.target.closest("[data-abs-edithari]");
             if (eb) { Absensi.editHari(eb.dataset.absEdithari); return; }
+            const lb = e.target.closest("[data-abs-langsung]");
+            if (lb) { Absensi.bukaLangsung(lb.dataset.absLangsung); return; }
             const hb = e.target.closest("[data-abs-delhari]");
             if (hb) Absensi.hapusHari(hb.dataset.absDelhari);
         });
@@ -167,7 +170,7 @@ const Absensi = {
             FormPersist.watch("absensiForm", {
                 fields: ["absTanggal", "absKegiatan"],
                 observe: "#absensiRows",
-                isEditing: () => !!Absensi.editTanggal,
+                isEditing: () => !!Absensi.editTanggal || !!Absensi._hydratingForm,
                 collect: () => ({ rows: Absensi.kumpulkanDraftRows() })
             });
         }
@@ -182,6 +185,20 @@ const Absensi = {
         window.addEventListener("osis:angkatan-ready", () => { try { Absensi.renderTahunTabs(); Absensi.render(); } catch {} });
     },
 
+
+    hariIni() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    },
+
+    selesaiHydrateForm() {
+        setTimeout(() => {
+            if (typeof FormPersist !== "undefined" && FormPersist._timers) {
+                clearTimeout(FormPersist._timers.absensiForm);
+            }
+            Absensi._hydratingForm = false;
+        }, 0);
+    },
 
     fmtTanggalPanjang(t) {
         if (!t) return "-";
@@ -422,6 +439,7 @@ const Absensi = {
         Absensi.render();
         // Pastikan roster terbaru buat pemetaan nama riwayat (fail-silent)
         Absensi.muatRosterHadir();
+        try { window.AbsensiQr?.onContextChange?.(); } catch {}
     },
 
     // Roster sudah dibatasi fokus? (dipakai daftar Langsung + form Tambah)
@@ -882,7 +900,7 @@ const Absensi = {
             "Sesi Tercatat",
             tgls.length,
             "hari",
-            `${manualDays} sesi langsung / QR`
+            `${manualDays} sesi langsung`
         );
         Absensi.setStatSlot(
             4,
@@ -905,7 +923,7 @@ const Absensi = {
             if (Absensi.filter.tanggal || q) {
                 wrap.innerHTML = `<div class="rekap-card" style="text-align:center; padding:26px 14px"><i class="fa-solid fa-magnifying-glass" style="font-size:1.5rem; color:var(--red); margin-bottom:8px"></i><div style="font-weight:900">Tidak ada data hadir yang cocok</div><p style="font-size:0.8rem; color:var(--gray); margin:4px 0 12px">Coba ubah pencarian atau pilih tanggal lain.</p><button class="btn btn-white btn-sm" onclick="Absensi.resetFilter()"><i class="fa-solid fa-rotate-left"></i> Reset Filter</button></div>`;
             } else {
-                wrap.innerHTML = `<div class="rekap-card" style="text-align:center; padding:30px 16px"><div style="font-size:2rem; margin-bottom:8px"><i class="fa-solid fa-user-check" style="color:#146314"></i></div><b>Belum ada data kehadiran</b><p style="font-size:0.82rem; color:var(--gray); margin:6px 0 14px">Tandai kehadiran pengurus lewat Absen Langsung atau Scan QR.</p>${boleh ? `<button class="btn btn-red btn-sm" onclick="Absensi.bukaLangsung()"><i class="fa-solid fa-bolt"></i> Absen Langsung</button>` : ""}</div>`;
+                wrap.innerHTML = `<div class="rekap-card" style="text-align:center; padding:30px 16px"><div style="font-size:2rem; margin-bottom:8px"><i class="fa-solid fa-user-check" style="color:#146314"></i></div><b>Belum ada data kehadiran</b><p style="font-size:0.82rem; color:var(--gray); margin:6px 0 14px">Tandai kehadiran pengurus lewat Absen Langsung.</p>${boleh ? `<button class="btn btn-red btn-sm" onclick="Absensi.bukaLangsung()"><i class="fa-solid fa-bolt"></i> Absen Langsung</button>` : ""}</div>`;
             }
             return;
         }
@@ -925,7 +943,7 @@ const Absensi = {
                 </div>
                 <div class="rekap-meta-row">
                     ${g.keg ? `<span><i class="fa-solid fa-bullhorn"></i> ${escapeHtml(g.keg)}</span>` : ""}
-                    <span><i class="fa-solid ${g.otomatis ? "fa-wand-magic-sparkles" : "fa-qrcode"}"></i> ${g.otomatis ? "Otomatis: roster − tidak hadir" : "Tercatat langsung / QR"}</span>
+                    <span><i class="fa-solid ${g.otomatis ? "fa-wand-magic-sparkles" : "fa-bolt"}"></i> ${g.otomatis ? "Otomatis: roster − tidak hadir" : "Tercatat langsung"}</span>
                 </div>
                 ${g.daftar.length
                     ? `<div class="hadir-grid">${g.daftar.map((n, i) => {
@@ -934,6 +952,7 @@ const Absensi = {
                     }).join("")}</div>`
                     : `<div class="abs-panel-empty">Tidak ada — daftar anggota belum termuat.</div>`}
                 ${boleh ? `<div class="rekap-foot">
+                    <button class="btn btn-white btn-sm" data-abs-langsung="${t}"><i class="fa-solid fa-bolt"></i> Absen Langsung</button>
                     <button class="btn btn-red btn-sm" data-abs-delhari="${t}"><i class="fa-solid fa-trash-can"></i> Hapus</button>
                 </div>` : ""}
             </div>`;
@@ -987,16 +1006,16 @@ const Absensi = {
         </div>`;
     },
 
-    tambahBaris(prefill) {
+    tambahBaris(prefill, silent = false) {
         const nama = String((prefill && prefill.nama) || "").trim();
         if (!nama) return;
         const dobel = [...document.querySelectorAll("#absensiRows .abs-nama")]
             .some(el => Absensi.norm(el.value) === Absensi.norm(nama));
-        if (dobel) { showToast(nama + " sudah dipilih.", "info"); return; }
+        if (dobel) { if (!silent) showToast(nama + " sudah dipilih.", "info"); return; }
         document.getElementById("absensiRows")?.insertAdjacentHTML("beforeend", Absensi.barisHtml(prefill));
         Absensi.hitungPilih();
         Absensi.renderTambahList();
-        if (typeof FormPersist !== "undefined") FormPersist.touch("absensiForm");
+        if (!silent && typeof FormPersist !== "undefined") FormPersist.touch("absensiForm");
     },
 
     // Ketuk nama di daftar -> pilih (tambah baris) / ketuk lagi -> batal pilih.
@@ -1030,10 +1049,10 @@ const Absensi = {
         const q = document.getElementById("tambahSearch")?.value || "";
         const roster = Absensi.rosterFokus();
         const dipilih = new Set([...document.querySelectorAll("#absensiRows .abs-nama")].map(el => Absensi.norm(el.value)));
-        // Baris yang lagi diedit (tanggal yang sama) boleh dipilih ulang.
+        // Baris tidak hadir yang lagi diedit (tanggal & fokus yang sama) boleh dipilih ulang.
         const aktifRows = Absensi.cacheAktif();
         const milikEdit = Absensi.editTanggal && String(tanggal) === String(Absensi.editTanggal)
-            ? new Set(aktifRows.filter(r => String(r.tanggal) === String(Absensi.editTanggal)).map(r => String(r.id)))
+            ? new Set(aktifRows.filter(r => String(r.tanggal) === String(Absensi.editTanggal) && r.status !== "hadir" && Absensi.cocokFokus(r.nama)).map(r => String(r.id)))
             : null;
         const blokir = {};
         aktifRows.filter(r => String(r.tanggal) === String(tanggal)).forEach(r => {
@@ -1091,14 +1110,14 @@ const Absensi = {
     // Sembunyikan tombol aksi kalau tidak punya kendali atas halaman ini
     terapkanAkses() {
         const boleh = OsisAuth.bisa("absensi");
-        ["btnTambahAbsensi", "btnAbsenLangsung", "btnAbsenQr", "btnAturAbsensi", "btnAturTahunPanel"].forEach(id => {
+        ["btnTambahAbsensi", "btnAbsenLangsung", "btnAturAbsensi", "btnAturTahunPanel"].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.style.display = boleh ? "" : "none";
         });
     },
 
     pulihkanScroll() {
-        const adaLain = ["absensiForm", "absenLangsung", "absenQr", "absensiSettingModal"]
+        const adaLain = ["absensiForm", "absenLangsung", "absensiSettingModal", "absenQrModal"]
             .some(id => document.getElementById(id)?.classList.contains("open"));
         if (!adaLain) document.body.style.overflow = "";
     },
@@ -1109,8 +1128,9 @@ const Absensi = {
         if (!OsisAuth.butuh("absensi")) return;
         Absensi.editTanggal = null;
         Absensi.tanggalDimuat = null;
+        Absensi._hydratingForm = true;
         document.getElementById("absensiFormTitle").textContent = "Tambah Ketidakhadiran";
-        document.getElementById("absTanggal").value = Absensi.filter.tanggal || new Date().toISOString().slice(0, 10);
+        document.getElementById("absTanggal").value = Absensi.filter.tanggal || Absensi.hariIni();
         document.getElementById("absKegiatan").value = "";
         document.getElementById("absensiRows").innerHTML = "";
         document.getElementById("tambahSearch").value = "";
@@ -1123,7 +1143,7 @@ const Absensi = {
                 if (typeof d.absKegiatan === "string") document.getElementById("absKegiatan").value = d.absKegiatan;
                 if (Array.isArray(d.rows) && d.rows.length) {
                     document.getElementById("absensiRows").innerHTML = "";
-                    d.rows.forEach(r => Absensi.tambahBaris(r));
+                    d.rows.forEach(r => Absensi.tambahBaris(r, true));
                 }
             }
         } catch {}
@@ -1131,6 +1151,7 @@ const Absensi = {
         document.body.style.overflow = "hidden";
         // Muat baris tercatat tanggal ini (kalau ada) + daftar ketuk
         Absensi.preloadTanggal();
+        Absensi.selesaiHydrateForm();
         // Roster anggota buat daftar ketuk (cache dulu, segarkan background)
         Absensi.muatAnggotaLangsung().then(() => Absensi.renderTambahList()).catch(() => {});
     },
@@ -1144,18 +1165,32 @@ const Absensi = {
         const tanggal = document.getElementById("absTanggal")?.value || "";
         Absensi.tanggalDimuat = null;
         if (tanggal && !document.querySelectorAll("#absensiRows .abs-row").length) {
+            const mulaiHydrate = !Absensi._hydratingForm;
+            if (mulaiHydrate) Absensi._hydratingForm = true;
+            const tglRows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tanggal));
+            const kegEl = document.getElementById("absKegiatan");
+            if (kegEl && !kegEl.value.trim()) {
+                const kegAda = tglRows
+                    .filter(r => Absensi.cocokFokus(r.nama, r.status === "hadir"))
+                    .map(r => String(r.kegiatan || "").trim())
+                    .find(Boolean)
+                    || tglRows.map(r => String(r.kegiatan || "").trim()).find(Boolean)
+                    || "";
+                if (kegAda) kegEl.value = kegAda;
+            }
             const ada = new Set([...document.querySelectorAll("#absensiRows .abs-nama")].map(el => Absensi.norm(el.value)));
-            const rows = Absensi.cacheAktif()
-                .filter(r => String(r.tanggal) === String(tanggal) && r.status !== "hadir")
+            const rows = tglRows
+                .filter(r => r.status !== "hadir" && Absensi.cocokFokus(r.nama))
                 .slice().sort((a, b) => String(a.nama || "").localeCompare(String(b.nama || "")));
             if (rows.length) {
                 Absensi.tanggalDimuat = tanggal;
                 rows.forEach(r => {
                     if (ada.has(Absensi.norm(r.nama))) return;
                     ada.add(Absensi.norm(r.nama));
-                    Absensi.tambahBaris({ id: r.id, nama: r.nama, status: r.status, alasan: r.alasan });
+                    Absensi.tambahBaris({ id: r.id, nama: r.nama, status: r.status, alasan: r.alasan }, true);
                 });
             }
+            if (mulaiHydrate) Absensi.selesaiHydrateForm();
         }
         Absensi.hitungPilih();
         Absensi.renderTambahList();
@@ -1165,8 +1200,8 @@ const Absensi = {
         const u = OsisAuth.getUser && OsisAuth.getUser();
         if (!u || u.mode !== "osis") return;
         if (!OsisAuth.butuh("absensi")) return;
-        // Edit sehari hanya untuk izin/sakit/alpha; baris 'hadir' tidak ikut
-        const rows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tanggal) && r.status !== "hadir");
+        // Edit sehari hanya untuk izin/sakit/alpha sesuai tahun fokus; baris 'hadir' tidak ikut
+        const rows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tanggal) && r.status !== "hadir" && Absensi.cocokFokus(r.nama));
         if (!rows.length) return;
         Absensi.editTanggal = tanggal;
         Absensi.tanggalDimuat = null;
@@ -1175,7 +1210,7 @@ const Absensi = {
         document.getElementById("absKegiatan").value = (rows.map(r => String(r.kegiatan || "").trim()).find(Boolean) || "");
         document.getElementById("absensiRows").innerHTML = "";
         rows.slice().sort((a, b) => String(a.nama || "").localeCompare(String(b.nama || "")))
-            .forEach(r => Absensi.tambahBaris({ id: r.id, nama: r.nama, status: r.status, alasan: r.alasan }));
+            .forEach(r => Absensi.tambahBaris({ id: r.id, nama: r.nama, status: r.status, alasan: r.alasan }, true));
         document.getElementById("absensiForm").classList.add("open");
         document.body.style.overflow = "hidden";
         document.getElementById("tambahSearch").value = "";
@@ -1209,11 +1244,11 @@ const Absensi = {
             const yakinKosong = await showPopup(`Kosongkan data ketidakhadiran ${escapeHtml(Absensi.fmtTanggalPanjang(basisTanggal))}? Baris izin/sakit/alpha hari itu akan dihapus (data hadir tidak ikut).`, "confirm");
             if (!yakinKosong) return;
         }
-        // Basis hapus/update = baris TIDAK HADIR tanggal basis saja.
-        // Baris 'hadir' tidak dikelola form ini — jangan ikut terhapus.
+        // Basis hapus/update = baris TIDAK HADIR tanggal basis sesuai tahun fokus.
+        // Baris 'hadir' & tahun lain tidak dikelola form ini — jangan ikut terhapus.
         const aktifCache = Absensi.cacheAktif();
         const originalIds = basisTanggal
-            ? aktifCache.filter(r => String(r.tanggal) === String(basisTanggal) && r.status !== "hadir").map(r => String(r.id))
+            ? aktifCache.filter(r => String(r.tanggal) === String(basisTanggal) && r.status !== "hadir" && Absensi.cocokFokus(r.nama)).map(r => String(r.id))
             : [];
         const lainnya = aktifCache.filter(r => !originalIds.includes(String(r.id)));
         const rows = [];
@@ -1288,12 +1323,13 @@ const Absensi = {
         const u = OsisAuth.getUser && OsisAuth.getUser();
         if (!u || u.mode !== "osis") return;
         if (!OsisAuth.butuh("absensi")) return;
-        // Hapus sehari = semua baris tanggal itu (hadir + izin/sakit/alpha),
-        // biar tab Hadir dan Tidak Hadir sama-sama bersih.
-        const rows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tanggal));
+        // Hapus sehari = semua baris tanggal itu sesuai tahun fokus (hadir + izin/sakit/alpha),
+        // biar tab Hadir dan Tidak Hadir sama-sama bersih tanpa menyenggol tahun lain.
+        const rows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tanggal) && Absensi.cocokFokus(r.nama, r.status === "hadir"));
         if (!rows.length) return;
         const nHadir = rows.filter(r => r.status === "hadir").length;
-        const yakin = await showPopup(`Hapus semua data absensi (${Absensi.fmtTanggalPanjang(tanggal)})? ${rows.length} baris${nHadir ? ` (termasuk ${nHadir} hadir)` : ""} akan dihapus dari kedua tab.`, "confirm");
+        const fokusLbl = Absensi.langsung.tahunFokus ? ` periode ${Absensi.langsung.tahunFokus}` : "";
+        const yakin = await showPopup(`Hapus semua data absensi${fokusLbl} (${Absensi.fmtTanggalPanjang(tanggal)})? ${rows.length} baris${nHadir ? ` (termasuk ${nHadir} hadir)` : ""} akan dihapus dari kedua tab.`, "confirm");
         if (!yakin) return;
         if (Absensi._hapusBusy) return;
         Absensi._hapusBusy = true;
@@ -1353,16 +1389,17 @@ const Absensi = {
         };
     },
 
-    async bukaLangsung() {
+    async bukaLangsung(tanggalOpsional) {
         const u = OsisAuth.getUser && OsisAuth.getUser();
         if (!u || u.mode !== "osis") return;
         if (!OsisAuth.butuh("absensi")) return;
-        const hariIni = new Date().toISOString().slice(0, 10);
-        const tDef = Absensi.filter.tanggal || hariIni;
+        const hariIni = Absensi.hariIni();
+        const tDef = (typeof tanggalOpsional === "string" && tanggalOpsional) ? tanggalOpsional : (Absensi.filter.tanggal || hariIni);
         document.getElementById("langsungTanggal").value = tDef;
-        // Pakai kegiatan yang sudah ada pada tanggal itu (struktur data sama)
-        const ada = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tDef) && String(r.kegiatan || "").trim());
-        document.getElementById("langsungKegiatan").value = ada.length ? ada[0].kegiatan : "";
+        // Pakai kegiatan yang sudah ada pada tanggal itu (prioritas tahun fokus)
+        const tglRows = Absensi.cacheAktif().filter(r => String(r.tanggal) === String(tDef) && String(r.kegiatan || "").trim());
+        const ada = tglRows.filter(r => Absensi.cocokFokus(r.nama, r.status === "hadir"));
+        document.getElementById("langsungKegiatan").value = ada.length ? ada[0].kegiatan : (tglRows.length ? tglRows[0].kegiatan : "");
         Absensi.langsung.q = "";
         Absensi.langsung.activeIdx = 0;
         document.getElementById("langsungSearch").value = "";
@@ -1773,12 +1810,14 @@ const Absensi = {
         hariRows.filter(r => r.status !== "hadir").forEach(r => { blokirMap[Absensi.norm(r.nama)] = r.status; });
         const q = L.q || "";
         const saring = q.trim() !== "";
-        const belum = [], sudah = [], blokir = [];
+        const belum = [], belumSemua = [], sudah = [], blokir = [];
+        let hadirTotal = 0;
         Absensi.rosterFokus().forEach(o => {
             const nama = o.nama ?? o;
             const tahun = (o && typeof o === "object" && o.tahun != null) ? o.tahun : null;
             const k = Absensi.norm(nama);
             if (hadirSet.has(k)) {
+                hadirTotal++;
                 if (!saring || Absensi.cocokQuery(nama, q)) sudah.push({ nama, tahun });
                 return;
             }
@@ -1786,9 +1825,10 @@ const Absensi = {
                 if (!saring || Absensi.cocokQuery(nama, q)) blokir.push({ nama, tahun, status: blokirMap[k] });
                 return;
             }
+            belumSemua.push({ nama, tahun });
             if (Absensi.cocokQuery(nama, q)) belum.push({ nama, tahun });
         });
-        return { belum, sudah, blokir, total: Absensi.rosterFokus().length, hadirCount: sudah.length };
+        return { belum, belumSemua, sudah, blokir, total: Absensi.rosterFokus().length, hadirCount: hadirTotal };
     },
 
     renderLangsung() {
@@ -1969,13 +2009,13 @@ const Absensi = {
         const { tanggal, kegiatan } = Absensi.sesiLangsung();
         if (!tanggal) { showToast("Tanggal wajib diisi.", "error"); return; }
         const d = Absensi.daftarLangsung();
-        if (!d.belum.length) {
+        if (!d.belumSemua.length) {
             showToast("Semua pengurus sudah tercatat.", "success");
             Absensi.tutupLangsung();
             return;
         }
         const yakin = await showPopup(
-            `Selesaikan absensi <b>${escapeHtml(kegiatan || "(tanpa kegiatan)")}</b> (${escapeHtml(Absensi.fmtTanggalPanjang(tanggal))})?<br><b>${d.belum.length} pengurus</b> yang belum hadir akan dicatat <b>Alpha</b> tanpa keterangan.`,
+            `Selesaikan absensi <b>${escapeHtml(kegiatan || "(tanpa kegiatan)")}</b> (${escapeHtml(Absensi.fmtTanggalPanjang(tanggal))})?<br><b>${d.belumSemua.length} pengurus</b> yang belum hadir akan dicatat <b>Alpha</b> tanpa keterangan.`,
             "confirm"
         );
         if (!yakin) return;
@@ -1990,7 +2030,7 @@ const Absensi = {
             const temuCache = new Set(Absensi.cacheAktif()
                 .filter(r => String(r.tanggal) === String(tanggal))
                 .map(r => Absensi.norm(r.nama)));
-            for (const o of d.belum) {
+            for (const o of d.belumSemua) {
                 const nama = String((o && typeof o === "object" ? o.nama : o) || "").trim();
                 if (!nama) continue;
                 if (temuCache.has(Absensi.norm(nama))) continue;

@@ -278,6 +278,8 @@ const Wawancara = {
         if (sec) sec.style.display = "";
         const hero = document.getElementById("wwHero");
         if (hero) hero.style.display = "";
+        const cols = document.getElementById("wwCols");
+        if (cols) cols.style.display = "";
         if (wrap) wrap.style.display = "";
         Wawancara.pasangFilter();
 
@@ -336,6 +338,8 @@ const Wawancara = {
         if (sec) sec.style.display = "";
         const hero = document.getElementById("wwHero");
         if (hero) hero.style.display = "";
+        const cols = document.getElementById("wwCols");
+        if (cols) cols.style.display = "";
         const wrap = document.getElementById("wwDaftar");
         if (wrap) {
             wrap.style.display = "";
@@ -365,19 +369,44 @@ const Wawancara = {
     },
 
     renderHero() {
-        const meta = document.getElementById("wwMeta");
-        if (!meta) return;
-        const total = Wawancara.calon.length;
-        const nSelesai = Wawancara.calon.filter(c => (Wawancara.sesiUntukCalon(c.id) || {}).status === "selesai").length;
-        const nJalan = Wawancara.calon.filter(c => (Wawancara.sesiUntukCalon(c.id) || {}).status === "berlangsung").length;
-        meta.innerHTML = `
-            <span class="osis-badge red"><i class="fa-solid fa-users"></i> ${total} calon</span>
-            <span class="osis-badge">${nJalan} berlangsung</span>
-            <span class="osis-badge">${nSelesai} selesai</span>`;
+        const boleh = Wawancara.bolehKelola();
         const btnCalon = document.getElementById("btnTambahCalon");
-        if (btnCalon) btnCalon.style.display = Wawancara.bolehKelola() ? "" : "none";
+        if (btnCalon) btnCalon.style.display = boleh ? "" : "none";
         const btnTanya = document.getElementById("btnKelolaTanya");
-        if (btnTanya) btnTanya.style.display = Wawancara.bolehKelola() ? "" : "none";
+        if (btnTanya) btnTanya.style.display = boleh ? "" : "none";
+
+        const all = Wawancara.calon || [];
+        const nSelesai = all.filter(c => (Wawancara.sesiUntukCalon(c.id) || {}).status === "selesai").length;
+        const nJalan = all.filter(c => (Wawancara.sesiUntukCalon(c.id) || {}).status === "berlangsung").length;
+        const nBelum = Math.max(0, all.length - nSelesai - nJalan);
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        setTxt("wwStatTotal", all.length);
+        setTxt("wwStatJalan", nJalan);
+        setTxt("wwStatSelesai", nSelesai);
+        setTxt("wwStatBelum", nBelum);
+
+        const sideF = document.getElementById("wwSideFilter");
+        if (sideF) {
+            if (!sideF.dataset.bound) {
+                sideF.dataset.bound = "1";
+                sideF.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-st]");
+                    if (!btn) return;
+                    const st = btn.getAttribute("data-st") || "";
+                    Wawancara.filterStatus = st;
+                    const sel = document.getElementById("wwStatus");
+                    if (sel) sel.value = st;
+                    try { window.Dropdown?.segarkanSemua?.(); } catch {}
+                    Wawancara.renderHero();
+                    Wawancara.renderDaftar();
+                    try { window.OsisSearch?.sync?.("wwDaftarSection"); } catch {}
+                });
+            }
+            const cur = Wawancara.filterStatus || "";
+            sideF.querySelectorAll("[data-st]").forEach(b => {
+                b.classList.toggle("active", (b.getAttribute("data-st") || "") === cur);
+            });
+        }
     },
 
     pasangFilter() {
@@ -506,6 +535,8 @@ const Wawancara = {
         if (sec) sec.style.display = "none";
         const hero = document.getElementById("wwHero");
         if (hero) hero.style.display = "none";
+        const cols = document.getElementById("wwCols");
+        if (cols) cols.style.display = "none";
         const list = document.getElementById("wwDaftar");
         if (list) list.style.display = "none";
         try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch {}

@@ -9,6 +9,7 @@ const Dashboard = {
 
     // Peta pintasan cepat sesuai hak akses
     QUICK_LINKS: [
+        { key: "kalender", href: "kalender", label: "Kalender OSIS", icon: "fa-solid fa-calendar-check" },
         { key: "informasi", href: "informasi", label: "Broadcast Info", icon: "fa-solid fa-bullhorn" },
         { key: "absensi", href: "absensi", label: "Kelola Absensi", icon: "fa-solid fa-clipboard-user" },
         { key: "notulensi", href: "notulensi", label: "Notulensi Rapat", icon: "fa-solid fa-clipboard-list" },
@@ -92,6 +93,7 @@ const Dashboard = {
             (d.sekbid || []).forEach(s => { Dashboard.sekbidMap[String(s.id)] = s.nama || ""; });
 
             Dashboard.renderPersonal(u, d.tabungan, d.absensi);
+            Dashboard.renderKalenderBanner(d.kalenderList, d.programList, d.sekbid);
             Dashboard.renderStats(d.agenda, d.agendaRingkas, d.anggota, d.periodeList, d.kas, d.kasRingkas, d.tabungan);
             Dashboard.renderAgenda(d.agenda);
             Dashboard.renderNotulensi(d.notulensiList);
@@ -120,6 +122,7 @@ const Dashboard = {
                 dokumen: ambilL("dokumen", 8),
                 sekbid: Cache.get("sekbid"),
                 infoList: ambilL("informasi", 4),
+                kalenderList: Cache.get("kalender"),
                 programList: Cache.get("program"),
                 notulensiList: ambilL("notulensi", 4),
                 aspirasiList: Cache.get("aspirasi"),
@@ -141,6 +144,7 @@ const Dashboard = {
                     dokumen: paketCache.dokumen || [],
                     sekbid: paketCache.sekbid || [],
                     infoList: paketCache.infoList || [],
+                    kalenderList: paketCache.kalenderList || [],
                     programList: paketCache.programList || [],
                     notulensiList: paketCache.notulensiList || [],
                     aspirasiList: paketCache.aspirasiList || [],
@@ -168,6 +172,7 @@ const Dashboard = {
             dokumen,
             sekbid,
             infoList,
+            kalenderList,
             programList,
             notulensiList,
             aspirasiList,
@@ -186,6 +191,7 @@ const Dashboard = {
             (typeof getDokumen === "function" ? getDokumen(8, 0, angId) : Promise.resolve([])).catch(() => []),
             (typeof getSekbid === "function" ? getSekbid() : Promise.resolve([])).catch(() => []),
             (typeof getInformasiList === "function" ? getInformasiList(4, 0, angId) : Promise.resolve([])).catch(() => []),
+            (typeof getKalender === "function" ? getKalender() : Promise.resolve([])).catch(() => []),
             (typeof getProgram === "function" ? getProgram() : Promise.resolve([])).catch(() => []),
             (typeof getNotulensi === "function" ? getNotulensi(4, 0, angId) : Promise.resolve([])).catch(() => []),
             (typeof getAspirasi === "function" ? getAspirasi(20, 0) : Promise.resolve([])).catch(() => []),
@@ -196,7 +202,7 @@ const Dashboard = {
 
         terapkanPaket({
             agenda, agendaRingkas, anggota, periodeList, kas, kasRingkas,
-            tabungan, absensi, dokumen, sekbid, infoList, programList,
+            tabungan, absensi, dokumen, sekbid, infoList, kalenderList, programList,
             notulensiList, aspirasiList, laguList, angSaya, pengSaya,
         });
     },
@@ -279,7 +285,7 @@ const Dashboard = {
         const boleh = (key) => {
             if (superUser) return true;
             if (key === "super") return false;
-            if ((key === "agenda" || key === "program") && a && a.sekbid_id) return true;
+            if ((key === "agenda" || key === "program" || key === "kalender") && a && a.sekbid_id) return true;
             return list.includes(key) || list.includes("*");
         };
         const dipilih = [];
@@ -444,6 +450,173 @@ const Dashboard = {
     rp(n) {
         const val = parseInt(n, 10) || 0;
         return (val < 0 ? "-Rp" : "Rp") + Math.abs(val).toLocaleString("id-ID");
+    },
+
+    // ============ BANNER PENGINGAT KALENDER OSIS ============
+    renderKalenderBanner(kalenderList, programList, sekbidList) {
+        const wrap = document.getElementById("dashKalenderBanner");
+        if (!wrap) return;
+
+        const u = typeof OsisAuth !== "undefined" && OsisAuth.getUser ? OsisAuth.getUser() : null;
+        const a = typeof OsisAuth !== "undefined" && OsisAuth.getAkses ? OsisAuth.getAkses() : null;
+        const sidSaya = a && a.sekbid_id ? parseInt(a.sekbid_id, 10) || null : null;
+        const sbSaya = sidSaya && Array.isArray(sekbidList)
+            ? sekbidList.find(s => String(s.id) === String(sidSaya))
+            : null;
+        const labelJabatan = String((u && u.jabatan) || (a && a.sekbid_nama) || "").trim();
+        const isBphAtauSuper = !!(
+            (typeof OsisAuth !== "undefined" && OsisAuth.isSuper && OsisAuth.isSuper()) ||
+            (typeof OsisAuth !== "undefined" && OsisAuth.isLintasAngkatan && OsisAuth.isLintasAngkatan()) ||
+            (typeof OsisAuth !== "undefined" && OsisAuth.bisa && OsisAuth.bisa("kalender")) ||
+            (sbSaya && String(sbSaya.kategori || "").toUpperCase() === "BPH") ||
+            /^(ketua|wakil|sekretaris|bendahara|humas|pembina)\b/i.test(labelJabatan)
+        );
+        const relevanBuatSaya = (sekbidId) => {
+            if (isBphAtauSuper || !sidSaya) return true;
+            if (!sekbidId) return true; // Jadwal Umum seluruh OSIS tetap tampil
+            return String(sekbidId) === String(sidSaya);
+        };
+
+        const keYmd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const dariYmd = (s) => {
+            const [y, m, day] = String(s || "").slice(0, 10).split("-").map(Number);
+            return y && m && day ? new Date(y, m - 1, day, 12, 0, 0) : new Date();
+        };
+        const geser = (ymd, delta) => {
+            const d = dariYmd(ymd);
+            d.setDate(d.getDate() + delta);
+            return keYmd(d);
+        };
+        const selisih = (target, asal) => Math.round((dariYmd(target).getTime() - dariYmd(asal).getTime()) / 86400000);
+
+        const today = Dashboard.hariIni();
+        const besok = geser(today, 1);
+        const batas7 = geser(today, 7);
+
+        const gabungan = [];
+        (kalenderList || []).forEach(k => {
+            if (!k || k.selesai) return;
+            if (!relevanBuatSaya(k.sekbid_id)) return;
+            const m = String(k.tanggal || "").slice(0, 10);
+            if (!m) return;
+            const sRaw = k.tgl_selesai ? String(k.tgl_selesai).slice(0, 10) : "";
+            gabungan.push({
+                href: "kalender?id=" + encodeURIComponent(k.id),
+                judul: k.judul || "Tanpa judul",
+                mulai: m,
+                akhir: sRaw && sRaw >= m ? sRaw : m,
+                jam: k.jam_mulai ? (k.jam_selesai ? `${k.jam_mulai}–${k.jam_selesai}` : k.jam_mulai) : "",
+                labelTipe: String(k.kategori || "jadwal").toUpperCase(),
+                sekbid: k.sekbid_id ? (Dashboard.sekbidMap[String(k.sekbid_id)] || ("Sekbid #" + k.sekbid_id)) : "Umum OSIS",
+                lokasi: k.lokasi || "",
+                prio: 1,
+            });
+        });
+
+        (programList || []).forEach(p => {
+            if (!p || p.status === "selesai" || p.status === "batal") return;
+            if (!relevanBuatSaya(p.sekbid_id)) return;
+            const m = String(p.tgl_mulai || p.tgl_selesai || "").slice(0, 10);
+            if (!m) return;
+            const sRaw = p.tgl_selesai ? String(p.tgl_selesai).slice(0, 10) : "";
+            gabungan.push({
+                href: "kalender?tgl=" + encodeURIComponent(m),
+                judul: p.nama || "Program Kerja",
+                mulai: m,
+                akhir: sRaw && sRaw >= m ? sRaw : m,
+                jam: "",
+                labelTipe: p.tipe === "bulanan" ? "PROG. BULANAN" : "PROG. TAHUNAN",
+                sekbid: p.sekbid_id ? (Dashboard.sekbidMap[String(p.sekbid_id)] || ("Sekbid #" + p.sekbid_id)) : "OSIS",
+                lokasi: p.lokasi || "",
+                prio: 2,
+            });
+        });
+
+        const hariIniItems = gabungan
+            .filter(it => today >= it.mulai && today <= it.akhir)
+            .sort((a, b) => (a.jam || "99:99").localeCompare(b.jam || "99:99") || (a.prio - b.prio));
+
+        const mendatangItems = gabungan
+            .filter(it => it.mulai >= besok && it.mulai <= batas7)
+            .sort((a, b) => a.mulai.localeCompare(b.mulai) || (a.jam || "99:99").localeCompare(b.jam || "99:99"))
+            .slice(0, 3);
+
+        if (!hariIniItems.length && !mendatangItems.length) {
+            wrap.innerHTML = `
+                <div class="dkb-box">
+                    <div class="dkb-compact">
+                        <div class="dkb-title">
+                            <span class="dkb-ico"><i class="fa-solid fa-calendar-check"></i></span>
+                            <div>
+                                <h3>Pengingat Kalender OSIS</h3>
+                                <small>Belum ada jadwal atau pengingat dalam 7 hari ke depan.</small>
+                            </div>
+                        </div>
+                        <a href="kalender" class="btn btn-yellow btn-sm"><i class="fa-solid fa-plus"></i> Buka &amp; Isi Kalender</a>
+                    </div>
+                </div>`;
+            return;
+        }
+
+        const renderBaris = (it, isMendatang) => {
+            let pillTxt = it.jam || it.labelTipe;
+            let pillCls = "";
+            if (isMendatang) {
+                const d = selisih(it.mulai, today);
+                pillTxt = d === 1 ? (it.jam ? `Besok · ${it.jam}` : "Besok") : `H-${d}`;
+                pillCls = d === 1 ? "besok" : "soon";
+            }
+            const meta = [it.sekbid, it.lokasi ? "📍 " + it.lokasi : ""].filter(Boolean).join(" · ");
+            return `
+                <a class="dkb-item" href="${it.href}">
+                    <span class="dkb-time ${pillCls}">${escapeHtml(pillTxt)}</span>
+                    <span class="dkb-info">
+                        <b>${escapeHtml(it.judul)}</b>
+                        <small>${escapeHtml(meta)}</small>
+                    </span>
+                    <i class="fa-solid fa-chevron-right" style="font-size:0.7rem;opacity:0.65"></i>
+                </a>`;
+        };
+
+        const tglHariIni = dariYmd(today).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "short" });
+
+        wrap.innerHTML = `
+            <div class="dkb-box">
+                <div class="dkb-head">
+                    <div class="dkb-title">
+                        <span class="dkb-ico"><i class="fa-solid fa-bell"></i></span>
+                        <div>
+                            <h3>Pengingat Kalender OSIS</h3>
+                            <small>Pantauan jadwal hari ini &amp; persiapan terdekat</small>
+                        </div>
+                    </div>
+                    <a class="go" href="kalender">Buka Kalender →</a>
+                </div>
+                <div class="dkb-grid">
+                    <div class="dkb-col today">
+                        <div class="dkb-col-head">
+                            <span><i class="fa-solid fa-bolt"></i> Hari Ini (${escapeHtml(tglHariIni)})</span>
+                            <span class="dkb-pill">${hariIniItems.length} item</span>
+                        </div>
+                        <div class="dkb-list">
+                            ${hariIniItems.length
+                                ? hariIniItems.slice(0, 3).map(it => renderBaris(it, false)).join("")
+                                : `<div class="dkb-empty-slot">Tidak ada jadwal khusus hari ini.</div>`}
+                        </div>
+                    </div>
+                    <div class="dkb-col">
+                        <div class="dkb-col-head">
+                            <span><i class="fa-solid fa-forward-fast"></i> Besok &amp; 7 Hari ke Depan</span>
+                            <span class="dkb-pill">${mendatangItems.length} terdekat</span>
+                        </div>
+                        <div class="dkb-list">
+                            ${mendatangItems.length
+                                ? mendatangItems.map(it => renderBaris(it, true)).join("")
+                                : `<div class="dkb-empty-slot">Belum ada agenda mendesak minggu ini.</div>`}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
     },
 
     // ============ 4 STATS UTAMA ============

@@ -219,13 +219,13 @@
       }
     },
 
-    // Deteksi error jaringan (fetch gagal total) vs penolakan server.
+    // Deteksi error jaringan (fetch/XHR gagal total) vs penolakan server.
     isNetErr: function (err) {
       if (!err) return Outbox.offline();
       if (Outbox.offline()) return true;
       var m = String((err && err.message) || err || "");
       if (!m) return true; // TypeError kosong = fetch abort/offline
-      return /failed to fetch|networkerror|network request failed|load failed|offline|econn|etimedout|timeout|abort/i.test(
+      return /failed to fetch|networkerror|network request failed|load failed|offline|econn|etimedout|timeout|abort|jaringan putus|gagal jaringan|gagal kirim file|koneksi terputus|err_network|err_internet/i.test(
         m,
       );
     },
@@ -288,17 +288,31 @@
             "File " + (f.name || "lampiran") + " >100MB, kecilkan dulu.",
           );
         var bid = id + "_b" + i;
-        blobs.push({
-          id: bid,
-          blob: blob.size ? blob : new Blob([blob]),
-          name: f.name || blob.name || "file",
-          type: f.type || blob.type || "",
-        });
+        var namaFile = f.name || blob.name || "file";
+        var tipeFile = f.type || blob.type || "application/octet-stream";
+        var buf = null;
+        try {
+          if (typeof blob.arrayBuffer === "function") {
+            buf = await blob.arrayBuffer();
+          } else if (typeof FileReader !== "undefined") {
+            buf = await new Promise(function (resBuf, rejBuf) {
+              var fr = new FileReader();
+              fr.onload = function () { resBuf(fr.result); };
+              fr.onerror = function () { rejBuf(fr.error); };
+              fr.readAsArrayBuffer(blob);
+            });
+          }
+        } catch {}
+        blobs.push(
+          buf
+            ? { id: bid, buf: buf, name: namaFile, type: tipeFile }
+            : { id: bid, blob: blob.size ? blob : new Blob([blob]), name: namaFile, type: tipeFile },
+        );
         files.push({
           slot: f.slot || ("file" + i),
-          name: f.name || blob.name || "file",
-          type: f.type || blob.type || "",
-          size: blob.size || 0,
+          name: namaFile,
+          type: tipeFile,
+          size: (buf && buf.byteLength) || blob.size || 0,
           blobId: bid,
         });
       }
@@ -415,11 +429,12 @@
       var row = await tx("blobs", "readonly", function (t) {
         return t.get(meta.blobId);
       });
-      if (!row || !row.blob) throw new Error("File antrean hilang.");
-      var b = row.blob;
+      if (!row || (!row.buf && !row.blob)) throw new Error("File antrean hilang.");
+      var tipe = meta.type || row.type || (row.blob && row.blob.type) || "application/octet-stream";
+      var b = row.buf ? new Blob([row.buf], { type: tipe }) : row.blob;
       try {
-        return new File([b], meta.name || "file", {
-          type: meta.type || b.type || "",
+        return new File([b], meta.name || row.name || "file", {
+          type: tipe,
           lastModified: Date.now(),
         });
       } catch {
@@ -1215,6 +1230,24 @@
         f.angkatan_id = p.angkatan_id || op.angkatanId;
       }
       await buatProgram(uid, f);
+    }
+  };
+
+  Outbox.handlers.kalender = async function (op) {
+    var uid = Outbox.butuhLogin(op);
+    var p = op.payload || {};
+    if (op.op === "toggle_selesai" && p.id) {
+      await setKalenderSelesai(uid, p.id, !!p.selesai);
+      return;
+    }
+    var f = Object.assign({}, p.f || {});
+    if (op.op === "update" && p.id) {
+      await updateKalender(uid, p.id, f);
+    } else {
+      if (!f.angkatan_id && (p.angkatan_id || op.angkatanId)) {
+        f.angkatan_id = p.angkatan_id || op.angkatanId;
+      }
+      await buatKalender(uid, f);
     }
   };
 

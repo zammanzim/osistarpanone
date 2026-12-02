@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Tes &amp; Kuis — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/tes.css?v=5" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/tes.css?v=6" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -38,19 +39,19 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=11" defer></script>
     <script src="../assets/js/core/config.js?v=16" defer></script>
-    <script src="../assets/js/core/db.js?v=43" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=12" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=12" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=12" defer></script>
-    <script src="../assets/js/services/upload.js?v=12" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=12" defer></script>
-    <script src="../assets/js/osis/modules/tes.js?v=8" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/osis/modules/tes.js?v=10" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -169,29 +170,71 @@
 
       <!-- ================ VIEW 1: DAFTAR TES ================ -->
       <div id="tesViewDaftar" class="tes-view">
+        <div class="osis-hero" style="margin-bottom: 14px">
+          <div class="osis-hero-head">
+            <div class="osis-avatar">
+              <i class="fa-solid fa-clipboard-question"></i>
+            </div>
+            <div class="osis-hero-copy">
+              <h1>TES &amp; KUIS OSIS</h1>
+              <p>
+                Kerjakan kuis satu per satu, atau susun soal custom dengan
+                berbagai tipe (PG, Pilih &gt;1, Benar/Salah, Isian, Essay, Skala).
+              </p>
+            </div>
+          </div>
+          <div class="osis-hero-acts">
+            <button
+              type="button"
+              class="btn btn-red"
+              id="btnBuatTes"
+              onclick="Tes.bukaBuilder(null)"
+              style="display: none"
+            >
+              <i class="fa-solid fa-plus"></i> Buat Tes
+            </button>
+          </div>
+        </div>
+
         <div class="tes-cols">
           <div class="tes-side">
-            <div class="osis-hero">
-              <div class="osis-avatar">
-                <i class="fa-solid fa-clipboard-question"></i>
+            <div class="osis-sstat-grid" id="tesSideStats">
+              <div class="osis-sstat">
+                <span class="lbl"><i class="fa-solid fa-clipboard-question"></i> Total Tes</span>
+                <b id="tesStatTotal">-</b>
               </div>
-              <div style="flex: 1; min-width: 180px">
-                <h1>TES &amp; KUIS OSIS</h1>
-                <p>
-                  Kerjakan kuis satu per satu, atau susun soal custom dengan
-                  berbagai tipe (PG, Pilih &gt;1, Benar/Salah, Isian, Essay, Skala).
-                </p>
-                <div class="osis-meta" id="tesMeta"></div>
+              <div class="osis-sstat accent-yellow">
+                <span class="lbl"><i class="fa-solid fa-bolt"></i> Tes Aktif</span>
+                <b id="tesStatAktif">-</b>
               </div>
-              <button
-                type="button"
-                class="btn btn-red"
-                id="btnBuatTes"
-                onclick="Tes.bukaBuilder(null)"
-                style="display: none"
-              >
-                <i class="fa-solid fa-plus"></i> Buat Tes
-              </button>
+              <div class="osis-sstat accent-green">
+                <span class="lbl"><i class="fa-solid fa-circle-check"></i> Selesai</span>
+                <b id="tesStatSelesai">-</b>
+              </div>
+              <div class="osis-sstat">
+                <span class="lbl"><i class="fa-solid fa-hourglass-half"></i> Belum</span>
+                <b id="tesStatBelum">-</b>
+              </div>
+            </div>
+
+            <div class="osis-side-box">
+              <div class="osis-side-box-head">
+                <span><i class="fa-solid fa-sliders"></i> Pilih Filter Kuis</span>
+              </div>
+              <div class="osis-side-list" id="tesSideFilter">
+                <button type="button" class="osis-side-pill active" data-saya="">
+                  <span class="sp-l"><i class="fa-solid fa-layer-group"></i> Semua Tes</span>
+                </button>
+                <button type="button" class="osis-side-pill" data-saya="belum">
+                  <span class="sp-l"><i class="fa-solid fa-play"></i> Belum Dikerjakan</span>
+                </button>
+                <button type="button" class="osis-side-pill" data-saya="sudah">
+                  <span class="sp-l"><i class="fa-solid fa-circle-check"></i> Sudah Selesai</span>
+                </button>
+                <button type="button" class="osis-side-pill" data-saya="koreksi">
+                  <span class="sp-l"><i class="fa-solid fa-clock"></i> Menunggu Koreksi</span>
+                </button>
+              </div>
             </div>
           </div>
           <div class="tes-main">

@@ -20,49 +20,21 @@
   }
 }
 
-.osis-hero {
-  border-radius: 20px;
-  box-shadow: 5px 5px 0 var(--sh);
-  flex-direction: column;
-  gap: 14px;
-  align-items: stretch;
-  justify-content: space-between;
+#osisHero .osis-hero-head {
+  flex: 1;
+  align-items: center;
 }
-
 .osis-hero-main {
+  width: 100%;
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  gap: 16px;
+  align-items: center;
   flex-wrap: wrap;
 }
 
-.osis-avatar {
-  width: 62px;
-  height: 62px;
-  border-radius: 16px;
-  font-size: 1.45rem;
-  box-shadow: 3px 3px 0 var(--sh);
-}
-
 .osis-hero-text {
-  flex: 1;
-  min-width: 180px;
-}
-.osis-kicker {
-  font-size: 0.64rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--red);
-  margin-bottom: 3px;
-}
-.osis-hero h1 {
-  font-size: 1.35rem;
-  line-height: 1.15;
-}
-.osis-hero p {
-  font-size: 0.8rem;
-  margin-top: 3px;
+  flex: 1 1 180px;
+  min-width: 0;
 }
 .osis-hero .osis-meta {
   align-items: center;
@@ -88,6 +60,7 @@
   border: 2px solid var(--bd);
   border-radius: 12px;
   padding: 8px 12px;
+  box-shadow: 2.5px 2.5px 0 var(--sh);
 }
 .osis-clock b {
   font-size: 0.72rem;
@@ -102,16 +75,39 @@
   font-size: 0.62rem;
   color: var(--ink);
 }
+@media (max-width: 560px) {
+  .osis-hero-text {
+    flex: 1 1 0%;
+  }
+  .osis-clock {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    padding: 7px 12px;
+  }
+}
 
-/* Baris Hak Kendali + Tombol Hero */
+/* Ruang Bawah Hero Dashboard: Hak Kendali + Pintasan Cepat */
+.osis-hero-foot.osis-dash-foot {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px 22px 14px;
+}
+@media (max-width: 640px) {
+  .osis-hero-foot.osis-dash-foot {
+    padding: 11px 16px 13px;
+  }
+}
 .osis-hero-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  padding-top: 12px;
-  border-top: 2px dashed var(--line);
 }
 .hak-wrap {
   display: flex;
@@ -168,6 +164,8 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1.5px dashed var(--line);
 }
 .quick-strip:empty {
   display: none;
@@ -181,7 +179,7 @@
   padding: 7px 12px;
   border-radius: 12px;
   border: 2px solid var(--bd);
-  background: var(--paper);
+  background: var(--white);
   color: var(--ink);
   text-decoration: none;
   box-shadow: 2.5px 2.5px 0 var(--sh);
@@ -833,4 +831,202 @@
 }
 #visitorOverlay .vstat-card.all b {
   color: var(--gray);
+}
+
+/* ===== BANNER PENGINGAT KALENDER OSIS ===== */
+.dash-kal-banner:empty {
+  display: none;
+}
+.dkb-box {
+  background: var(--white);
+  border: 3px solid var(--bd);
+  border-radius: 20px;
+  padding: 15px 16px;
+  box-shadow: 5px 5px 0 var(--sh);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dkb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dkb-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dkb-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  border: 2.5px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  box-shadow: 2px 2px 0 var(--sh);
+  flex-shrink: 0;
+}
+.dkb-title h3 {
+  font-size: 0.96rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.dkb-title small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gray);
+  margin-top: 2px;
+}
+.dkb-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+@media (min-width: 820px) {
+  .dkb-grid {
+    grid-template-columns: 1.08fr 0.92fr;
+  }
+}
+.dkb-col {
+  border: 2.5px solid var(--bd);
+  border-radius: 15px;
+  padding: 11px 12px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dkb-col.today {
+  background: linear-gradient(135deg, #fff8d6 0%, #ffeba6 100%);
+  color: var(--on-yellow);
+}
+.dkb-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.dkb-pill {
+  font-size: 0.64rem;
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.8px solid var(--bd);
+  background: var(--white);
+  color: var(--ink);
+}
+.dkb-col.today .dkb-pill {
+  background: var(--inv-bg);
+  color: var(--yellow);
+}
+.dkb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dkb-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--bd);
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 2px 2px 0 rgba(26, 19, 20, 0.2);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.dkb-item:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 3px 3px 0 var(--sh);
+}
+.dkb-time {
+  font-size: 0.66rem;
+  font-weight: 900;
+  padding: 2.5px 7px;
+  border-radius: 7px;
+  border: 1.6px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.dkb-time.besok {
+  background: #ffe3e6;
+  color: var(--red-dark);
+}
+.dkb-time.soon {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+.dkb-info {
+  flex: 1;
+  min-width: 0;
+}
+.dkb-info b {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dkb-info small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gray);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dkb-empty-slot {
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.8px dashed var(--bd);
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--ink);
+}
+.dkb-col:not(.today) .dkb-empty-slot {
+  background: var(--paper-2);
+  color: var(--gray);
+}
+.dkb-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+html[data-theme="dark"] .dkb-col.today {
+  background: linear-gradient(135deg, #3a2e12 0%, #2a210f 100%);
+  color: var(--ink);
+}
+html[data-theme="dark"] .dkb-empty-slot {
+  background: rgba(255, 255, 255, 0.05);
+}
+html[data-theme="dark"] .dkb-time.besok {
+  background: #3d1822;
+  color: #fda4af;
+}
+html[data-theme="dark"] .dkb-time.soon {
+  background: #172554;
+  color: #93c5fd;
 }

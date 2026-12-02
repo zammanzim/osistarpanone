@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Uang Kas — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/uang-kas.css?v=4" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/uang-kas.css?v=6" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -30,19 +31,19 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=40" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
-    <script src="../assets/js/osis/modules/uang-kas.js?v=5" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/osis/modules/uang-kas.js?v=6" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -133,16 +134,14 @@
 
       <!-- HERO FULL-WIDTH -->
       <div class="osis-hero uk-hero">
-        <div class="osis-avatar uk-hero-ico">
-          <i class="fa-solid fa-coins"></i>
-        </div>
-        <div style="flex: 1; min-width: 200px">
-          <div class="uk-kicker">
-            <i class="fa-solid fa-wallet"></i> REKAP IURAN MINGGUAN
+        <div class="osis-hero-head">
+          <div class="osis-avatar uk-hero-ico">
+            <i class="fa-solid fa-coins"></i>
           </div>
-          <h1>UANG KAS</h1>
-          <p>Pantau iuran mingguan per anggota — setor masuk otomatis ceklis &amp; tercatat di Keuangan.</p>
-          <div class="uk-cfg-strip" id="ukCfgStrip"></div>
+          <div class="osis-hero-copy">
+            <h1>UANG KAS</h1>
+            <p>Pantau iuran mingguan per anggota — setor masuk otomatis ceklis &amp; tercatat di Keuangan.</p>
+          </div>
         </div>
         <div class="uk-hero-acts" id="ukHeroActs" style="display: none">
           <button type="button" class="btn btn-red" id="btnTambahSetor">
@@ -154,72 +153,72 @@
         </div>
       </div>
 
-      <!-- SUMMARY BENTO HUB (DARK TOTAL HERO + 4 STAT CARDS) -->
-      <div class="uk-summary-hub">
-        <div class="uk-total-hero">
-          <div>
-            <div class="uk-total-head">
-              <span class="lbl"><i class="fa-solid fa-vault"></i> Total Kas Terkumpul</span>
-              <span class="uk-lunas-pill" id="ukLunasPill">0% lunas</span>
-            </div>
-            <b id="statTerkumpul">Rp0</b>
-          </div>
-          <div>
-            <div class="uk-verif-wrap">
-              <div class="uk-verif-track" aria-hidden="true">
-                <span id="ukLunasBar" style="width: 0%"></span>
-              </div>
-              <div class="uk-verif-lbl">
-                <span id="ukLunasLbl">0 / 0 anggota lunas</span>
-                <span id="ukNunggakInfo">0 belum lunas</span>
-              </div>
-            </div>
-            <div class="uk-hero-rumus">
-              <span class="masuk" id="statTransaksi">0 setoran</span>
-              <span class="kurang" id="statTunggakanRp">Tunggakan Rp0</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="stat-grid">
-          <div class="stat-card">
-            <div class="stat-head">
-              <span class="stat-ico blue"><i class="fa-solid fa-calendar-week"></i></span>
-              <span class="lbl">Minggu Aktif</span>
-            </div>
-            <b id="statMingguAktif">-</b>
-            <small id="statMingguSub">-</small>
-          </div>
-          <div class="stat-card lunas">
-            <div class="stat-head">
-              <span class="stat-ico green"><i class="fa-solid fa-circle-check"></i></span>
-              <span class="lbl">Sudah Lunas</span>
-            </div>
-            <b id="statLunas">-</b>
-            <small>s.d. minggu ini</small>
-          </div>
-          <div class="stat-card nunggak">
-            <div class="stat-head">
-              <span class="stat-ico red"><i class="fa-solid fa-clock"></i></span>
-              <span class="lbl">Belum Lunas</span>
-            </div>
-            <b id="statNunggak">-</b>
-            <small id="statNunggakSub">perlu ditagih</small>
-          </div>
-          <div class="stat-card">
-            <div class="stat-head">
-              <span class="stat-ico yellow"><i class="fa-solid fa-sack-dollar"></i></span>
-              <span class="lbl">Tarif &amp; Anggota</span>
-            </div>
-            <b id="statTarif">-</b>
-            <small id="statTarifSub">-</small>
-          </div>
-        </div>
-      </div>
-
       <!-- WORKSPACE 2-KOLOM PROPORSIONAL -->
       <div class="uk-cols">
         <aside class="uk-side">
+          <!-- SUMMARY BENTO HUB (DARK TOTAL HERO + 4 STAT CARDS) -->
+          <div class="uk-summary-hub">
+            <div class="uk-total-hero">
+              <div>
+                <div class="uk-total-head">
+                  <span class="lbl"><i class="fa-solid fa-vault"></i> Total Kas Terkumpul</span>
+                  <span class="uk-lunas-pill" id="ukLunasPill">0% lunas</span>
+                </div>
+                <b id="statTerkumpul">Rp0</b>
+              </div>
+              <div>
+                <div class="uk-verif-wrap">
+                  <div class="uk-verif-track" aria-hidden="true">
+                    <span id="ukLunasBar" style="width: 0%"></span>
+                  </div>
+                  <div class="uk-verif-lbl">
+                    <span id="ukLunasLbl">0 / 0 anggota lunas</span>
+                    <span id="ukNunggakInfo">0 belum lunas</span>
+                  </div>
+                </div>
+                <div class="uk-hero-rumus">
+                  <span class="masuk" id="statTransaksi">0 setoran</span>
+                  <span class="kurang" id="statTunggakanRp">Tunggakan Rp0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-card">
+                <div class="stat-head">
+                  <span class="stat-ico blue"><i class="fa-solid fa-calendar-week"></i></span>
+                  <span class="lbl">Minggu Aktif</span>
+                </div>
+                <b id="statMingguAktif">-</b>
+                <small id="statMingguSub">-</small>
+              </div>
+              <div class="stat-card lunas">
+                <div class="stat-head">
+                  <span class="stat-ico green"><i class="fa-solid fa-circle-check"></i></span>
+                  <span class="lbl">Sudah Lunas</span>
+                </div>
+                <b id="statLunas">-</b>
+                <small>s.d. minggu ini</small>
+              </div>
+              <div class="stat-card nunggak">
+                <div class="stat-head">
+                  <span class="stat-ico red"><i class="fa-solid fa-clock"></i></span>
+                  <span class="lbl">Belum Lunas</span>
+                </div>
+                <b id="statNunggak">-</b>
+                <small id="statNunggakSub">perlu ditagih</small>
+              </div>
+              <div class="stat-card">
+                <div class="stat-head">
+                  <span class="stat-ico yellow"><i class="fa-solid fa-sack-dollar"></i></span>
+                  <span class="lbl">Tarif &amp; Anggota</span>
+                </div>
+                <b id="statTarif">-</b>
+                <small id="statTarifSub">-</small>
+              </div>
+            </div>
+          </div>
+
           <div class="uk-panel" id="ukRulePanel">
             <div class="uk-panel-head">
               <span><i class="fa-solid fa-sliders"></i> Aturan Kas Aktif</span>
@@ -346,110 +345,167 @@
     </div>
 
     <!-- POPUP SETORAN: Tambah / Edit Setoran -->
-    <div class="kas-form" id="ukSetorModal">
-      <div class="kas-form-inner">
-        <div class="uk-modal-head">
-          <div class="uk-modal-title">
-            <i class="fa-solid fa-coins"></i>
-            <span id="ukSetorTitle">Catat Setoran</span>
+    <div class="osis-sheet" id="ukSetorModal">
+      <div class="osis-sheet-box">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
           </div>
-          <button type="button" class="icon-btn" onclick="UangKas.tutupSetor()" title="Tutup" style="width: 34px; height: 34px">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-
-        <div class="field" id="ukNamaSearchWrap">
-          <label>Nama anggota</label>
-          <input type="text" id="ukNamaSearch" class="admin-input" placeholder="Ketik nama buat cari..." autocomplete="off" />
-        </div>
-        <div class="tb-dipilih kosong" id="ukNamaDipilih"></div>
-        <div class="tb-list" id="ukNamaListBox"></div>
-        <input type="hidden" id="ukSetorId" />
-        <input type="hidden" id="ukSetorNama" />
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px">
-          <div class="field" style="margin-bottom: 0">
-            <label>Tanggal bayar</label>
-            <input type="date" id="ukSetorTanggal" class="admin-input" />
-          </div>
-          <div class="field" style="margin-bottom: 0">
-            <label>Nominal (Rp)</label>
-            <input type="text" id="ukSetorNominal" class="admin-input" placeholder="2.000" inputmode="numeric" autocomplete="off" />
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico amber"><i class="fa-solid fa-coins"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="ukSetorTitle">Catat Setoran</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Pilih anggota lalu masukkan nominal bayar (mendukung rapel otomatis).</div>
+              </div>
+            </div>
+            <button type="button" class="icon-btn osis-sheet-close" onclick="UangKas.tutupSetor()" title="Tutup">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
           </div>
         </div>
 
-        <div class="uk-nom-chips" id="ukNomChips"></div>
-        <div class="uk-auto-preview kosong" id="ukAutoPreview"></div>
+        <div class="osis-sheet-body">
+          <input type="hidden" id="ukSetorId" />
+          <input type="hidden" id="ukSetorNama" />
+          <div class="osis-fstack">
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-user-check"></i> Anggota Penyetor</span>
+                <span class="osis-fsec-tag">Wajib</span>
+              </div>
+              <div class="field" id="ukNamaSearchWrap">
+                <label>Nama anggota</label>
+                <input type="text" id="ukNamaSearch" class="admin-input" placeholder="Ketik nama buat cari..." autocomplete="off" />
+              </div>
+              <div class="tb-dipilih kosong" id="ukNamaDipilih"></div>
+              <div class="tb-list" id="ukNamaListBox"></div>
+            </div>
 
-        <div class="field" style="margin-top: 10px; margin-bottom: 0">
-          <label>Catatan (opsional)</label>
-          <input type="text" id="ukSetorCatatan" class="admin-input" placeholder="Mis. bayar rapel / titip lewat..." maxlength="300" />
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-wallet"></i> Nominal &amp; Catatan</span>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Tanggal bayar</label>
+                  <input type="date" id="ukSetorTanggal" class="admin-input" />
+                </div>
+                <div class="field">
+                  <label>Nominal (Rp)</label>
+                  <input type="text" id="ukSetorNominal" class="admin-input" placeholder="2.000" inputmode="numeric" autocomplete="off" />
+                </div>
+              </div>
+
+              <div class="uk-nom-chips" id="ukNomChips"></div>
+              <div class="uk-auto-preview kosong" id="ukAutoPreview"></div>
+
+              <div class="field">
+                <label>Catatan (opsional)</label>
+                <input type="text" id="ukSetorCatatan" class="admin-input" placeholder="Mis. bayar rapel / titip lewat..." maxlength="300" />
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="form-actions-row" style="margin-top: 14px">
-          <button type="button" class="btn btn-white" id="btnBatalSetor">Batal</button>
-          <button type="button" class="btn btn-red" id="btnSimpanSetor">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan Setoran
-          </button>
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalSetor">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanSetor">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Setoran
+            </button>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- POPUP PENGATURAN: Tarif & Minggu Libur -->
-    <div class="kas-form" id="ukSettingModal">
-      <div class="kas-form-inner uk-modal-wide">
-        <div class="uk-modal-head">
-          <div>
-            <div class="uk-modal-title">
-              <i class="fa-solid fa-sliders"></i>
-              <span>Pengaturan Uang Kas</span>
+    <div class="osis-sheet" id="ukSettingModal">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico blue"><i class="fa-solid fa-sliders"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title">Pengaturan Uang Kas</span>
+                  <span class="osis-sheet-badge is-info">Aturan</span>
+                </div>
+                <div class="osis-sheet-sub">Atur tarif mingguan, tanggal mulai, dan minggu libur untuk angkatan ini.</div>
+              </div>
             </div>
-            <div class="uk-modal-sub">Atur tarif mingguan, tanggal mulai, dan minggu libur untuk angkatan ini.</div>
-          </div>
-          <button type="button" class="icon-btn" onclick="UangKas.tutupSetting()" title="Tutup" style="width: 34px; height: 34px">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field" style="margin-bottom: 0">
-            <label>Tarif per minggu (Rp)</label>
-            <input type="text" id="ukCfgNominal" class="admin-input" placeholder="2.000" inputmode="numeric" autocomplete="off" />
-          </div>
-          <div class="field" style="margin-bottom: 0">
-            <label>Tanggal mulai kas</label>
-            <input type="date" id="ukCfgMulai" class="admin-input" />
-          </div>
-        </div>
-        <div id="ukCfgMulaiInfo" style="font-size: 0.7rem; font-weight: 700; color: var(--gray); margin-top: 4px"></div>
-
-        <div class="uk-tarif-scope" id="ukTarifScope" style="display: none">
-          <div><b>Tarif berubah</b> — pilih kapan tarif baru mulai berlaku:</div>
-          <label><input type="radio" name="ukTarifScope" value="minggu_ini" checked /> Mulai minggu berjalan saja (minggu lama tetap pakai tarif lama)</label>
-          <label><input type="radio" name="ukTarifScope" value="semua" /> Terapkan ke semua minggu sejak awal</label>
-        </div>
-
-        <div class="field" style="margin-top: 12px; margin-bottom: 0">
-          <label>Minggu libur (ketuk minggu untuk tandai/batal libur)</label>
-          <div class="uk-libur-grid" id="ukCfgLiburGrid"></div>
-          <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap">
-            <input type="date" id="ukCfgLiburDate" class="admin-input" style="max-width: 190px" />
-            <button type="button" class="btn btn-white btn-sm" id="btnTambahLiburDate">
-              <i class="fa-solid fa-calendar-xmark"></i> Tambah Minggu Libur
+            <button type="button" class="icon-btn osis-sheet-close" onclick="UangKas.tutupSetting()" title="Tutup">
+              <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
         </div>
 
-        <div class="field" style="margin-top: 12px; margin-bottom: 0">
-          <label>Catatan aturan (opsional)</label>
-          <input type="text" id="ukCfgCatatan" class="admin-input" placeholder="Mis. Wajib dikumpulkan tiap hari Senin" maxlength="300" />
+        <div class="osis-sheet-body">
+          <div class="osis-fcols">
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-money-check-dollar"></i> Tarif &amp; Jadwal Mulai</span>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Tarif per minggu (Rp)</label>
+                  <input type="text" id="ukCfgNominal" class="admin-input" placeholder="2.000" inputmode="numeric" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label>Tanggal mulai kas</label>
+                  <input type="date" id="ukCfgMulai" class="admin-input" />
+                </div>
+              </div>
+              <div id="ukCfgMulaiInfo" style="font-size: 0.7rem; font-weight: 700; color: var(--gray)"></div>
+
+              <div class="uk-tarif-scope" id="ukTarifScope" style="display: none">
+                <div><b>Tarif berubah</b> — pilih kapan tarif baru mulai berlaku:</div>
+                <label><input type="radio" name="ukTarifScope" value="minggu_ini" checked /> Mulai minggu berjalan saja (minggu lama tetap pakai tarif lama)</label>
+                <label><input type="radio" name="ukTarifScope" value="semua" /> Terapkan ke semua minggu sejak awal</label>
+              </div>
+
+              <div class="field">
+                <label>Catatan aturan (opsional)</label>
+                <input type="text" id="ukCfgCatatan" class="admin-input" placeholder="Mis. Wajib dikumpulkan tiap hari Senin" maxlength="300" />
+              </div>
+            </div>
+
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-calendar-xmark"></i> Minggu Libur</span>
+                <span class="osis-fsec-tag">Ketuk untuk toggle</span>
+              </div>
+              <div class="field">
+                <label>Daftar minggu libur</label>
+                <div class="uk-libur-grid" id="ukCfgLiburGrid"></div>
+                <div style="display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap">
+                  <input type="date" id="ukCfgLiburDate" class="admin-input" style="max-width: 190px" />
+                  <button type="button" class="btn btn-white btn-sm" id="btnTambahLiburDate">
+                    <i class="fa-solid fa-calendar-xmark"></i> Tambah Minggu Libur
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="form-actions-row" style="margin-top: 14px">
-          <button type="button" class="btn btn-white" id="btnBatalSetting">Batal</button>
-          <button type="button" class="btn btn-red" id="btnSimpanSetting">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
-          </button>
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalSetting">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanSetting">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -313,7 +313,7 @@ button.stat-card.angg-stat-btn.active {
   .angg-side {
     order: 1;
     position: sticky;
-    top: calc(var(--osis-nav-h, 76px) + 68px);
+    top: calc(var(--osis-nav-h, 76px) + 18px);
     gap: 12px;
   }
   .angg-main {

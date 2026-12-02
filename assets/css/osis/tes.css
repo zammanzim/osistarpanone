@@ -846,6 +846,10 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.tes-rev-catatan {
+  background: #fffbeb;
+  color: #92400e;
+}
 
 .tes-koreksi-box {
   background: #fffbeb;

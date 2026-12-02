@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Hasil Wawancara — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/public/hasil-wawancara.css?v=11" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/public/hasil-wawancara.css?v=12" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -38,17 +39,17 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=11" defer></script>
     <script src="../assets/js/core/config.js?v=16" defer></script>
-    <script src="../assets/js/core/db.js?v=37" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=12" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=12" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=12" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=17" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
-    <script src="../assets/js/public/hasil-wawancara.js?v=15" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/public/hasil-wawancara.js?v=20" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body data-mode="osis">
     <header class="top-nav">
@@ -71,13 +72,14 @@
 
     <div class="osis-wrap">
       <div class="osis-hero" id="hwHero">
-        <div class="osis-avatar">
-          <i class="fa-solid fa-square-poll-vertical"></i>
-        </div>
-        <div style="flex: 1; min-width: 180px">
-          <h1>HASIL WAWANCARA</h1>
-          <p>Memuat data calon...</p>
-          <div class="osis-meta"></div>
+        <div class="osis-hero-head">
+          <div class="osis-avatar">
+            <i class="fa-solid fa-square-poll-vertical"></i>
+          </div>
+          <div class="osis-hero-copy">
+            <h1>HASIL WAWANCARA</h1>
+            <p>Memuat data calon...</p>
+          </div>
         </div>
       </div>
 

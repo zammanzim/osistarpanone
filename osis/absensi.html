@@ -3,14 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Absensi Pengurus — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/absensi.css?v=7" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/absensi.css?v=8" />
+    <link rel="stylesheet" href="../assets/css/osis/absensi-qr.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
 <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
 <link rel="manifest" href="../manifest.webmanifest" />
@@ -30,22 +32,22 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=39" defer></script>
+    <script src="../assets/js/core/db.js?v=44" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=16" defer></script>
-    <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
+    <script src="../assets/js/core/osis-auth.js?v=21" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
-    <script src="../assets/js/osis/modules/absensi.js?v=24" defer></script>
+    <script src="../assets/js/osis/modules/absensi.js?v=27" defer></script>
     <script src="../assets/js/vendor/qrcode.min.js?v=1" defer></script>
     <script src="../assets/js/vendor/jsQR.min.js?v=1" defer></script>
-    <script src="../assets/js/osis/modules/absensi-qr.js?v=2" defer></script>
-  <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/osis/modules/absensi-qr.js?v=1" defer></script>
+  <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -124,26 +126,16 @@
       </div>
 
       <div class="osis-hero abs-hero">
-        <div class="osis-avatar abs-hero-ico">
-          <i class="fa-solid fa-clipboard-user"></i>
-        </div>
-        <div style="flex: 1; min-width: 200px">
-          <div class="abs-kicker">
-            <i class="fa-solid fa-bolt"></i> REKAP KEHADIRAN OSIS
+        <div class="osis-hero-head">
+          <div class="osis-avatar abs-hero-ico">
+            <i class="fa-solid fa-clipboard-user"></i>
           </div>
-          <h1>ABSENSI PENGURUS</h1>
-          <p>
-            Pantau kehadiran rapat, izin, sakit, alpha, hingga scan QR per
-            periode pengurus dalam satu dashboard.
-          </p>
-          <div class="osis-meta">
-            <span class="osis-badge"
-              ><i class="fa-solid fa-user-check"></i> Hadir &amp; Tidak
-              Hadir</span
-            >
-            <span class="osis-badge"
-              ><i class="fa-solid fa-qrcode"></i> Absen Langsung &amp; QR</span
-            >
+          <div class="osis-hero-copy">
+            <h1>ABSENSI PENGURUS</h1>
+            <p>
+              Pantau kehadiran rapat, izin, sakit, alpha, hingga Absen QR
+              dinamis dengan draft terjadwal dalam satu dashboard.
+            </p>
           </div>
         </div>
         <div class="abs-hero-actions">
@@ -161,7 +153,11 @@
           >
             <i class="fa-solid fa-bolt"></i> Absen Langsung
           </button>
-          <button class="btn btn-white" id="btnAbsenQr" style="display: none">
+          <button
+            type="button"
+            class="btn btn-white"
+            id="btnAbsenQr"
+          >
             <i class="fa-solid fa-qrcode"></i> Absen QR
           </button>
           <button
@@ -172,54 +168,57 @@
           >
             <i class="fa-solid fa-sliders"></i> Tahun Aktif
           </button>
-        </div>
-      </div>
-
-      <div class="stat-grid" id="absensiStats">
-        <div class="stat-card izin">
-          <div class="stat-head">
-            <span class="stat-ico yellow" id="icoStat1"
-              ><i class="fa-solid fa-envelope-open-text"></i
-            ></span>
-            <span class="lbl" id="lblStat1">Izin</span>
-          </div>
-          <b id="statIzin">-</b>
-          <small id="subStat1">sesi terbaru</small>
-        </div>
-        <div class="stat-card sakit">
-          <div class="stat-head">
-            <span class="stat-ico green" id="icoStat2"
-              ><i class="fa-solid fa-briefcase-medical"></i
-            ></span>
-            <span class="lbl" id="lblStat2">Sakit</span>
-          </div>
-          <b id="statSakit">-</b>
-          <small id="subStat2">sesi terbaru</small>
-        </div>
-        <div class="stat-card alpha">
-          <div class="stat-head">
-            <span class="stat-ico red" id="icoStat3"
-              ><i class="fa-solid fa-user-xmark"></i
-            ></span>
-            <span class="lbl" id="lblStat3">Alpha</span>
-          </div>
-          <b id="statAlpha">-</b>
-          <small id="subStat3">sesi terbaru</small>
-        </div>
-        <div class="stat-card total">
-          <div class="stat-head">
-            <span class="stat-ico blue" id="icoStat4"
-              ><i class="fa-solid fa-users-slash"></i
-            ></span>
-            <span class="lbl" id="lblStat4">Total Tidak Hadir</span>
-          </div>
-          <b id="statTotal">-</b>
-          <small id="subStat4">riwayat tercatat</small>
+          <a href="absensi-panitia" class="btn btn-white" title="Buka Absen Khusus Panitia Acara">
+            <i class="fa-solid fa-users-gear"></i> Absen Panitia
+          </a>
         </div>
       </div>
 
       <div class="absensi-cols">
         <aside class="absensi-side">
+          <div class="stat-grid" id="absensiStats">
+            <div class="stat-card izin">
+              <div class="stat-head">
+                <span class="stat-ico yellow" id="icoStat1"
+                  ><i class="fa-solid fa-envelope-open-text"></i
+                ></span>
+                <span class="lbl" id="lblStat1">Izin</span>
+              </div>
+              <b id="statIzin">-</b>
+              <small id="subStat1">sesi terbaru</small>
+            </div>
+            <div class="stat-card sakit">
+              <div class="stat-head">
+                <span class="stat-ico green" id="icoStat2"
+                  ><i class="fa-solid fa-briefcase-medical"></i
+                ></span>
+                <span class="lbl" id="lblStat2">Sakit</span>
+              </div>
+              <b id="statSakit">-</b>
+              <small id="subStat2">sesi terbaru</small>
+            </div>
+            <div class="stat-card alpha">
+              <div class="stat-head">
+                <span class="stat-ico red" id="icoStat3"
+                  ><i class="fa-solid fa-user-xmark"></i
+                ></span>
+                <span class="lbl" id="lblStat3">Alpha</span>
+              </div>
+              <b id="statAlpha">-</b>
+              <small id="subStat3">sesi terbaru</small>
+            </div>
+            <div class="stat-card total">
+              <div class="stat-head">
+                <span class="stat-ico blue" id="icoStat4"
+                  ><i class="fa-solid fa-users-slash"></i
+                ></span>
+                <span class="lbl" id="lblStat4">Total Tidak Hadir</span>
+              </div>
+              <b id="statTotal">-</b>
+              <small id="subStat4">riwayat tercatat</small>
+            </div>
+          </div>
+
           <div class="abs-panel" id="tahunPanel" style="display: none">
             <div class="abs-panel-head">
               <span
@@ -257,6 +256,8 @@
         </aside>
 
         <section class="absensi-main">
+          <div id="qrDraftBanner" class="qr-banner-wrap" data-qr-target="rutin"></div>
+
           <div class="tipe-tabs">
             <button type="button" id="btnTabTidak" class="on-tidak">
               <i class="fa-solid fa-user-xmark"></i> Tidak Hadir
@@ -284,186 +285,230 @@
     </div>
 
     <!-- POPUP FORM: tambah banyak pengurus sekaligus / edit sehari -->
-    <div class="kas-form" id="absensiForm">
-      <div class="kas-form-inner">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px">
-          <span style="font-weight: 900; display: flex; align-items: center; gap: 8px; font-size: 1rem"><i class="fa-solid fa-clipboard-user" style="color: var(--red)"></i> <span id="absensiFormTitle">Tambah Ketidakhadiran</span></span>
-          <button class="icon-btn" onclick="Absensi.tutupForm()" title="Tutup" style="width: 34px; height: 34px; flex-shrink: 0"><i class="fa-solid fa-xmark"></i></button>
+    <div class="osis-sheet" id="absensiForm">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico red"><i class="fa-solid fa-clipboard-user"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="absensiFormTitle">Tambah Ketidakhadiran</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Pilih pengurus di kiri lalu lengkapi status izin, sakit, atau alpha di kanan.</div>
+              </div>
+            </div>
+            <button type="button" class="icon-btn osis-sheet-close" onclick="Absensi.tutupForm()" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
+          </div>
         </div>
-        <div class="field"><label>Tanggal</label><input type="date" id="absTanggal" class="admin-input" /></div>
-        <div class="field"><label>Nama kegiatan</label><input type="text" id="absKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" /></div>
-        <div class="field" style="margin-top:10px"><label>Cari pengurus</label><input type="text" id="tambahSearch" class="admin-input" placeholder="Ketik nama... (ketuk buat pilih)" autocomplete="off" /></div>
-        <div class="absen-sec"><i class="fa-regular fa-circle"></i> Ketuk buat pilih (<span id="tambahBelumCount">0</span>)</div>
-        <div class="absen-list" id="tambahBelum"></div>
-        <div class="absen-sec"><i class="fa-solid fa-user-xmark"></i> Tidak hadir (<span id="tambahPilihCount">0</span>) — isi status + alasan</div>
-        <div id="absensiRows" style="margin-top:6px"></div>
-        <div class="form-actions-row" style="margin-top: 12px">
-          <button class="btn btn-white" id="btnBatalAbsensi">Batal</button>
-          <button class="btn btn-red" id="btnSimpanAbsensi"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
+
+        <div class="osis-sheet-body">
+          <div class="osis-fcols">
+            <div class="osis-fstack">
+              <div class="osis-fsec">
+                <div class="osis-fsec-head">
+                  <span class="osis-fsec-lbl"><i class="fa-solid fa-calendar-day"></i> Kegiatan</span>
+                </div>
+                <div class="osis-fgrid-2">
+                  <div class="field"><label>Tanggal</label><input type="date" id="absTanggal" class="admin-input" /></div>
+                  <div class="field"><label>Nama kegiatan</label><input type="text" id="absKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" /></div>
+                </div>
+              </div>
+
+              <div class="osis-fsec">
+                <div class="osis-fsec-head">
+                  <span class="osis-fsec-lbl"><i class="fa-regular fa-circle"></i> Pilih Pengurus</span>
+                  <span class="osis-fsec-tag"><span id="tambahBelumCount">0</span> tersedia</span>
+                </div>
+                <div class="field"><label>Cari pengurus</label><input type="text" id="tambahSearch" class="admin-input" placeholder="Ketik nama... (ketuk buat pilih)" autocomplete="off" /></div>
+                <div class="absen-list" id="tambahBelum"></div>
+              </div>
+            </div>
+
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-user-xmark"></i> Tidak Hadir</span>
+                <span class="osis-fsec-tag"><span id="tambahPilihCount">0</span> dipilih</span>
+              </div>
+              <p class="osis-fnote">Isi status dan alasan singkat untuk tiap pengurus yang dipilih.</p>
+              <div id="absensiRows"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalAbsensi">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanAbsensi"><i class="fa-solid fa-floppy-disk"></i> Simpan</button>
+          </div>
         </div>
       </div>
     </div>
 
     <!-- POPUP ABSEN LANGSUNG: tandai hadir cepat per anggota -->
-    <div class="kas-form" id="absenLangsung">
-      <div class="kas-form-inner">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
-          <span style="font-weight: 900; display: flex; align-items: center; gap: 8px; font-size: 1rem"><i class="fa-solid fa-bolt" style="color: var(--red)"></i> <span>Absen Langsung</span></span>
-          <button class="icon-btn" onclick="Absensi.tutupLangsung()" title="Tutup" style="width: 34px; height: 34px; flex-shrink: 0"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-        <div class="absen-progress" style="margin-bottom: 10px">
-          <div class="keg" id="langsungKegLbl">Kumpulan rutin</div>
-          <div class="tgl" id="langsungTglLbl">-</div>
-          <b id="langsungProgress">0 / 0 HADIR</b>
-          <div class="track"><span id="langsungBar" style="width: 0%"></span></div>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field"><label>Tanggal</label><input type="date" id="langsungTanggal" class="admin-input" /></div>
-          <div class="field"><label>Nama kegiatan</label><input type="text" id="langsungKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" /></div>
-        </div>
-        <div class="field" style="margin-top: 10px"><label>Cari pengurus</label><input type="text" id="langsungSearch" class="admin-input" placeholder="Ketik nama... (↑↓ + Enter)" autocomplete="off" /></div>
-        <div class="absen-sec"><i class="fa-regular fa-circle"></i> Belum hadir (<span id="langsungBelumCount">0</span>)</div>
-        <div class="absen-list" id="langsungBelum"></div>
-        <div class="absen-sec"><i class="fa-solid fa-circle-check" style="color: #146314"></i> Sudah hadir (<span id="langsungSudahCount">0</span>)</div>
-        <div class="absen-list" id="langsungSudah" style="max-height: 140px"></div>
-        <div class="absen-sec"><i class="fa-solid fa-user-xmark"></i> Izin / Sakit / Alpha (<span id="langsungIzinCount">0</span>)</div>
-        <div class="absen-list" id="langsungIzin" style="max-height: 120px"></div>
-        <div class="form-actions-row" style="margin-top: 14px">
-          <button class="btn btn-white" id="btnBatalLangsung">Batal</button>
-          <button class="btn btn-red" id="btnSelesaiLangsung"><i class="fa-solid fa-check"></i> Selesai</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- POPUP ABSEN QR: mode A (tampilkan QR sesi) + mode B (scan kartu siswa) -->
-    <div class="kas-form" id="absenQr">
-      <div class="kas-form-inner qr-inner">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px">
-          <span style="font-weight: 900; display: flex; align-items: center; gap: 8px; font-size: 1rem"><i class="fa-solid fa-qrcode" style="color: var(--red)"></i> <span>Absen QR</span></span>
-          <button class="icon-btn" onclick="AbsensiQr.tutup()" title="Tutup" style="width: 34px; height: 34px; flex-shrink: 0"><i class="fa-solid fa-xmark"></i></button>
-        </div>
-
-        <div class="qr-tabs">
-          <button type="button" id="qrTabTampil" class="on"><i class="fa-solid fa-display"></i> Tampilkan QR</button>
-          <button type="button" id="qrTabScan"><i class="fa-solid fa-camera"></i> Scan Kartu</button>
-        </div>
-
-        <!-- MODE A: QR sesi (siswa scan) -->
-        <div id="qrPanelTampil">
-          <div id="qrFormSesi">
-            <div class="qr-grid2">
-              <div class="field"><label>Tanggal</label><input type="date" id="qrTanggal" class="admin-input" /></div>
-              <div class="field"><label>Berlaku (menit)</label><input type="number" id="qrMenit" class="admin-input" min="5" max="720" step="5" value="120" /></div>
-            </div>
-            <div class="field" style="margin-top: 8px"><label>Nama kegiatan</label><input type="text" id="qrKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" /></div>
-            <button class="btn btn-red" id="qrBtnMulai" style="margin-top: 12px; width: 100%; justify-content: center"><i class="fa-solid fa-play"></i> Mulai Sesi QR</button>
-            <p style="font-size: 0.72rem; color: var(--gray); font-weight: 600; margin: 10px 0 0">Siswa scan QR ini lalu login akun OSIS-nya. Kalau QR-nya susah dibaca, siswa bisa ketik kode manual di halaman absen.</p>
+    <div class="osis-sheet" id="absenLangsung">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
           </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico"><i class="fa-solid fa-bolt"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title">Absen Langsung</span>
+                  <span class="osis-sheet-badge">Cepat</span>
+                </div>
+                <div class="osis-sheet-sub">Ketik nama lalu Enter untuk tandai hadir secara kilat.</div>
+              </div>
+            </div>
+            <button type="button" class="icon-btn osis-sheet-close" onclick="Absensi.tutupLangsung()" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+        </div>
 
-          <div id="qrInfo" hidden>
-            <div class="qr-kotak"><div id="qrCode"></div></div>
-            <div class="qr-kode">Kode manual: <b id="qrKode">-</b></div>
-            <div class="qr-meta" id="qrMeta"></div>
-            <div class="qr-count" id="qrCount"></div>
-            <div class="absen-sec"><i class="fa-solid fa-user-check"></i> Sudah absen</div>
-            <div class="qr-daftar" id="qrDaftar"></div>
-            <div class="form-actions-row" style="margin-top: 12px">
-              <button class="btn btn-white" id="qrBtnSalin"><i class="fa-solid fa-copy"></i> Salin Link</button>
-              <button class="btn btn-white" id="qrBtnBaru"><i class="fa-solid fa-plus"></i> Sesi Baru</button>
-              <button class="btn btn-red" id="qrBtnTutupSesi"><i class="fa-solid fa-lock"></i> Tutup Sesi</button>
+        <div class="osis-sheet-body">
+          <div class="osis-fcols">
+            <div class="osis-fstack">
+              <div class="absen-progress" style="margin-bottom: 0">
+                <div class="keg" id="langsungKegLbl">Kumpulan rutin</div>
+                <div class="tgl" id="langsungTglLbl">-</div>
+                <b id="langsungProgress">0 / 0 HADIR</b>
+                <div class="track"><span id="langsungBar" style="width: 0%"></span></div>
+              </div>
+              <div class="osis-fsec">
+                <div class="osis-fgrid-2">
+                  <div class="field"><label>Tanggal</label><input type="date" id="langsungTanggal" class="admin-input" /></div>
+                  <div class="field"><label>Nama kegiatan</label><input type="text" id="langsungKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" /></div>
+                </div>
+                <div class="field"><label>Cari pengurus</label><input type="text" id="langsungSearch" class="admin-input" placeholder="Ketik nama... (↑↓ + Enter)" autocomplete="off" /></div>
+                <div class="absen-sec" style="margin-top: 2px"><i class="fa-regular fa-circle"></i> Belum hadir (<span id="langsungBelumCount">0</span>)</div>
+                <div class="absen-list" id="langsungBelum"></div>
+              </div>
+            </div>
+
+            <div class="osis-fstack">
+              <div class="osis-fsec">
+                <div class="osis-fsec-head">
+                  <span class="osis-fsec-lbl"><i class="fa-solid fa-circle-check" style="color: var(--green)"></i> Sudah Hadir</span>
+                  <span class="osis-fsec-tag"><span id="langsungSudahCount">0</span> orang</span>
+                </div>
+                <div class="absen-list" id="langsungSudah" style="max-height: 200px"></div>
+              </div>
+
+              <div class="osis-fsec">
+                <div class="osis-fsec-head">
+                  <span class="osis-fsec-lbl"><i class="fa-solid fa-user-xmark"></i> Izin / Sakit / Alpha</span>
+                  <span class="osis-fsec-tag"><span id="langsungIzinCount">0</span> orang</span>
+                </div>
+                <div class="absen-list" id="langsungIzin" style="max-height: 160px"></div>
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- MODE B: scan kartu QR siswa -->
-        <div id="qrPanelScan" hidden>
-          <div class="qr-video-wrap">
-            <video id="qrVideo" playsinline muted></video>
-            <div id="qrVideoKosong" class="qr-video-kosong"><i class="fa-solid fa-camera"></i> Kamera belum nyala</div>
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> selesai · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalLangsung">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSelesaiLangsung"><i class="fa-solid fa-check"></i> Selesai</button>
           </div>
-          <div style="display: flex; gap: 8px; margin-top: 10px">
-            <button class="btn btn-red" id="qrBtnKamera" style="flex: 1; justify-content: center"><i class="fa-solid fa-camera"></i> Nyalakan Kamera</button>
-            <button class="btn btn-white" id="qrBtnKameraStop" style="display: none"><i class="fa-solid fa-stop"></i> Stop</button>
-          </div>
-          <div class="qr-info" id="qrScanInfo">Siswa buka halaman <b>/absen</b> di HP-nya, tekan "Tampilkan Kartu", lalu QR-nya dipindai dari sini.</div>
-          <div class="absen-sec"><i class="fa-solid fa-qrcode"></i> Hasil scan</div>
-          <div class="qr-daftar" id="qrScanDaftar"></div>
         </div>
       </div>
     </div>
 
     <!-- POPUP SETTING TAHUN AKTIF ABSENSI -->
-    <div class="kas-form" id="absensiSettingModal">
-      <div class="kas-form-inner">
-        <div class="abs-modal-head">
-          <div>
-            <div class="abs-modal-title">
-              <i class="fa-solid fa-sliders"></i>
-              <span>Tahun Aktif Absensi</span>
-            </div>
-            <div class="abs-modal-sub" id="absCfgSub">
-              Atur tahun roster yang aktif untuk absensi angkatan ini.
-            </div>
+    <div class="osis-sheet" id="absensiSettingModal">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
           </div>
-          <button
-            type="button"
-            class="icon-btn"
-            onclick="Absensi.tutupSetting()"
-            title="Tutup"
-            style="width: 34px; height: 34px; flex-shrink: 0"
-          >
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-
-        <div class="abs-cfg-box">
-          <div class="abs-cfg-sec">
-            <i class="fa-solid fa-graduation-cap"></i>
-            <span>Tahun Aktif Angkatan Ini</span>
-            <span class="abs-cfg-badge" id="absCfgAngBadge"></span>
-          </div>
-          <p class="abs-cfg-help">
-            Centang tahun roster yang ingin ditampilkan di tab periode, Absen Langsung, dan Tambah Data.
-          </p>
-          <div class="abs-cfg-grid" id="absCfgTahunGrid"></div>
-
-          <div class="abs-cfg-add">
-            <input
-              type="number"
-              id="absCfgTambahInput"
-              class="admin-input"
-              min="2000"
-              max="2100"
-              step="1"
-              placeholder="Tambah tahun (mis. 2028)"
-            />
-            <button type="button" class="btn btn-white btn-sm" id="btnTambahTahunCfg">
-              <i class="fa-solid fa-plus"></i> Tambah
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico blue"><i class="fa-solid fa-sliders"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title">Tahun Aktif Absensi</span>
+                  <span class="osis-sheet-badge is-info">Pengaturan</span>
+                </div>
+                <div class="osis-sheet-sub" id="absCfgSub">Atur tahun roster yang aktif untuk absensi angkatan ini.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="icon-btn osis-sheet-close"
+              onclick="Absensi.tutupSetting()"
+              title="Tutup"
+            >
+              <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
+        </div>
 
-          <div class="field" style="margin-top: 12px; margin-bottom: 0">
-            <label>Tahun Default Saat Halaman Dibuka</label>
-            <select id="absCfgDefault" class="admin-input"></select>
+        <div class="osis-sheet-body">
+          <div class="osis-fcols">
+            <div class="abs-cfg-box">
+              <div class="abs-cfg-sec">
+                <i class="fa-solid fa-graduation-cap"></i>
+                <span>Tahun Aktif Angkatan Ini</span>
+                <span class="abs-cfg-badge" id="absCfgAngBadge"></span>
+              </div>
+              <p class="abs-cfg-help">
+                Centang tahun roster yang ingin ditampilkan di tab periode, Absen Langsung, dan Tambah Data.
+              </p>
+              <div class="abs-cfg-grid" id="absCfgTahunGrid"></div>
+
+              <div class="abs-cfg-add">
+                <input
+                  type="number"
+                  id="absCfgTambahInput"
+                  class="admin-input"
+                  min="2000"
+                  max="2100"
+                  step="1"
+                  placeholder="Tambah tahun (mis. 2028)"
+                />
+                <button type="button" class="btn btn-white btn-sm" id="btnTambahTahunCfg">
+                  <i class="fa-solid fa-plus"></i> Tambah
+                </button>
+              </div>
+
+              <div class="field" style="margin-top: 12px; margin-bottom: 0">
+                <label>Tahun Default Saat Halaman Dibuka</label>
+                <select id="absCfgDefault" class="admin-input"></select>
+              </div>
+            </div>
+
+            <div class="abs-cfg-box">
+              <div class="abs-cfg-sec">
+                <i class="fa-solid fa-globe"></i>
+                <span>Periode Aktif Global (Master Database)</span>
+              </div>
+              <p class="abs-cfg-help">
+                Menentukan status aktif bawaan di tabel periode apabila angkatan belum memiliki pengaturan khusus.
+              </p>
+              <div class="abs-cfg-grid" id="absCfgPeriodeGrid"></div>
+            </div>
           </div>
         </div>
 
-        <div class="abs-cfg-box" style="margin-top: 12px">
-          <div class="abs-cfg-sec">
-            <i class="fa-solid fa-globe"></i>
-            <span>Periode Aktif Global (Master Database)</span>
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalAbsensiSetting">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanAbsensiSetting">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
+            </button>
           </div>
-          <p class="abs-cfg-help">
-            Menentukan status aktif bawaan di tabel periode apabila angkatan belum memiliki pengaturan khusus.
-          </p>
-          <div class="abs-cfg-grid" id="absCfgPeriodeGrid"></div>
-        </div>
-
-        <div class="form-actions-row" style="margin-top: 14px">
-          <button type="button" class="btn btn-white" id="btnBatalAbsensiSetting">Batal</button>
-          <button type="button" class="btn btn-red" id="btnSimpanAbsensiSetting">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan
-          </button>
         </div>
       </div>
     </div>

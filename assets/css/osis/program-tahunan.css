@@ -1,8 +1,4 @@
 /* osis-program-tahunan.css -- layout dasar dari osis2.css, style khusus modul program tahunan di sini. */
-.osis-hero .osis-avatar {
-  background: #fff3d6;
-  color: #b8860b;
-}
       .stat-grid {
         display: grid;
         grid-template-columns: repeat(2, 1fr);

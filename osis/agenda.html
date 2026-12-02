@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Agenda — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/agenda.css?v=13" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/agenda.css?v=15" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -38,19 +39,19 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=35" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
     <script src="../assets/js/osis/modules/agenda.js?v=34" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -140,74 +141,67 @@
       </div>
 
       <div class="osis-hero agenda-hero">
-        <div class="osis-avatar agenda-hero-ico">
-          <i class="fa-solid fa-calendar-days"></i>
-        </div>
-        <div style="flex: 1; min-width: 200px">
-          <div class="agenda-kicker">
-            <i class="fa-solid fa-bolt"></i> LOG KEGIATAN SEKBID
+        <div class="osis-hero-head">
+          <div class="osis-avatar agenda-hero-ico">
+            <i class="fa-solid fa-calendar-days"></i>
           </div>
-          <h1>AGENDA OSIS</h1>
-          <p>
-            Rekam jejak kegiatan yang sudah dilaksanakan — dikelompokkan per
-            hari, lengkap dengan lokasi, pengunggah, dan dokumentasi.
-          </p>
-          <div class="osis-meta">
-            <span class="osis-badge"
-              ><i class="fa-solid fa-sitemap"></i> Lintas Sekbid</span
-            >
-            <span class="osis-badge"
-              ><i class="fa-solid fa-images"></i> Galeri Dokumentasi</span
-            >
+          <div class="osis-hero-copy">
+            <h1>AGENDA OSIS</h1>
+            <p>
+              Rekam jejak kegiatan yang sudah dilaksanakan — dikelompokkan per
+              hari, lengkap dengan lokasi, pengunggah, dan dokumentasi.
+            </p>
           </div>
         </div>
-        <button class="btn btn-red" id="btnTambahAgenda" style="display: none">
-          <i class="fa-solid fa-plus"></i> Tambah Agenda
-        </button>
-      </div>
-
-      <!-- Statistik ringkas full-width (nilai diisi RPC sekbid_agenda_ringkas) -->
-      <div class="stat-grid" id="agendaStats">
-        <div class="stat-card">
-          <div class="stat-head">
-            <span class="stat-ico blue"
-              ><i class="fa-solid fa-calendar-check"></i
-            ></span>
-            <span class="lbl">Total Agenda</span>
-          </div>
-          <b>…</b>
-          <small>sesuai filter aktif</small>
-        </div>
-        <div class="stat-card">
-          <div class="stat-head">
-            <span class="stat-ico yellow"><i class="fa-solid fa-clock"></i></span>
-            <span class="lbl">Bulan Ini</span>
-          </div>
-          <b>…</b>
-          <small>kegiatan berjalan</small>
-        </div>
-        <div class="stat-card">
-          <div class="stat-head">
-            <span class="stat-ico red"
-              ><i class="fa-solid fa-layer-group"></i
-            ></span>
-            <span class="lbl">Sekbid Terlibat</span>
-          </div>
-          <b>…</b>
-          <small>divisi aktif</small>
-        </div>
-        <div class="stat-card">
-          <div class="stat-head">
-            <span class="stat-ico green"><i class="fa-solid fa-users"></i></span>
-            <span class="lbl">Pengunggah</span>
-          </div>
-          <b>…</b>
-          <small>pengurus tercatat</small>
+        <div class="osis-hero-acts">
+          <button class="btn btn-red" id="btnTambahAgenda" style="display: none">
+            <i class="fa-solid fa-plus"></i> Tambah Agenda
+          </button>
         </div>
       </div>
 
       <div class="agenda-cols">
         <aside class="agenda-side">
+          <!-- Statistik ringkas (nilai diisi RPC sekbid_agenda_ringkas) -->
+          <div class="stat-grid" id="agendaStats">
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico blue"
+                  ><i class="fa-solid fa-calendar-check"></i
+                ></span>
+                <span class="lbl">Total Agenda</span>
+              </div>
+              <b>…</b>
+              <small>sesuai filter aktif</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico yellow"><i class="fa-solid fa-clock"></i></span>
+                <span class="lbl">Bulan Ini</span>
+              </div>
+              <b>…</b>
+              <small>kegiatan berjalan</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico red"
+                  ><i class="fa-solid fa-layer-group"></i
+                ></span>
+                <span class="lbl">Sekbid Terlibat</span>
+              </div>
+              <b>…</b>
+              <small>divisi aktif</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico green"><i class="fa-solid fa-users"></i></span>
+                <span class="lbl">Pengunggah</span>
+              </div>
+              <b>…</b>
+              <small>pengurus tercatat</small>
+            </div>
+          </div>
+
           <div class="sekbid-panel">
             <div class="sekbid-panel-head">
               <span><i class="fa-solid fa-sitemap"></i> Pilih Sekbid</span>
@@ -257,110 +251,127 @@
       </div>
     </div>
 
-    <div class="agenda-form" id="agendaForm">
-        <div class="agenda-form-inner">
-          <div
-            style="
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              margin-bottom: 14px;
-            "
-          >
-            <span
-              style="
-                font-weight: 900;
-                display: flex;
-                align-items: center;
-                gap: 8px;
-                font-size: 1rem;
-              "
-              ><i class="fa-solid fa-calendar" style="color: var(--red)"></i>
-              <span id="agendaFormTitle">Tambah Agenda</span></span
-            >
+    <div class="osis-sheet" id="agendaForm">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico red"><i class="fa-solid fa-calendar"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="agendaFormTitle">Tambah Agenda</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Isi detail kegiatan sekbid beserta dokumentasi fotonya.</div>
+              </div>
+            </div>
             <button
-              class="icon-btn"
+              type="button"
+              class="icon-btn osis-sheet-close"
               onclick="AgendaAdmin.tutupForm()"
               title="Tutup"
-              style="width: 34px; height: 34px; flex-shrink: 0"
             >
               <i class="fa-solid fa-xmark"></i>
             </button>
           </div>
-          <div class="field">
-            <label>Sekbid</label
-            ><select id="agendaSekbid" class="admin-input"></select>
-          </div>
-          <div class="field">
-            <label>Judul</label
-            ><input
-              type="text"
-              id="agendaJudul"
-              class="admin-input"
-              placeholder="Judul agenda"
-              maxlength="80"
-            />
-          </div>
-          <div class="field">
-            <label>Deskripsi</label
-            ><textarea
-              id="agendaDeskripsi"
-              class="admin-input admin-textarea"
-              placeholder="Deskripsi singkat"
-              maxlength="500"
-              rows="3"
-            ></textarea>
-          </div>
-          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-            <div class="field">
-              <label>Tanggal</label
-              ><input type="date" id="agendaTanggal" class="admin-input" />
-            </div>
-            <div class="field">
-              <label>Lokasi</label
-              ><input
-                type="text"
-                id="agendaLokasi"
-                class="admin-input"
-                placeholder="Aula / Lapangan"
-                maxlength="80"
-              />
-            </div>
-          </div>
-          <div class="field">
-            <label>Foto (opsional, bisa banyak)</label>
-            <div id="agendaDrop" class="agenda-drop">
-              <div class="agenda-drop-inner" id="agendaDropInner">
-                <i class="fa-solid fa-cloud-arrow-up"></i>
-                <span>Klik atau drag & drop foto ke sini</span>
-                <small
-                  >JPG/PNG/WEBP, bisa banyak sekaligus — otomatis kompres
-                  &lt;1MB</small
-                >
+        </div>
+
+        <div class="osis-sheet-body">
+          <input type="hidden" id="agendaId" />
+          <div class="osis-fcols">
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-pen-nib"></i> Detail Agenda</span>
+                <span class="osis-fsec-tag">Utama</span>
+              </div>
+              <div class="field">
+                <label>Sekbid</label>
+                <select id="agendaSekbid" class="admin-input"></select>
+              </div>
+              <div class="field">
+                <label>Judul</label>
+                <input
+                  type="text"
+                  id="agendaJudul"
+                  class="admin-input"
+                  placeholder="Judul agenda"
+                  maxlength="80"
+                />
+              </div>
+              <div class="field">
+                <label>Deskripsi</label>
+                <textarea
+                  id="agendaDeskripsi"
+                  class="admin-input admin-textarea"
+                  placeholder="Deskripsi singkat"
+                  maxlength="500"
+                  rows="3"
+                ></textarea>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Tanggal</label>
+                  <input type="date" id="agendaTanggal" class="admin-input" />
+                </div>
+                <div class="field">
+                  <label>Lokasi</label>
+                  <input
+                    type="text"
+                    id="agendaLokasi"
+                    class="admin-input"
+                    placeholder="Aula / Lapangan"
+                    maxlength="80"
+                  />
+                </div>
               </div>
             </div>
-            <input
-              type="file"
-              id="agendaFotos"
-              accept="image/*"
-              multiple
-              hidden
-            />
+
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-images"></i> Dokumentasi Foto</span>
+                <span class="osis-fsec-tag">Opsional</span>
+              </div>
+              <div class="field">
+                <label>Foto kegiatan (bisa banyak sekaligus)</label>
+                <div id="agendaDrop" class="agenda-drop">
+                  <div class="agenda-drop-inner" id="agendaDropInner">
+                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                    <span>Klik atau drag &amp; drop foto ke sini</span>
+                    <small>JPG/PNG/WEBP, bisa banyak sekaligus — otomatis kompres &lt;1MB</small>
+                  </div>
+                </div>
+                <input
+                  type="file"
+                  id="agendaFotos"
+                  accept="image/*"
+                  multiple
+                  hidden
+                />
+              </div>
+              <div
+                id="agendaPreview"
+                class="agenda-fotos"
+                style="display: none"
+              ></div>
+            </div>
           </div>
-          <div
-            id="agendaPreview"
-            class="agenda-fotos"
-            style="display: none"
-          ></div>
-          <div class="form-actions-row" style="margin-top: 12px">
-            <button class="btn btn-white" id="btnBatalAgenda">Batal</button>
-            <button class="btn btn-red" id="btnSimpanAgenda">
+        </div>
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalAgenda">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanAgenda">
               <i class="fa-solid fa-floppy-disk"></i> Simpan
             </button>
           </div>
-          <input type="hidden" id="agendaId" />
         </div>
       </div>
+    </div>
 
       <!-- POPUP DETAIL: klik foto -->
     <div class="agenda-detail" id="agendaDetail">

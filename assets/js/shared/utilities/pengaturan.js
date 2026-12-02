@@ -165,17 +165,18 @@ const PengaturanApp = {
 
   SIDEBAR_DEFAULT: [
     { href: "index", label: "Dashboard", icon: "fa-solid fa-grip", grup: "", populer: false, super: false },
-    { href: "agenda", label: "Agenda", icon: "fa-solid fa-calendar-days", grup: "Umum", populer: true, super: false },
-    { href: "anggota", label: "Anggota", icon: "fa-solid fa-users", grup: "Umum", populer: false, super: false },
-    { href: "informasi", label: "Informasi", icon: "fa-solid fa-bullhorn", grup: "Umum", populer: false, super: false },
-    { href: "wawancara", label: "Wawancara", icon: "fa-solid fa-comments", grup: "Umum", populer: false, super: false },
-    { href: "hasil-wawancara", label: "Hasil Wawancara", icon: "fa-solid fa-square-poll-vertical", grup: "Umum", populer: false, super: false },
-    { href: "tes", label: "Tes & Kuis", icon: "fa-solid fa-clipboard-question", grup: "Umum", populer: false, super: false },
-    { href: "program-bulanan", label: "Program Bulanan", icon: "fa-solid fa-calendar-days", grup: "Umum", populer: true, super: false },
-    { href: "program-tahunan", label: "Program Tahunan", icon: "fa-solid fa-calendar", grup: "Umum", populer: false, super: false },
-    { href: "poster", label: "Poster", icon: "fa-solid fa-newspaper", grup: "Umum", populer: false, super: false },
-    { href: "profil", label: "Profil Saya", icon: "fa-solid fa-circle-user", grup: "Umum", populer: false, super: false },
+    { href: "kalender", label: "Kalender", icon: "fa-solid fa-calendar-check", grup: "Utama", populer: true, super: false },
+    { href: "agenda", label: "Agenda", icon: "fa-solid fa-calendar-days", grup: "Utama", populer: true, super: false },
+    { href: "informasi", label: "Informasi", icon: "fa-solid fa-bullhorn", grup: "Utama", populer: false, super: false },
+    { href: "anggota", label: "Anggota", icon: "fa-solid fa-users", grup: "Utama", populer: false, super: false },
+    { href: "program-bulanan", label: "Program Bulanan", icon: "fa-solid fa-calendar-week", grup: "Proker & Media", populer: true, super: false },
+    { href: "program-tahunan", label: "Program Tahunan", icon: "fa-solid fa-calendar", grup: "Proker & Media", populer: false, super: false },
+    { href: "poster", label: "Poster", icon: "fa-solid fa-newspaper", grup: "Proker & Media", populer: false, super: false },
+    { href: "wawancara", label: "Wawancara", icon: "fa-solid fa-comments", grup: "Rekrutmen & Tes", populer: false, super: false },
+    { href: "hasil-wawancara", label: "Hasil Wawancara", icon: "fa-solid fa-square-poll-vertical", grup: "Rekrutmen & Tes", populer: false, super: false },
+    { href: "tes", label: "Tes & Kuis", icon: "fa-solid fa-clipboard-question", grup: "Rekrutmen & Tes", populer: false, super: false },
     { href: "absensi", label: "Absensi", icon: "fa-solid fa-clipboard-user", grup: "Sekretaris", populer: false, super: false },
+    { href: "absensi-panitia", label: "Absen Panitia", icon: "fa-solid fa-user-check", grup: "Sekretaris", populer: false, super: false },
     { href: "notulensi", label: "Notulensi", icon: "fa-solid fa-clipboard-list", grup: "Sekretaris", populer: false, super: false },
     { href: "dokumen", label: "Dokumen", icon: "fa-solid fa-folder-open", grup: "Sekretaris", populer: false, super: false },
     { href: "keuangan", label: "Keuangan", icon: "fa-solid fa-wallet", grup: "Bendahara", populer: false, super: false },
@@ -1097,6 +1098,26 @@ const PengaturanApp = {
       }
     }
 
+    let simRow = "";
+    const superAsli = typeof OsisAuth !== "undefined" && OsisAuth.isSuperAsli ? OsisAuth.isSuperAsli() : false;
+    if (superAsli) {
+      const sedangSim = !!(OsisAuth.isSimulasi && OsisAuth.isSimulasi());
+      const lblSim = sedangSim && OsisAuth.labelSimulasi ? OsisAuth.labelSimulasi() : "";
+      simRow =
+        `<div class="stg-rows">` +
+          `<div class="stg-row" data-kw="simulasi role uji tes osis biasa super admin hak">` +
+            `<div class="stg-row-info">` +
+              `<div class="stg-row-title"><i class="fa-solid fa-flask"></i> Simulasi Role OSIS (Mode Uji)</div>` +
+              `<div class="stg-row-desc">${sedangSim ? `Sedang aktif sebagai <b>${this.esc(lblSim)}</b> di tab ini.` : `Uji tampilan &amp; batas akses pengurus biasa di tab ini tanpa keluar dari Super Admin.`}</div>` +
+            `</div>` +
+            `<div class="stg-row-ctrl">` +
+              `<button type="button" class="btn ${sedangSim ? "btn-white" : "btn-red"} btn-sm" id="stgBtnAturSim"><i class="fa-solid fa-sliders"></i> ${sedangSim ? "Ubah Hak Uji" : "Mulai Mode Uji"}</button>` +
+              (sedangSim ? `<button type="button" class="btn btn-red btn-sm" id="stgBtnMatiSim"><i class="fa-solid fa-power-off"></i> Matikan</button>` : "") +
+            `</div>` +
+          `</div>` +
+        `</div>`;
+    }
+
     const devId = typeof getDeviceId === "function" ? getDeviceId() : "-";
     const devName = typeof namaPerangkat === "function" ? namaPerangkat() : "Browser";
 
@@ -1111,6 +1132,7 @@ const PengaturanApp = {
         `</div>` +
         accHtml +
         lintasRow +
+        simRow +
         `<div class="stg-rows">` +
           `<div class="stg-row" data-kw="id perangkat device fingerprint browser">` +
             `<div class="stg-row-info">` +
@@ -1930,7 +1952,7 @@ const PengaturanApp = {
         `<div class="stg-card-head">` +
           `<div class="stg-card-title-wrap">` +
             `<span class="stg-card-ico"><i class="fa-solid fa-bars-staggered"></i></span>` +
-            `<div><h2>Susunan Menu Sidebar Dashboard OSIS</h2><p>Atur urutan halaman, pengelompokan divisi, dan pin Menu Populer di seluruh halaman osis/*.</p></div>` +
+            `<div><h2>Susunan Menu Sidebar Dashboard OSIS</h2><p>Atur urutan halaman, grup akordeon, dan seed Favorit Bawaan di seluruh halaman osis/* (Profil &amp; Pengaturan otomatis di User Dock bawah).</p></div>` +
           `</div>` +
           `<span class="stg-scope-badge server"><i class="fa-solid fa-sitemap"></i> Global OSIS</span>` +
         `</div>` +
@@ -1943,11 +1965,11 @@ const PengaturanApp = {
                     `<div class="stg-grid-2">` +
                       `<div class="stg-field"><label>Slug Halaman / Href</label><input type="text" class="stg-inp" id="stgSdHref" value="${this.esc(it.href)}" /></div>` +
                       `<div class="stg-field"><label>Label Menu</label><input type="text" class="stg-inp" id="stgSdLabel" maxlength="40" value="${this.esc(it.label)}" /></div>` +
-                      `<div class="stg-field"><label>Nama Grup (kosong = Kartu Utama)</label><input type="text" class="stg-inp" id="stgSdGrup" placeholder="Umum / Sekretaris / Bendahara / Super Admin" value="${this.esc(it.grup || "")}" /></div>` +
+                      `<div class="stg-field"><label>Nama Grup (kosong = Kartu Utama)</label><input type="text" class="stg-inp" id="stgSdGrup" placeholder="Utama / Proker & Media / Rekrutmen & Tes / Sekretaris / Bendahara" value="${this.esc(it.grup || "")}" /></div>` +
                       `<div class="stg-field"><label>Kelas Ikon FontAwesome</label><input type="text" class="stg-inp" id="stgSdIcon" value="${this.esc(it.icon || "fa-solid fa-link")}" /></div>` +
                     `</div>` +
                     `<div class="stg-chip-cloud" style="margin-top:10px">` +
-                      `<label class="stg-check-pill${it.populer ? " checked" : ""}"><input type="checkbox" id="stgSdPopuler"${it.populer ? " checked" : ""} /> Pin di Menu Populer</label>` +
+                      `<label class="stg-check-pill${it.populer ? " checked" : ""}"><input type="checkbox" id="stgSdPopuler"${it.populer ? " checked" : ""} /> Favorit Bawaan</label>` +
                       `<label class="stg-check-pill${it.super ? " checked" : ""}"><input type="checkbox" id="stgSdSuper"${it.super ? " checked" : ""} /> Khusus Super Admin</label>` +
                     `</div>` +
                     `<div class="stg-foot-acts" style="margin-top:10px">` +
@@ -2473,6 +2495,12 @@ const PengaturanApp = {
     // Logout
     document.getElementById("stgBtnLogout")?.addEventListener("click", () => {
       if (typeof OsisAuth !== "undefined" && OsisAuth.confirmLogout) OsisAuth.confirmLogout();
+    });
+    document.getElementById("stgBtnAturSim")?.addEventListener("click", () => {
+      if (typeof OsisAuth !== "undefined" && OsisAuth.bukaPopupSimulasi) OsisAuth.bukaPopupSimulasi();
+    });
+    document.getElementById("stgBtnMatiSim")?.addEventListener("click", () => {
+      if (typeof OsisAuth !== "undefined" && OsisAuth.toggleSimulasi) OsisAuth.toggleSimulasi(false);
     });
 
     // Ganti Angkatan Aktif
@@ -3106,10 +3134,10 @@ const PengaturanApp = {
     document.getElementById("stgSideAdd")?.addEventListener("click", () => {
       if (sList.length >= 30) { this.toast("Sidebar maksimal 30 item.", "error"); return; }
       sList.push({
-        href: "../pengaturan?from=osis",
-        label: "Pengaturan",
-        icon: "fa-solid fa-sliders",
-        grup: "Umum",
+        href: "menu-baru",
+        label: "Menu Baru",
+        icon: "fa-solid fa-link",
+        grup: "Utama",
         populer: false,
         super: false,
       });

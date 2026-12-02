@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Anggota - OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
     <link rel="stylesheet" href="../assets/css/osis/anggota.css?v=5" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -30,17 +31,17 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=39" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
-    <script src="../assets/js/osis/modules/anggota.js?v=15" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/osis/modules/anggota.js?v=20" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -136,20 +137,13 @@
 
       <!-- HERO FULL-WIDTH -->
       <div class="osis-hero angg-hero">
-        <div class="osis-avatar angg-hero-ico">
-          <i class="fa-solid fa-users"></i>
-        </div>
-        <div style="flex: 1; min-width: 200px">
-          <div class="angg-kicker">
-            <i class="fa-solid fa-sitemap"></i> ROSTER &amp; STRUKTUR TIM
+        <div class="osis-hero-head">
+          <div class="osis-avatar angg-hero-ico">
+            <i class="fa-solid fa-users"></i>
           </div>
-          <h1>DATA ANGGOTA</h1>
-          <p>Daftar anggota per periode (nama, jabatan, kelas, dan username penaut akun). Dipakai sebagai roster absensi &amp; administrasi OSIS.</p>
-          <div class="osis-meta">
-            <span class="osis-badge" id="anggotaCount"><i class="fa-solid fa-users"></i> Memuat...</span>
-            <span class="osis-badge angg-badge-periode" id="anggotaPeriodeBadge"><i class="fa-solid fa-calendar-days"></i> Periode -</span>
-            <a class="osis-badge angg-link-badge" href="absensi"><i class="fa-solid fa-clipboard-user"></i> Lihat Absensi</a>
-            <a class="osis-badge angg-link-badge" id="linkAkunOsis" href="users" style="display: none"><i class="fa-solid fa-user-gear"></i> Akun OSIS</a>
+          <div class="osis-hero-copy">
+            <h1>DATA ANGGOTA</h1>
+            <p>Daftar anggota per periode (nama, jabatan, kelas, dan username penaut akun). Dipakai sebagai roster absensi &amp; administrasi OSIS.</p>
           </div>
         </div>
         <div class="angg-hero-acts">
@@ -158,72 +152,72 @@
         </div>
       </div>
 
-      <!-- SUMMARY BENTO HUB (DARK TOTAL HERO + 4 STAT CARDS) -->
-      <div class="angg-summary-hub">
-        <div class="angg-total-hero">
-          <div>
-            <div class="angg-total-head">
-              <span class="lbl"><i class="fa-solid fa-users-line"></i> Total Roster Aktif</span>
-              <span class="angg-periode-pill" id="statPeriodePill">Periode -</span>
-            </div>
-            <b id="statTotalHero">-</b>
-          </div>
-          <div>
-            <div class="angg-verif-wrap">
-              <div class="angg-verif-track" aria-hidden="true">
-                <span id="statLinkBar" style="width: 0%"></span>
-              </div>
-              <div class="angg-verif-lbl">
-                <span id="statLinkLbl">0 / 0 tertaut akun</span>
-                <span id="statLinkPct">0%</span>
-              </div>
-            </div>
-            <div class="angg-hero-rumus">
-              <span class="ok" id="statHeroTertaut">Tertaut: 0</span>
-              <span class="warn" id="statHeroBelum">Belum tertaut: 0</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="stat-grid">
-          <div class="stat-card">
-            <div class="stat-head">
-              <span class="stat-ico blue"><i class="fa-solid fa-id-badge"></i></span>
-              <span class="lbl">Jabatan Unik</span>
-            </div>
-            <b id="statJabatan">-</b>
-            <small id="statJabatanSub">-</small>
-          </div>
-          <button type="button" class="stat-card angg-stat-btn lunas" id="statCardTertaut" title="Klik untuk filter anggota yang sudah tertaut akun">
-            <div class="stat-head">
-              <span class="stat-ico green"><i class="fa-solid fa-link"></i></span>
-              <span class="lbl">Tertaut Akun</span>
-            </div>
-            <b id="statTertaut">-</b>
-            <small id="statTertautSub">siap autolink profil</small>
-          </button>
-          <button type="button" class="stat-card angg-stat-btn nunggak" id="statCardBelum" title="Klik untuk filter anggota tanpa username">
-            <div class="stat-head">
-              <span class="stat-ico red"><i class="fa-solid fa-link-slash"></i></span>
-              <span class="lbl">Belum Tertaut</span>
-            </div>
-            <b id="statBelum">-</b>
-            <small id="statBelumSub">ketuk untuk saring</small>
-          </button>
-          <div class="stat-card">
-            <div class="stat-head">
-              <span class="stat-ico yellow"><i class="fa-solid fa-graduation-cap"></i></span>
-              <span class="lbl">Sebaran Kelas</span>
-            </div>
-            <b id="statKelas">-</b>
-            <small id="statKelasSub">-</small>
-          </div>
-        </div>
-      </div>
-
       <!-- WORKSPACE 2-KOLOM PROPORSIONAL -->
       <div class="angg-cols">
         <aside class="angg-side">
+          <!-- SUMMARY BENTO HUB (DARK TOTAL HERO + 4 STAT CARDS) -->
+          <div class="angg-summary-hub">
+            <div class="angg-total-hero">
+              <div>
+                <div class="angg-total-head">
+                  <span class="lbl"><i class="fa-solid fa-users-line"></i> Total Roster Aktif</span>
+                  <span class="angg-periode-pill" id="statPeriodePill">Periode -</span>
+                </div>
+                <b id="statTotalHero">-</b>
+              </div>
+              <div>
+                <div class="angg-verif-wrap">
+                  <div class="angg-verif-track" aria-hidden="true">
+                    <span id="statLinkBar" style="width: 0%"></span>
+                  </div>
+                  <div class="angg-verif-lbl">
+                    <span id="statLinkLbl">0 / 0 tertaut akun</span>
+                    <span id="statLinkPct">0%</span>
+                  </div>
+                </div>
+                <div class="angg-hero-rumus">
+                  <span class="ok" id="statHeroTertaut">Tertaut: 0</span>
+                  <span class="warn" id="statHeroBelum">Belum tertaut: 0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="stat-grid">
+              <div class="stat-card">
+                <div class="stat-head">
+                  <span class="stat-ico blue"><i class="fa-solid fa-id-badge"></i></span>
+                  <span class="lbl">Jabatan Unik</span>
+                </div>
+                <b id="statJabatan">-</b>
+                <small id="statJabatanSub">-</small>
+              </div>
+              <button type="button" class="stat-card angg-stat-btn lunas" id="statCardTertaut" title="Klik untuk filter anggota yang sudah tertaut akun">
+                <div class="stat-head">
+                  <span class="stat-ico green"><i class="fa-solid fa-link"></i></span>
+                  <span class="lbl">Tertaut Akun</span>
+                </div>
+                <b id="statTertaut">-</b>
+                <small id="statTertautSub">siap autolink profil</small>
+              </button>
+              <button type="button" class="stat-card angg-stat-btn nunggak" id="statCardBelum" title="Klik untuk filter anggota tanpa username">
+                <div class="stat-head">
+                  <span class="stat-ico red"><i class="fa-solid fa-link-slash"></i></span>
+                  <span class="lbl">Belum Tertaut</span>
+                </div>
+                <b id="statBelum">-</b>
+                <small id="statBelumSub">ketuk untuk saring</small>
+              </button>
+              <div class="stat-card">
+                <div class="stat-head">
+                  <span class="stat-ico yellow"><i class="fa-solid fa-graduation-cap"></i></span>
+                  <span class="lbl">Sebaran Kelas</span>
+                </div>
+                <b id="statKelas">-</b>
+                <small id="statKelasSub">-</small>
+              </div>
+            </div>
+          </div>
+
           <div class="angg-panel" id="anggKelasPanel">
             <div class="angg-panel-head">
               <span><i class="fa-solid fa-graduation-cap"></i> Sebaran Kelas</span>

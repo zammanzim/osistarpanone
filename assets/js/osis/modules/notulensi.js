@@ -164,6 +164,8 @@ const Notulensi = {
         const wrap = document.getElementById("notulensiWrap");
         if (!wrap) return;
         document.querySelector(".notulensi-cols")?.classList.add("notulensi-view");
+        const hero = document.getElementById("notHero");
+        if (hero) hero.style.display = "none";
         if (!a) {
             wrap.innerHTML = `<div class="pesan-empty"><i class="fa-solid fa-circle-info"></i> Notulensi tidak ditemukan (mungkin sudah dihapus).</div>
                 <div style="text-align:center;margin-top:12px"><a class="btn btn-white btn-sm" href="notulensi"><i class="fa-solid fa-list"></i> Daftar notulensi</a></div>`;
@@ -304,6 +306,33 @@ const Notulensi = {
         const wrap = document.getElementById("notulensiWrap");
         if (!wrap) return;
         document.querySelector(".notulensi-cols")?.classList.remove("notulensi-view");
+        const hero = document.getElementById("notHero");
+        if (hero) hero.style.display = "";
+        const semua = Notulensi.cache || [];
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+        setTxt("notStatTotal", semua.length);
+        setTxt("notStatSelesai", semua.filter(x => x.status === "selesai").length);
+        setTxt("notStatBelumTl", semua.filter(x => x.status === "belum_tindaklanjut").length);
+        setTxt("notStatRencana", semua.filter(x => x.status === "rencana").length);
+        const sideSt = document.getElementById("notSideStatus");
+        if (sideSt) {
+            if (!sideSt.dataset.bound) {
+                sideSt.dataset.bound = "1";
+                sideSt.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-st]");
+                    if (!btn) return;
+                    const sel = document.getElementById("filterStatus");
+                    if (sel) sel.value = btn.getAttribute("data-st") || "";
+                    try { window.Dropdown?.segarkanSemua?.(); } catch {}
+                    Notulensi.bacaFilter();
+                    try { window.OsisSearch?.sync?.("notulensiFilter"); } catch {}
+                });
+            }
+            const cur = Notulensi.filter.status || "";
+            sideSt.querySelectorAll("[data-st]").forEach(b => {
+                b.classList.toggle("active", (b.getAttribute("data-st") || "") === cur);
+            });
+        }
         const kelola = Notulensi.bolehKelola();
         const f = Notulensi.filter;
         const q = (f.q || "").trim().toLowerCase();

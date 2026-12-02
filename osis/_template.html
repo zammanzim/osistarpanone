@@ -3,15 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <!-- GANTI: judul per halaman. Contoh: OSIS - Dashboard | Agenda | Anggota ... -->
     <title>OSIS - [Nama Halaman]</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
     <!-- CSS shared admin (pengganti duplikat <style> inline di osis/*.html) -->
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -37,13 +38,13 @@
     -->
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=35" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
@@ -72,22 +73,46 @@
     <div class="osis-wrap">
       <!-- Hero standar (opsional, hapus kalau halaman tidak butuh) -->
       <div class="osis-hero">
-        <div class="osis-avatar">O</div>
-        <div style="flex: 1; min-width: 180px">
-          <!-- GANTI: judul + subjudul halaman -->
-          <h1>[Judul Halaman]</h1>
-          <p>[Deskripsi singkat halaman]</p>
-          <div class="osis-meta"></div>
+        <div class="osis-hero-head">
+          <div class="osis-avatar"><i class="fa-solid fa-layer-group"></i></div>
+          <div class="osis-hero-copy">
+            <!-- GANTI: judul + subjudul halaman -->
+            <h1>[Judul Halaman]</h1>
+            <p>[Deskripsi singkat halaman]</p>
+          </div>
         </div>
       </div>
 
       <!-- ================= ISI HALAMAN MULAI DI SINI ================= -->
-      <div class="osis-panel">
-        <div class="osis-empty">Konten halaman baru.</div>
+      <div class="osis-cols">
+        <main class="osis-main">
+          <div class="osis-panel">
+            <div class="osis-empty">Konten utama halaman (70% kiri di desktop).</div>
+          </div>
+        </main>
+
+        <aside class="osis-side">
+          <div class="osis-sstat-grid">
+            <div class="osis-sstat">
+              <span class="lbl"><i class="fa-solid fa-chart-simple"></i> Total</span>
+              <b>-</b>
+            </div>
+            <div class="osis-sstat">
+              <span class="lbl"><i class="fa-solid fa-bolt"></i> Aktif</span>
+              <b>-</b>
+            </div>
+          </div>
+          <div class="osis-side-box">
+            <div class="osis-side-box-head">
+              <span><i class="fa-solid fa-sliders"></i> Panel Pilih</span>
+            </div>
+            <div class="osis-empty">Statistik &amp; filter samping (30% kanan di desktop).</div>
+          </div>
+        </aside>
       </div>
       <!-- ================= ISI HALAMAN SELESAI ================= -->
     </div>
 
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </body>
 </html>

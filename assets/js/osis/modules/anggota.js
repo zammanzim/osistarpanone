@@ -776,10 +776,24 @@ const Anggota = {
     // ============ PERIODE ============
     async tambahPeriode() {
         if (!OsisAuth.butuh("anggota")) return;
-        const res = await showPopup("Tambah periode", "form", {
-            title: "Periode Baru",
-            fields: [{ name: "tahun", label: "Tahun (cth: 2026)", type: "text", placeholder: "2026", value: "" }]
-        });
+        const res = window.OsisSheet && typeof OsisSheet.openForm === "function"
+            ? await OsisSheet.openForm({
+                title: "Periode Baru",
+                subtitle: "Buka tab tahun periode baru untuk menambahkan daftar roster pengurus.",
+                icon: '<i class="fa-solid fa-calendar-plus"></i>',
+                iconTone: "blue",
+                size: "compact",
+                submitLabel: "Buat Periode",
+                sections: [{
+                    title: "Tahun Periode",
+                    icon: "fa-solid fa-calendar",
+                    fields: [{ name: "tahun", label: "Tahun (cth: 2026)", type: "number", min: 2000, max: 2100, placeholder: "2026", value: "" }]
+                }]
+            })
+            : await showPopup("Tambah periode", "form", {
+                title: "Periode Baru",
+                fields: [{ name: "tahun", label: "Tahun (cth: 2026)", type: "text", placeholder: "2026", value: "" }]
+            });
         if (!res) return;
         const thn = parseInt(String(res.tahun || "").trim(), 10);
         if (!Number.isFinite(thn) || thn < 2000 || thn > 2100) {
@@ -796,7 +810,7 @@ const Anggota = {
         showToast(`Periode ${thn} siap — tambah anggota sekarang`, "info");
     },
 
-    // ============ TAMBAH / EDIT (popup form bawaan, 4 field) ============
+    // ============ TAMBAH / EDIT (bottom sheet form) ============
     async bukaForm(id) {
         if (!OsisAuth.butuh("anggota")) return;
         const item = id ? Anggota.cache.find(a => String(a.id) === String(id)) : null;
@@ -817,15 +831,45 @@ const Anggota = {
                 return;
             }
         }
-        const res = await showPopup(item ? "Edit anggota" : "Tambah anggota", "form", {
-            title: item ? "Edit Anggota" : "Tambah Anggota",
-            fields: [
-                { name: "nama", label: "Nama lengkap", type: "text", placeholder: "cth: Asep Muhammad", value: item ? (item.nama || "") : "" },
-                { name: "jabatan", label: "Jabatan", type: "text", placeholder: "cth: Ketua Sekbid 1", value: item ? (item.jabatan || "") : "" },
-                { name: "kelas", label: "Kelas", type: "text", placeholder: "cth: XII RPL 1", value: item ? (item.kelas || "") : "" },
-                { name: "username", label: "Username akun (penaut card)", type: "text", placeholder: "samakan dengan username login ybs", value: item ? (item.username || "") : "" }
-            ]
-        });
+        const res = window.OsisSheet && typeof OsisSheet.openForm === "function"
+            ? await OsisSheet.openForm({
+                title: item ? "Edit Anggota" : "Tambah Anggota",
+                subtitle: `Data roster pengurus periode ${Anggota.tahun}.`,
+                icon: item ? '<i class="fa-solid fa-user-pen"></i>' : '<i class="fa-solid fa-user-plus"></i>',
+                iconTone: "red",
+                isEdit: !!item,
+                submitLabel: item ? "Simpan Perubahan" : "Tambah Anggota",
+                sections: [
+                    {
+                        title: "Identitas Pengurus",
+                        icon: "fa-solid fa-id-card",
+                        tag: "Wajib",
+                        grid2: true,
+                        fields: [
+                            { name: "nama", label: "Nama lengkap", type: "text", maxlength: 80, placeholder: "cth: Asep Muhammad", value: item ? (item.nama || "") : "" },
+                            { name: "kelas", label: "Kelas", type: "text", maxlength: 40, placeholder: "cth: XII RPL 1", value: item ? (item.kelas || "") : "" }
+                        ]
+                    },
+                    {
+                        title: "Jabatan & Penautan Akun",
+                        icon: "fa-solid fa-link",
+                        grid2: true,
+                        fields: [
+                            { name: "jabatan", label: "Jabatan", type: "text", maxlength: 80, placeholder: "cth: Ketua Sekbid 1", value: item ? (item.jabatan || "") : "" },
+                            { name: "username", label: "Username akun (penaut card)", type: "text", maxlength: 60, placeholder: "samakan dengan username login ybs", value: item ? (item.username || "") : "" }
+                        ]
+                    }
+                ]
+            })
+            : await showPopup(item ? "Edit anggota" : "Tambah anggota", "form", {
+                title: item ? "Edit Anggota" : "Tambah Anggota",
+                fields: [
+                    { name: "nama", label: "Nama lengkap", type: "text", placeholder: "cth: Asep Muhammad", value: item ? (item.nama || "") : "" },
+                    { name: "jabatan", label: "Jabatan", type: "text", placeholder: "cth: Ketua Sekbid 1", value: item ? (item.jabatan || "") : "" },
+                    { name: "kelas", label: "Kelas", type: "text", placeholder: "cth: XII RPL 1", value: item ? (item.kelas || "") : "" },
+                    { name: "username", label: "Username akun (penaut card)", type: "text", placeholder: "samakan dengan username login ybs", value: item ? (item.username || "") : "" }
+                ]
+            });
         if (!res) return;
         const nama = String(res.nama || "").trim().slice(0, 80);
         const jabatan = String(res.jabatan || "").trim().slice(0, 80);

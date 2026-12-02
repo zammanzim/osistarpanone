@@ -202,13 +202,25 @@
     else document.addEventListener("DOMContentLoaded", fn);
   }
 
+  function diSubFolder() {
+    var p = String(location.pathname || "").replace(/\\/g, "/");
+    return /(^|\/)osis(\/|$)/.test(p);
+  }
+
+  function mintaStoragePermanen() {
+    try {
+      if (navigator.storage && typeof navigator.storage.persist === "function") {
+        navigator.storage.persist().catch(function () {});
+      }
+    } catch (e) {}
+  }
+
   // ---- 3) Outbox offline — muat assets/js/pwa/outbox.js ----
   function muatOutbox() {
     try {
       if (document.querySelector('script[data-outbox]')) return;
-      var dalamSub = location.pathname.split("/").filter(Boolean).length > 1;
       var s = document.createElement("script");
-      s.src = (dalamSub ? "../" : "") + "assets/js/pwa/outbox.js";
+      s.src = (diSubFolder() ? "../" : "") + "assets/js/pwa/outbox.js";
       s.setAttribute("data-outbox", "1");
       document.head.appendChild(s);
     } catch (e) {}
@@ -219,9 +231,8 @@
     try {
       if (document.querySelector('script[data-push]')) return;
       if (!("Notification" in window) || !("PushManager" in window)) return;
-      var dalamSub = location.pathname.split("/").filter(Boolean).length > 1;
       var s = document.createElement("script");
-      s.src = (dalamSub ? "../" : "") + "assets/js/pwa/push.js";
+      s.src = (diSubFolder() ? "../" : "") + "assets/js/pwa/push.js";
       s.defer = true;
       s.setAttribute("data-push", "1");
       document.head.appendChild(s);
@@ -232,9 +243,8 @@
   function muatContextMenu() {
     try {
       if (document.querySelector('script[data-ctx-menu]')) return;
-      var dalamSub = location.pathname.split("/").filter(Boolean).length > 1;
       var s = document.createElement("script");
-      s.src = (dalamSub ? "../" : "") + "assets/js/shared/ui/context-menu.js";
+      s.src = (diSubFolder() ? "../" : "") + "assets/js/shared/ui/context-menu.js";
       s.defer = true;
       s.setAttribute("data-ctx-menu", "1");
       document.head.appendChild(s);
@@ -245,9 +255,8 @@
   function muatTheme() {
     try {
       if (window.TarpanTheme || document.querySelector('script[data-theme-js]')) return;
-      var dalamSub = location.pathname.split("/").filter(Boolean).length > 1;
       var s = document.createElement("script");
-      s.src = (dalamSub ? "../" : "") + "assets/js/shared/utilities/theme.js";
+      s.src = (diSubFolder() ? "../" : "") + "assets/js/shared/utilities/theme.js";
       s.defer = true;
       s.setAttribute("data-theme-js", "1");
       document.head.appendChild(s);
@@ -266,6 +275,7 @@
 
   onReady(function () {
     daftarSW();
+    mintaStoragePermanen();
     buatTombol();
     tampilIOS();
     hintIOS();

@@ -325,11 +325,16 @@ window.closePopup = function () {
 window.ModalNav = (function () {
     const IDS = [
         "visitorOverlay", "prestasiFormOverlay", "posterFormOverlay",
+        "infoFormOverlay", "osisSheetFormOverlay",
         "navAturOverlay",
-        "agendaForm", "agendaDetail", "absensiForm", "absenLangsung", "absenQr", "absensiSettingModal",
+        "agendaForm", "agendaDetail", "absensiForm", "absenLangsung", "absensiSettingModal", "absenQrModal",
+        "apAcaraForm", "apAlasanModal",
         "kasForm", "kasDetail", "tabForm", "tabDetail", "aksDetail",
+        "ukDetailModal", "ukSetorModal", "ukSettingModal",
+        "kalFormModal", "kalDetailModal",
         "dokumenForm", "dokumenDetail", "evaluasiForm", "evaluasiDetail",
-        "notulensiForm", "notulensiDetail", "prokerForm", "prokerDetail",
+        "notulensiForm", "notulensiDetail", "programForm", "programDetail",
+        "prokerForm", "prokerDetail",
         "taskForm", "taskDetail", "anggotaPopup", "sekbidPopup",
         "wwCalonForm", "wwTanyaForm", "wwTanyaEdit"
     ];
@@ -341,8 +346,8 @@ window.ModalNav = (function () {
         IDS.forEach((id) => {
             const el = document.getElementById(id);
             if (!el) return;
-            if (id === "prestasiFormOverlay" || id === "posterFormOverlay") out.push(el); // ada di DOM = terbuka
-            else if (el.classList && el.classList.contains("open")) out.push(el);
+            if (id === "prestasiFormOverlay") out.push(el); // ada di DOM = terbuka
+            else if (el.classList && (el.classList.contains("open") || el.classList.contains("active"))) out.push(el);
         });
         return out;
     }
@@ -404,14 +409,24 @@ window.ModalNav = (function () {
                     if (A && A.tutupLangsung) { A.tutupLangsung(); return; }
                     break;
                 }
-                case "absenQr": {
+                case "absensiSettingModal": {
+                    const A = ambil("Absensi");
+                    if (A && A.tutupSetting) { A.tutupSetting(); return; }
+                    break;
+                }
+                case "absenQrModal": {
                     const Q = ambil("AbsensiQr");
                     if (Q && Q.tutup) { Q.tutup(); return; }
                     break;
                 }
-                case "absensiSettingModal": {
-                    const A = ambil("Absensi");
-                    if (A && A.tutupSetting) { A.tutupSetting(); return; }
+                case "apAcaraForm": {
+                    const AP = ambil("AbsensiPanitia");
+                    if (AP && AP.tutupForm) { AP.tutupForm(); return; }
+                    break;
+                }
+                case "apAlasanModal": {
+                    const AP = ambil("AbsensiPanitia");
+                    if (AP && AP.tutupAlasan) { AP.tutupAlasan(); return; }
                     break;
                 }
                 case "kasForm": {
@@ -514,11 +529,61 @@ window.ModalNav = (function () {
                     if (W && W.tutupFormTanya) { W.tutupFormTanya(); return; }
                     break;
                 }
+                case "infoFormOverlay": {
+                    const I = ambil("Informasi");
+                    if (I && I.tutupForm) { I.tutupForm(); return; }
+                    break;
+                }
+                case "osisSheetFormOverlay": {
+                    const el = document.getElementById(id);
+                    if (el && typeof el._onSheetClose === "function") { el._onSheetClose(); return; }
+                    break;
+                }
+                case "absenQr": {
+                    const Q = ambil("AbsensiQr");
+                    if (Q && Q.tutup) { Q.tutup(); return; }
+                    break;
+                }
+                case "ukDetailModal": {
+                    const U = ambil("UangKas");
+                    if (U && U.tutupDetail) { U.tutupDetail(); return; }
+                    break;
+                }
+                case "ukSetorModal": {
+                    const U = ambil("UangKas");
+                    if (U && U.tutupSetor) { U.tutupSetor(); return; }
+                    break;
+                }
+                case "ukSettingModal": {
+                    const U = ambil("UangKas");
+                    if (U && U.tutupSetting) { U.tutupSetting(); return; }
+                    break;
+                }
+                case "kalFormModal": {
+                    const K = ambil("Kalender");
+                    if (K && K.tutupForm) { K.tutupForm(); return; }
+                    break;
+                }
+                case "kalDetailModal": {
+                    const K = ambil("Kalender");
+                    if (K && K.tutupDetail) { K.tutupDetail(); return; }
+                    break;
+                }
+                case "programForm": {
+                    const P = ambil("Program");
+                    if (P && P.tutupForm) { P.tutupForm(); return; }
+                    break;
+                }
+                case "programDetail": {
+                    const P = ambil("Program");
+                    if (P && P.tutupDetail) { P.tutupDetail(); return; }
+                    break;
+                }
             }
         } catch (err) { /* jatuh ke fallback */ }
         const el = document.getElementById(id);
         if (el) {
-            if (el.classList) el.classList.remove("open");
+            if (el.classList) el.classList.remove("open", "active");
             if ((id === "prestasiFormOverlay" || id === "posterFormOverlay") && el.parentNode) el.parentNode.removeChild(el);
         }
         pulihkanScroll();
@@ -678,11 +743,17 @@ window.ModalNav = (function () {
         absensiForm: "#btnSimpanAbsensi",
         absenLangsung: "#btnSelesaiLangsung",
         absensiSettingModal: "#btnSimpanAbsensiSetting",
+        apAcaraForm: "#btnSimpanApAcara",
+        apAlasanModal: "#btnSimpanApAlasan",
         kasForm: "#btnSimpanKas",
         tabForm: "#btnSimpanTabungan",
         dokumenForm: "#btnSimpanDokumen",
         notulensiForm: "#btnSimpanNotulensi",
         programForm: "#btnSimpanProgram",
+        kalFormModal: "#btnSimpanKalForm",
+        ukSetorModal: "#btnSimpanSetor",
+        ukSettingModal: "#btnSimpanSetting",
+        osisSheetFormOverlay: "#osisSheetBtnSimpan",
         aksDetail: "#aksDetailBody .btn-red",
         wwCalonForm: '[onclick*="Wawancara.simpanCalon"]',
         wwTanyaEdit: '[onclick*="Wawancara.simpanTanya"]',
@@ -702,7 +773,8 @@ window.ModalNav = (function () {
     // Popup yang hilang dari DOM saat ditutup (bukan pakai class .open)
     const APPEND = [
         "feedFormOverlay", "infoFormOverlay", "clFormOverlay",
-        "prestasiFormOverlay", "posterFormOverlay", "navAturOverlay", "pengurusModal"
+        "prestasiFormOverlay", "posterFormOverlay", "osisSheetFormOverlay",
+        "navAturOverlay", "pengurusModal"
     ];
 
     // Form inline (bukan popup)

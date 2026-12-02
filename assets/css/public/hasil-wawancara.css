@@ -25,12 +25,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 800;
-  background: var(--paper);
-  border: 2px solid var(--line);
+  background: var(--white);
+  border: 2px solid var(--bd);
+  box-shadow: 1.5px 1.5px 0 var(--sh);
   border-radius: 999px;
-  padding: 5px 12px;
+  padding: 4px 11px;
   white-space: nowrap;
 }
 .hw-chip b {

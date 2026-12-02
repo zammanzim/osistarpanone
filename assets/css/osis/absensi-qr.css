@@ -1,0 +1,897 @@
+/* =========================================================================
+   absensi-qr.css — Absen QR v2 (Rutin + Panitia)
+   Desain neo-brutalism konsisten dengan style.css / osis2.css + dark mode.
+   Kotak QR sengaja selalu putih (#fff) supaya kamera HP selalu mudah scan.
+   ========================================================================= */
+
+/* ===== Banner Live Sesi Draft di Halaman Utama ===== */
+.qr-banner-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qr-banner-wrap:empty {
+  display: none;
+}
+.qr-banner {
+  background: var(--white);
+  border: 3px solid var(--bd, var(--ink));
+  border-radius: 18px;
+  padding: 13px 15px;
+  box-shadow: 4px 4px 0 var(--sh, var(--ink));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qr-banner.is-done {
+  border-color: #16a34a;
+}
+.qr-banner-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.qr-banner-left {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.qr-banner-ico {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2.5px solid var(--bd, var(--ink));
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  box-shadow: 2px 2px 0 var(--sh, var(--ink));
+  flex-shrink: 0;
+}
+.qr-banner-copy {
+  min-width: 0;
+  flex: 1;
+}
+.qr-banner-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.qr-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.8px solid var(--bd, var(--ink));
+  background: #ffe3e6;
+  color: #b91c1c;
+  font-size: 0.64rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.qr-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e11d2e;
+  animation: qrPulse 1.4s ease-in-out infinite;
+}
+@keyframes qrPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.75); }
+}
+.qr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bd, var(--ink));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 0.64rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.qr-pill.ok {
+  background: #def5e3;
+  color: #146314;
+}
+.qr-pill.warn {
+  background: #fff3bf;
+  color: #92400e;
+}
+.qr-pill.blue {
+  background: #e3edff;
+  color: #1d4ed8;
+}
+.qr-pill.red {
+  background: #ffe3e6;
+  color: #b91c1c;
+}
+.qr-banner-title {
+  font-size: 0.94rem;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.qr-banner-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gray);
+}
+.qr-banner-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.qr-banner-meta i {
+  color: var(--red);
+}
+.qr-banner-meta b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.qr-banner-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.qr-banner-acts .btn {
+  padding: 7px 11px;
+  font-size: 0.75rem;
+}
+
+/* ===== Modal Utama Absen QR ===== */
+.qr-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 10, 11, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 220;
+  padding: 14px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+.qr-modal.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.qr-modal-box {
+  width: min(600px, 100%);
+  background: var(--white);
+  border: 3px solid var(--bd, var(--ink));
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: 6px 6px 0 rgba(15, 10, 11, 0.55);
+  max-height: 92dvh;
+  overflow-y: auto;
+  transform: scale(0.96) translateY(8px);
+  transition: transform 0.2s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+.qr-modal.open .qr-modal-box {
+  transform: scale(1) translateY(0);
+}
+.qr-modal.is-big .qr-modal-box {
+  width: min(520px, 100%);
+}
+.qr-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 13px;
+}
+.qr-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.qr-modal-title-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 2.5px solid var(--bd, var(--ink));
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+.qr-modal-title {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.qr-modal-sub {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gray);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tab Navigasi Utama Modal */
+.qr-top-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 7px;
+  margin-bottom: 14px;
+}
+.qr-top-tabs button {
+  padding: 9px 10px;
+  border: 2.5px solid var(--bd, var(--ink));
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 0.1s ease, background 0.12s ease;
+}
+.qr-top-tabs button:hover {
+  background: var(--paper-2);
+}
+.qr-top-tabs button.on {
+  background: var(--inv-bg, var(--ink));
+  color: #fff;
+  box-shadow: 3px 3px 0 var(--red);
+}
+.qr-top-tabs button.on i {
+  color: var(--yellow);
+}
+
+/* Sub-tabs Mode 1 / Mode 2 di dalam Sesi Draft */
+.qr-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0;
+}
+.qr-mode-tabs button {
+  padding: 9px 10px;
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 12px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.qr-mode-tabs button.on {
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+  box-shadow: 2.5px 2.5px 0 var(--sh, var(--ink));
+}
+
+/* Kotak Form & Section */
+.qr-box {
+  background: var(--paper);
+  border: 2.5px solid var(--bd, var(--ink));
+  border-radius: 16px;
+  padding: 13px;
+  margin-bottom: 12px;
+}
+.qr-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gray);
+}
+.qr-sec-head i {
+  color: var(--red);
+}
+.qr-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.qr-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.qr-preset-btn {
+  padding: 5px 10px;
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.qr-preset-btn:hover,
+.qr-preset-btn.on {
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+  box-shadow: 2px 2px 0 var(--sh, var(--ink));
+}
+
+/* Toggle Switch Auto-Alpha */
+.qr-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--white);
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 13px;
+  cursor: pointer;
+  margin-top: 10px;
+  user-select: none;
+}
+.qr-toggle-copy {
+  min-width: 0;
+  flex: 1;
+}
+.qr-toggle-copy b {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 900;
+  color: var(--ink);
+}
+.qr-toggle-copy small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--gray);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.qr-switch {
+  position: relative;
+  width: 44px;
+  height: 25px;
+  flex-shrink: 0;
+}
+.qr-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.qr-switch-track {
+  position: absolute;
+  inset: 0;
+  background: var(--paper-2);
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 999px;
+  transition: background 0.16s ease;
+}
+.qr-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--white);
+  border: 2px solid var(--bd, var(--ink));
+  transition: transform 0.16s ease;
+}
+.qr-switch input:checked + .qr-switch-track {
+  background: var(--red);
+}
+.qr-switch input:checked + .qr-switch-track::after {
+  transform: translateX(19px);
+}
+
+/* Header Ringkasan Sesi Draft Aktif */
+.qr-sesi-card {
+  background: var(--inv-bg, #1a1314);
+  color: #fff;
+  border: 3px solid var(--bd, var(--ink));
+  border-radius: 16px;
+  padding: 13px 14px;
+  box-shadow: 4px 4px 0 var(--red);
+}
+.qr-sesi-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qr-sesi-card h4 {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 900;
+  color: #fff;
+  line-height: 1.25;
+}
+.qr-sesi-card-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  margin-top: 3px;
+}
+.qr-sesi-countdown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1.5px dashed rgba(255, 255, 255, 0.22);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.qr-sesi-countdown .cd-num {
+  font-size: 1.08rem;
+  font-weight: 900;
+  color: var(--yellow);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kotak QR Dinamis (Selalu Putih untuk Kontras Kamera) */
+.qr-stage {
+  background: var(--paper);
+  border: 2.5px solid var(--bd, var(--ink));
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.qr-code-frame {
+  background: #ffffff;
+  border: 3px solid #1a1314;
+  border-radius: 18px;
+  padding: 14px;
+  box-shadow: 4px 4px 0 var(--sh, #1a1314);
+  display: grid;
+  place-items: center;
+  min-width: 248px;
+  min-height: 248px;
+  max-width: 100%;
+}
+.qr-modal.is-big .qr-code-frame {
+  padding: 18px;
+  min-width: min(320px, 82vw);
+  min-height: min(320px, 82vw);
+}
+.qr-code-frame img,
+.qr-code-frame canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.qr-rot-bar {
+  width: min(260px, 100%);
+  height: 9px;
+  background: var(--white);
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 999px;
+  overflow: hidden;
+}
+.qr-rot-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--red);
+  transition: width 0.35s linear;
+}
+.qr-rot-lbl {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--gray);
+  text-align: center;
+}
+.qr-rot-lbl b {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Viewfinder Kamera Scanner */
+.qr-cam-box {
+  position: relative;
+  width: 100%;
+  background: #120f14;
+  border: 3px solid var(--bd, var(--ink));
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 4px 4px 0 var(--sh, var(--ink));
+  aspect-ratio: 4 / 3;
+  max-height: 46dvh;
+}
+.qr-cam-box video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.qr-cam-idle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+  padding: 16px;
+}
+.qr-cam-idle i {
+  font-size: 1.9rem;
+  color: var(--yellow);
+}
+.qr-cam-reticle {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.qr-cam-reticle::before {
+  content: "";
+  width: min(210px, 62%);
+  aspect-ratio: 1;
+  border: 3px solid var(--yellow);
+  border-radius: 18px;
+  box-shadow: 0 0 0 9999px rgba(10, 8, 12, 0.36);
+}
+.qr-cam-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.qr-cam-acts .btn {
+  flex: 1 1 130px;
+  justify-content: center;
+}
+
+/* Feedback Scan Terakhir */
+.qr-scan-feedback {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  border: 2.5px solid var(--bd, var(--ink));
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+.qr-scan-feedback.ok {
+  background: #def5e3;
+  color: #146314;
+}
+.qr-scan-feedback.info {
+  background: #fff3bf;
+  color: #92400e;
+}
+.qr-scan-feedback.err {
+  background: #ffe3e6;
+  color: #b91c1c;
+}
+.qr-scan-feedback i {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+/* Daftar Draft Masuk */
+.qr-draft-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.qr-draft-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--white);
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 12px;
+}
+.qr-draft-info {
+  flex: 1;
+  min-width: 0;
+}
+.qr-draft-name {
+  font-size: 0.82rem;
+  font-weight: 900;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.qr-draft-sub {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gray);
+  margin-top: 2px;
+}
+.qr-draft-acts {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.qr-mini-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid var(--bd, var(--ink));
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 0.72rem;
+}
+.qr-mini-btn:hover {
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+}
+.qr-mini-btn.del {
+  color: var(--red);
+}
+.qr-mini-btn.del:hover {
+  background: #ffe3e6;
+  color: #b91c1c;
+}
+
+/* Mini Form Tambah Manual ke Draft */
+.qr-manual-box {
+  background: var(--white);
+  border: 2px dashed var(--bd, var(--ink));
+  border-radius: 13px;
+  padding: 10px;
+  margin-bottom: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.qr-pick-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 135px;
+  overflow-y: auto;
+}
+.qr-pick-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1.8px solid var(--bd, var(--ink));
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: left;
+}
+.qr-pick-item:hover {
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+}
+
+/* List Sesi Draft & Riwayat */
+.qr-sesi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.qr-sesi-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 13px;
+  background: var(--white);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+}
+.qr-sesi-item:hover {
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+}
+.qr-sesi-item.is-pub {
+  cursor: default;
+  background: var(--paper);
+}
+.qr-sesi-item.is-pub:hover {
+  background: var(--paper);
+  color: var(--ink);
+}
+.qr-sesi-item-txt {
+  min-width: 0;
+  flex: 1;
+}
+.qr-sesi-item-txt b {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qr-sesi-item-txt small {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--gray);
+  margin-top: 2px;
+}
+.qr-sesi-item:hover:not(.is-pub) .qr-sesi-item-txt small {
+  color: var(--on-yellow, #1a1314);
+}
+
+/* Kartu Identitas User di Tab Kartu QR Saya */
+.qr-me-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border: 2px solid var(--bd, var(--ink));
+  border-radius: 14px;
+  margin-bottom: 11px;
+}
+.qr-me-ava {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: 2.5px solid var(--bd, var(--ink));
+  background: var(--yellow);
+  color: var(--on-yellow, #1a1314);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 0.92rem;
+  flex-shrink: 0;
+}
+.qr-me-txt {
+  min-width: 0;
+  flex: 1;
+}
+.qr-me-txt b {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qr-me-txt small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gray);
+}
+
+.qr-foot-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 2px dashed var(--line);
+}
+.qr-foot-acts .btn {
+  flex: 1 1 140px;
+  justify-content: center;
+}
+.qr-empty {
+  text-align: center;
+  padding: 16px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--gray);
+}
+
+/* ===== Dark Mode Overrides ===== */
+html[data-theme="dark"] .qr-live-pill,
+html[data-theme="dark"] .qr-pill.red,
+html[data-theme="dark"] .qr-scan-feedback.err,
+html[data-theme="dark"] .qr-mini-btn.del:hover {
+  background: var(--dm-red-bg, #3a1922);
+  color: var(--dm-red-fg, #ff8c99);
+}
+html[data-theme="dark"] .qr-pill.ok,
+html[data-theme="dark"] .qr-scan-feedback.ok {
+  background: var(--dm-green-bg, #143222);
+  color: var(--dm-green-fg, #7ce8a8);
+}
+html[data-theme="dark"] .qr-pill.warn,
+html[data-theme="dark"] .qr-scan-feedback.info {
+  background: var(--dm-amber-bg, #362a16);
+  color: var(--dm-amber-fg, #ffd666);
+}
+html[data-theme="dark"] .qr-pill.blue {
+  background: var(--dm-blue-bg, #182742);
+  color: var(--dm-blue-fg, #8ab8ff);
+}
+html[data-theme="dark"] .qr-top-tabs button.on {
+  background: #332e38;
+  color: var(--yellow);
+}
+html[data-theme="dark"] .qr-banner.is-done {
+  border-color: var(--dm-green-fg, #7ce8a8);
+}
+
+@media (max-width: 540px) {
+  .qr-modal {
+    padding: 8px;
+  }
+  .qr-modal-box {
+    padding: 14px;
+    border-radius: 18px;
+  }
+  .qr-grid2 {
+    grid-template-columns: 1fr;
+  }
+  .qr-code-frame {
+    min-width: 224px;
+    min-height: 224px;
+    padding: 12px;
+  }
+}

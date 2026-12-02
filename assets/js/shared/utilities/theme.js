@@ -7,7 +7,7 @@
 
   var LS_KEY = "tarpan_theme";
   var THEME_COLOR_LIGHT = "#e11d2e";
-  var THEME_COLOR_DARK = "#16131b";
+  var THEME_COLOR_DARK = "#111012";
 
   function get() {
     try {

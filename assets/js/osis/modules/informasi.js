@@ -643,69 +643,84 @@ const Informasi = {
         document.getElementById("infoFormOverlay")?.remove();
         const overlay = document.createElement("div");
         overlay.id = "infoFormOverlay";
-        overlay.className = "info-modal kas-form";
+        overlay.className = "osis-sheet";
         overlay.innerHTML = `
-            <div class="info-form-box">
-                <div class="osis-det-mhead">
-                    <span class="osis-det-mtitle">
-                        <span class="osis-det-mico"><i class="fa-solid fa-bullhorn"></i></span>
-                        <span>${item ? "Ubah Informasi" : "Buat Informasi Baru"}</span>
-                    </span>
-                    <button type="button" class="icon-btn" onclick="Informasi.tutupForm()" title="Tutup" style="width:36px;height:36px;flex-shrink:0"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="info-form-layout">
-                    <div class="info-form-fields">
-                        <div class="info-form-grp">
-                            <div class="info-form-grp-lbl"><i class="fa-solid fa-heading"></i> Identitas &amp; Sasaran</div>
-                            <div class="field"><label>Judul *</label>
-                                <input type="text" id="infoJudul" class="admin-input" placeholder="cth: Kumpulan Rutin" maxlength="80" value="${v("judul")}">
-                            </div>
-                            <div class="field"><label>Subjudul (opsional, kecil di bawah judul)</label>
-                                <input type="text" id="infoSubjudul" class="admin-input" placeholder="cth: Di dalam ruangan" maxlength="80" value="${v("subjudul")}">
-                            </div>
-                            <div class="field"><label>Kepada</label>
-                                <input type="text" id="infoKepada" class="admin-input" placeholder="cth: Seluruh pengurus OSIS Jilid 4" maxlength="200" value="${v("kepada")}">
-                            </div>
-                        </div>
-
-                        <div class="info-form-grp">
-                            <div class="info-form-grp-lbl"><i class="fa-solid fa-calendar-days"></i> Detail Acara (opsional)</div>
-                            <div class="info-form-grid">
-                                <div class="field"><label>Tanggal kegiatan</label>
-                                    <input type="text" id="infoTanggal" class="admin-input" placeholder="cth: Rabu, 23 Sept 2026" maxlength="80" value="${v("tanggal")}">
-                                </div>
-                                <div class="field"><label>Jam</label>
-                                    <input type="text" id="infoJam" class="admin-input" placeholder="cth: 15.00 WIB s.d Selesai" maxlength="80" value="${v("jam")}">
-                                </div>
-                            </div>
-                            <div class="field"><label>Tempat</label>
-                                <input type="text" id="infoTempat" class="admin-input" placeholder="cth: SMK Taruna Harapan 1 Cipatat" maxlength="200" value="${v("tempat")}">
-                            </div>
-                            <div class="field"><label>Yang perlu dibawa / persiapan</label>
-                                <input type="text" id="infoBawaan" class="admin-input" placeholder="cth: Buku catatan OSIS & pulpen" maxlength="200" value="${v("bawaan")}">
-                            </div>
-                        </div>
-
-                        <div class="info-form-grp">
-                            <div class="info-form-grp-lbl"><i class="fa-solid fa-align-left"></i> Isi Pengumuman</div>
-                            <div class="field"><label>Pembuka</label>
-                                <textarea id="infoPembuka" class="admin-input admin-textarea" rows="3" maxlength="2000" placeholder="cth: Selamat sore akang/teteh, izin menginformasikan...">${v("pembuka")}</textarea>
-                            </div>
-                            <div class="field"><label>Penutup</label>
-                                <textarea id="infoPenutup" class="admin-input admin-textarea" rows="2" maxlength="2000" placeholder="cth: Dimohon hadir tepat waktu...">${v("penutup")}</textarea>
-                            </div>
-                        </div>
+            <div class="osis-sheet-box is-wide">
+                <div class="osis-sheet-top">
+                    <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+                        <div class="osis-sheet-stripe"></div>
+                        <span class="osis-sheet-pill"></span>
                     </div>
-
-                    <div class="info-preview-col">
-                        <div class="info-preview-lbl"><i class="fa-solid fa-eye"></i> Pratinjau Kartu</div>
-                        <div id="infoPreviewSlot"></div>
+                    <div class="osis-sheet-head">
+                        <div class="osis-sheet-head-l">
+                            <span class="osis-sheet-ico"><i class="fa-solid fa-bullhorn"></i></span>
+                            <div class="osis-sheet-title-wrap">
+                                <div class="osis-sheet-title-row">
+                                    <span class="osis-sheet-title">${item ? "Ubah Informasi" : "Buat Informasi Baru"}</span>
+                                    <span class="osis-sheet-badge${item ? " is-edit" : ""}">${item ? "Edit" : "Baru"}</span>
+                                </div>
+                                <div class="osis-sheet-sub">Tulis detail pengumuman di kiri · pantau hasil tampilan kartu secara live di kanan.</div>
+                            </div>
+                        </div>
+                        <button type="button" class="icon-btn osis-sheet-close" onclick="Informasi.tutupForm()" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 </div>
 
-                <div class="osis-det-foot">
-                    <div class="osis-det-foot-left"></div>
-                    <div class="osis-det-foot-right">
+                <div class="osis-sheet-body">
+                    <div class="info-form-layout">
+                        <div class="info-form-fields">
+                            <div class="info-form-grp">
+                                <div class="info-form-grp-lbl"><i class="fa-solid fa-heading"></i> Identitas &amp; Sasaran</div>
+                                <div class="field"><label>Judul *</label>
+                                    <input type="text" id="infoJudul" class="admin-input" placeholder="cth: Kumpulan Rutin" maxlength="80" value="${v("judul")}">
+                                </div>
+                                <div class="field"><label>Subjudul (opsional, kecil di bawah judul)</label>
+                                    <input type="text" id="infoSubjudul" class="admin-input" placeholder="cth: Di dalam ruangan" maxlength="80" value="${v("subjudul")}">
+                                </div>
+                                <div class="field"><label>Kepada</label>
+                                    <input type="text" id="infoKepada" class="admin-input" placeholder="cth: Seluruh pengurus OSIS Jilid 4" maxlength="200" value="${v("kepada")}">
+                                </div>
+                            </div>
+
+                            <div class="info-form-grp">
+                                <div class="info-form-grp-lbl"><i class="fa-solid fa-calendar-days"></i> Detail Acara (opsional)</div>
+                                <div class="info-form-grid">
+                                    <div class="field"><label>Tanggal kegiatan</label>
+                                        <input type="text" id="infoTanggal" class="admin-input" placeholder="cth: Rabu, 23 Sept 2026" maxlength="80" value="${v("tanggal")}">
+                                    </div>
+                                    <div class="field"><label>Jam</label>
+                                        <input type="text" id="infoJam" class="admin-input" placeholder="cth: 15.00 WIB s.d Selesai" maxlength="80" value="${v("jam")}">
+                                    </div>
+                                </div>
+                                <div class="field"><label>Tempat</label>
+                                    <input type="text" id="infoTempat" class="admin-input" placeholder="cth: SMK Taruna Harapan 1 Cipatat" maxlength="200" value="${v("tempat")}">
+                                </div>
+                                <div class="field"><label>Yang perlu dibawa / persiapan</label>
+                                    <input type="text" id="infoBawaan" class="admin-input" placeholder="cth: Buku catatan OSIS & pulpen" maxlength="200" value="${v("bawaan")}">
+                                </div>
+                            </div>
+
+                            <div class="info-form-grp">
+                                <div class="info-form-grp-lbl"><i class="fa-solid fa-align-left"></i> Isi Pengumuman</div>
+                                <div class="field"><label>Pembuka</label>
+                                    <textarea id="infoPembuka" class="admin-input admin-textarea" rows="3" maxlength="2000" placeholder="cth: Selamat sore akang/teteh, izin menginformasikan...">${v("pembuka")}</textarea>
+                                </div>
+                                <div class="field"><label>Penutup</label>
+                                    <textarea id="infoPenutup" class="admin-input admin-textarea" rows="2" maxlength="2000" placeholder="cth: Dimohon hadir tepat waktu...">${v("penutup")}</textarea>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="info-preview-col">
+                            <div class="info-preview-lbl"><i class="fa-solid fa-eye"></i> Pratinjau Kartu</div>
+                            <div id="infoPreviewSlot"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="osis-sheet-foot">
+                    <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> ${item ? "simpan" : "terbitkan"} · tarik pil atas untuk tutup</span>
+                    <div class="osis-sheet-acts">
                         <button type="button" class="btn btn-white" onclick="Informasi.tutupForm()">Batal</button>
                         <button type="button" class="btn btn-red" id="btnSimpanInfo" onclick="Informasi.simpanForm()"><i class="fa-solid fa-check"></i> ${item ? "Simpan Perubahan" : "Terbitkan"}</button>
                     </div>
@@ -714,14 +729,18 @@ const Informasi = {
         document.body.appendChild(overlay);
         overlay.querySelector(".info-form-fields")?.addEventListener("input", () => Informasi.syncPreview());
         Informasi.syncPreview();
-        requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add("open")));
+        void overlay.offsetWidth;
+        requestAnimationFrame(() => overlay.classList.add("open"));
         document.body.style.overflow = "hidden";
         overlay.addEventListener("click", (e) => { if (e.target === overlay) Informasi.tutupForm(); });
     },
 
     tutupForm() {
-        document.getElementById("infoFormOverlay")?.classList.remove("open");
-        setTimeout(() => document.getElementById("infoFormOverlay")?.remove(), 220);
+        const el = document.getElementById("infoFormOverlay");
+        if (el) {
+            el.classList.remove("open");
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 270);
+        }
         document.body.style.overflow = "";
         Informasi.editingId = null;
     },

@@ -112,12 +112,32 @@ const Poster = {
     render() {
         const grid = document.getElementById("posterGrid");
         if (!grid) return;
-        const data = Poster.cache || [];
+        const semua = Poster.cache || [];
+        const thnKini = String(new Date().getFullYear());
+        const elTot = document.getElementById("posterStatTotal");
+        if (elTot) elTot.textContent = String(semua.length);
+        const elThn = document.getElementById("posterStatTahun");
+        if (elThn) elThn.textContent = String(semua.filter(p => String(p.created_at || "").startsWith(thnKini)).length);
+
+        const inpQ = document.getElementById("posterQ");
+        if (inpQ && !inpQ.dataset.bound) {
+            inpQ.dataset.bound = "1";
+            inpQ.addEventListener("input", () => Poster.render());
+        }
+        const q = String(inpQ?.value || "").trim().toLowerCase();
+        const data = q
+            ? semua.filter(p => `${p.judul || ""} ${p.caption || ""}`.toLowerCase().includes(q))
+            : semua;
         // Sentinel infinite scroll + tombol manual (fallback kalau no IO).
         const ekor = `<div id="posterSentinel" aria-hidden="true" style="height:2px"></div>
             <div style="text-align:center;margin:6px 0 2px"><button id="posterLagi" class="btn btn-white btn-sm" style="display:none" onclick="Poster.muat(false)"><i class="fa-solid fa-rotate-right"></i> Muat lagi</button></div>`;
-        if (data.length === 0) {
+        if (semua.length === 0) {
             grid.innerHTML = `<div class="pesan-empty"><i class="fa-solid fa-newspaper"></i> Belum ada poster. Segera hadir!</div>` + ekor;
+            Poster.jejaki();
+            return;
+        }
+        if (data.length === 0) {
+            grid.innerHTML = `<div class="pesan-empty"><i class="fa-solid fa-magnifying-glass"></i> Tidak ada poster yang cocok dengan pencarian.</div>` + ekor;
             Poster.jejaki();
             return;
         }
@@ -191,38 +211,75 @@ const Poster = {
         if (existing) existing.remove();
         const overlay = document.createElement("div");
         overlay.id = "posterFormOverlay";
-        overlay.className = "prestasi-form-overlay";
+        overlay.className = "osis-sheet";
         overlay.innerHTML = `
-            <div class="prestasi-form-box">
-                <div class="form-head" style="display:flex;align-items:center;justify-content:space-between">
-                    <span><i class="fa-solid fa-plus"></i> Tambah Poster</span>
-                    <button class="icon-btn" onclick="Poster.tutupForm()" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
-                </div>
-                <div class="prestasi-drop" id="posterDrop">
-                    <div class="prestasi-drop-inner" id="posterDropInner">
-                        <i class="fa-solid fa-cloud-arrow-up"></i>
-                        <span>Klik atau drag foto ke sini</span>
-                        <small>JPG/PNG, max 10MB (otomatis compress &lt;1MB)</small>
+            <div class="osis-sheet-box is-wide">
+                <div class="osis-sheet-top">
+                    <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+                        <div class="osis-sheet-stripe"></div>
+                        <span class="osis-sheet-pill"></span>
                     </div>
-                    <img id="posterPreview" style="display:none; width:100%; height:100%; object-fit:cover; border-radius:12px;">
+                    <div class="osis-sheet-head">
+                        <div class="osis-sheet-head-l">
+                            <span class="osis-sheet-ico red"><i class="fa-solid fa-image"></i></span>
+                            <div class="osis-sheet-title-wrap">
+                                <div class="osis-sheet-title-row">
+                                    <span class="osis-sheet-title">Tambah Poster</span>
+                                    <span class="osis-sheet-badge">Baru</span>
+                                </div>
+                                <div class="osis-sheet-sub">Unggah desain poster kegiatan dan lengkapi judul serta caption.</div>
+                            </div>
+                        </div>
+                        <button type="button" class="icon-btn osis-sheet-close" onclick="Poster.tutupForm()" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
                 </div>
-                <input type="file" id="posterFormFile" accept="image/*" style="display:none">
-                <div class="field" style="margin-top:12px">
-                    <label>Judul poster</label>
-                    <input type="text" id="posterJudul" class="admin-input" placeholder="cth: Maulid Nabi 1447 H" maxlength="80">
+
+                <div class="osis-sheet-body">
+                    <div class="osis-fcols">
+                        <div class="osis-fsec">
+                            <div class="osis-fsec-head">
+                                <span class="osis-fsec-lbl"><i class="fa-solid fa-cloud-arrow-up"></i> Media Poster</span>
+                                <span class="osis-fsec-tag">Auto Kompres</span>
+                            </div>
+                            <div class="prestasi-drop" id="posterDrop">
+                                <div class="prestasi-drop-inner" id="posterDropInner">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                    <span>Klik atau drag foto ke sini</span>
+                                    <small>JPG/PNG, max 10MB (otomatis compress &lt;1MB)</small>
+                                </div>
+                                <img id="posterPreview" style="display:none; width:100%; height:100%; object-fit:cover; border-radius:12px;">
+                            </div>
+                            <input type="file" id="posterFormFile" accept="image/*" style="display:none">
+                        </div>
+
+                        <div class="osis-fsec">
+                            <div class="osis-fsec-head">
+                                <span class="osis-fsec-lbl"><i class="fa-solid fa-align-left"></i> Judul &amp; Caption</span>
+                            </div>
+                            <div class="field">
+                                <label>Judul poster</label>
+                                <input type="text" id="posterJudul" class="admin-input" placeholder="cth: Maulid Nabi 1447 H" maxlength="80">
+                            </div>
+                            <div class="field">
+                                <label>Caption</label>
+                                <textarea id="posterCaption" class="admin-input admin-textarea" placeholder="Caption poster..." rows="5"></textarea>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="field">
-                    <label>Caption</label>
-                    <textarea id="posterCaption" class="admin-input admin-textarea" placeholder="Caption poster..." rows="3"></textarea>
-                </div>
-                <div class="form-actions-row" style="margin-top:14px">
-                    <button class="btn btn-white" onclick="Poster.tutupForm()">Batal</button>
-                    <button class="btn btn-red" id="btnSimpanPoster" onclick="Poster.simpanForm()"><i class="fa-solid fa-check"></i> Simpan</button>
+
+                <div class="osis-sheet-foot">
+                    <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+                    <div class="osis-sheet-acts">
+                        <button type="button" class="btn btn-white" onclick="Poster.tutupForm()">Batal</button>
+                        <button type="button" class="btn btn-red" id="btnSimpanPoster" onclick="Poster.simpanForm()"><i class="fa-solid fa-check"></i> Simpan</button>
+                    </div>
                 </div>
             </div>
         `;
         document.body.appendChild(overlay);
-        requestAnimationFrame(() => requestAnimationFrame(() => overlay.classList.add("active")));
+        void overlay.offsetWidth;
+        requestAnimationFrame(() => overlay.classList.add("open"));
         document.body.style.overflow = "hidden";
         overlay.addEventListener("click", (e) => { if (e.target === overlay) Poster.tutupForm(); });
 
@@ -251,8 +308,8 @@ const Poster = {
     tutupForm() {
         const el = document.getElementById("posterFormOverlay");
         if (el) {
-            el.classList.remove("active");
-            setTimeout(() => { if (el.parentNode) el.remove(); }, 220);
+            el.classList.remove("open", "active");
+            setTimeout(() => { if (el.parentNode) el.remove(); }, 270);
         }
         document.body.style.overflow = "";
         Poster.pendingFile = null;

@@ -424,6 +424,14 @@ onReady(() => {
             const nav = document.querySelector("header.top-nav");
             const h = nav ? Math.round(nav.getBoundingClientRect().height) : 74;
             if (h > 40) document.documentElement.style.setProperty("--osis-nav-h", h + "px");
+            if (window.innerWidth >= 1120) {
+                const mobList = document.querySelectorAll(".osis-top-search.mob-open");
+                for (let i = 0; i < mobList.length; i++) {
+                    mobList[i].classList.remove("mob-open");
+                    const t = mobList[i].querySelector(".osis-sb-nav-trigger");
+                    if (t) t.setAttribute("aria-expanded", "false");
+                }
+            }
         } catch (e) {}
     }
 
@@ -441,9 +449,39 @@ onReady(() => {
         return target;
     }
 
+    function syncTriggerState(root) {
+        if (!root) return;
+        const trig = root.querySelector(".osis-sb-nav-trigger");
+        if (!trig) return;
+        const inp = root.querySelector(".osis-sb-input");
+        const badge = root.querySelector(".osis-sb-badge");
+        const dot = trig.querySelector(".osis-sb-nav-dot");
+        const hasQ = !!(inp && inp.value && inp.value.trim());
+        const cnt = badge && !badge.hidden ? (parseInt(badge.textContent, 10) || 0) : 0;
+        trig.classList.toggle("has-active", hasQ || cnt > 0);
+        if (dot) {
+            if (cnt > 0) {
+                dot.textContent = String(cnt);
+                dot.classList.remove("is-dot");
+                dot.hidden = false;
+            } else if (hasQ) {
+                dot.textContent = "";
+                dot.classList.add("is-dot");
+                dot.hidden = false;
+            } else {
+                dot.textContent = "";
+                dot.classList.remove("is-dot");
+                dot.hidden = true;
+            }
+        }
+    }
+
     function searchOpen(target) {
         const root = searchRootOf(target);
         if (!root) return;
+        try {
+            if (window.OsisMore && window.OsisMore.close) window.OsisMore.close();
+        } catch (e) {}
         syncNavHeight();
         root.classList.add("open");
         const btn = root.querySelector(".osis-sb-filter-btn");
@@ -461,6 +499,33 @@ onReady(() => {
         } catch (e) {}
     }
 
+    function mobOpen(target) {
+        const root = searchRootOf(target);
+        if (!root) return;
+        try {
+            if (window.OsisMore && window.OsisMore.close) window.OsisMore.close();
+        } catch (e) {}
+        syncNavHeight();
+        root.classList.add("mob-open");
+        const trig = root.querySelector(".osis-sb-nav-trigger");
+        if (trig) trig.setAttribute("aria-expanded", "true");
+        const inp = root.querySelector(".osis-sb-input");
+        if (inp) {
+            requestAnimationFrame(() => {
+                try { inp.focus(); } catch (e) {}
+            });
+        }
+    }
+
+    function mobClose(target) {
+        const root = searchRootOf(target);
+        if (!root) return;
+        searchClose(root);
+        root.classList.remove("mob-open");
+        const trig = root.querySelector(".osis-sb-nav-trigger");
+        if (trig) trig.setAttribute("aria-expanded", "false");
+    }
+
     function searchSetCount(target, n) {
         const root = searchRootOf(target);
         if (!root) return;
@@ -472,6 +537,7 @@ onReady(() => {
             badge.hidden = val <= 0;
         }
         if (btn) btn.classList.toggle("has-active", val > 0);
+        syncTriggerState(root);
     }
 
     function syncClear(root) {
@@ -520,6 +586,8 @@ onReady(() => {
         syncClear(root);
         if (root.getAttribute("data-osis-auto-count") === "1") {
             searchSetCount(root, computeAutoCount(root));
+        } else {
+            syncTriggerState(root);
         }
     }
 
@@ -560,9 +628,26 @@ onReady(() => {
     }
 
     function bindSearch(root) {
-        if (!root || root.dataset.osisSearchBound === "1") return;
-        root.dataset.osisSearchBound = "1";
+        if (!root) return;
+        const trig = root.querySelector(".osis-sb-nav-trigger");
         const inp = root.querySelector(".osis-sb-input");
+        if (trig && trig.dataset.osisTrigBound !== "1") {
+            trig.dataset.osisTrigBound = "1";
+            trig.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (root.classList.contains("mob-open")) {
+                    if (inp && document.activeElement === inp) inp.blur();
+                    mobClose(root);
+                } else {
+                    mobOpen(root);
+                }
+            });
+        }
+        if (root.dataset.osisSearchBound === "1") {
+            syncAuto(root);
+            return;
+        }
+        root.dataset.osisSearchBound = "1";
         const btn = root.querySelector(".osis-sb-filter-btn");
         const closeBtn = root.querySelector(".osis-sb-close");
         const autoClr = root.querySelector('.osis-sb-clear[data-osis-clear="auto"]');
@@ -572,9 +657,23 @@ onReady(() => {
             root._osisPointerInside = !!(root.contains && root.contains(e.target));
         }, true);
         if (inp) {
-            inp.addEventListener("focus", () => searchOpen(root));
-            inp.addEventListener("click", () => searchOpen(root));
-            inp.addEventListener("input", () => syncAuto(root));
+            inp.addEventListener("click", () => {
+                try {
+                    if (window.OsisMore && window.OsisMore.close) window.OsisMore.close();
+                } catch (e) {}
+                if (root.classList.contains("open")) searchClose(root);
+            });
+            inp.addEventListener("input", () => {
+                if (root.classList.contains("open")) searchClose(root);
+                syncAuto(root);
+            });
+            inp.addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && root.classList.contains("mob-open")) {
+                    e.preventDefault();
+                    inp.blur();
+                    mobClose(root);
+                }
+            });
         }
         if (autoClr) {
             autoClr.addEventListener("click", (e) => {
@@ -618,15 +717,23 @@ onReady(() => {
                 root._osisPointerInside = false;
                 return;
             }
-            if (!root.classList.contains("open")) return;
+            if (!root.classList.contains("open") && !root.classList.contains("mob-open")) return;
             if (root.contains(e.target)) return;
-            searchClose(root);
+            if (root.classList.contains("mob-open")) mobClose(root);
+            else searchClose(root);
         });
         document.addEventListener("keydown", (e) => {
             if (e.key !== "Escape") return;
-            if (!root.classList.contains("open")) return;
             if (root.querySelector(".dd.buka")) return;
-            searchClose(root);
+            if (root.classList.contains("open")) {
+                searchClose(root);
+                return;
+            }
+            if (root.classList.contains("mob-open")) {
+                if (inp && document.activeElement === inp) inp.blur();
+                mobClose(root);
+                return;
+            }
             if (inp && document.activeElement === inp) inp.blur();
         });
         syncAuto(root);
@@ -639,11 +746,11 @@ onReady(() => {
     }
 
     function closeAllSearch() {
-        const list = document.querySelectorAll(".osis-top-search.open");
-        for (let i = 0; i < list.length; i++) searchClose(list[i]);
+        const list = document.querySelectorAll(".osis-top-search.open, .osis-top-search.mob-open");
+        for (let i = 0; i < list.length; i++) mobClose(list[i]);
     }
 
-    window.OsisSearch = { init: initSearchAll, open: searchOpen, close: searchClose, setCount: searchSetCount, sync: syncAuto };
+    window.OsisSearch = { init: initSearchAll, open: searchOpen, close: searchClose, closeAll: closeAllSearch, setCount: searchSetCount, sync: syncAuto };
     onReady(initSearchAll);
     window.addEventListener("resize", syncNavHeight);
     window.addEventListener("hashchange", () => {

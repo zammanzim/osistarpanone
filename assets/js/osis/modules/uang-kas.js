@@ -1175,12 +1175,12 @@ const UangKas = {
     }
 
     // 4 summary box
-    const subLunas = prog.skipKini > 0 ? ` <small style="font-size:0.65rem; color:#4338ca">(${prog.skipKini} skip)</small>` : "";
+    const subLunas = prog.skipKini > 0 ? ` <small class="uk-c-indigo" style="font-size:0.65rem">(${prog.skipKini} skip)</small>` : "";
     document.getElementById("ukDetSummary").innerHTML = `
-      <div class="uk-det-box"><span>Total Disetor</span><b style="color:#146314">${UangKas.rp(prog.totalSetor)}</b></div>
+      <div class="uk-det-box"><span>Total Disetor</span><b class="uk-c-green">${UangKas.rp(prog.totalSetor)}</b></div>
       <div class="uk-det-box"><span>Minggu Lunas</span><b>${prog.lunasKini} / ${prog.aktifKini} mgg${subLunas}</b></div>
-      <div class="uk-det-box"><span>Tunggakan</span><b style="color:${prog.tunggakanRp > 0 ? "var(--red-dark)" : "#146314"}">${prog.tunggakanRp > 0 ? UangKas.rp(prog.tunggakanRp) : "Lunas ✓"}</b></div>
-      <div class="uk-det-box"><span>Di Muka / Saldo</span><b style="color:#09527a">${prog.saldoLebih > 0 ? UangKas.rp(prog.saldoLebih) : "-"}</b></div>`;
+      <div class="uk-det-box"><span>Tunggakan</span><b class="${prog.tunggakanRp > 0 ? "uk-c-red" : "uk-c-green"}">${prog.tunggakanRp > 0 ? UangKas.rp(prog.tunggakanRp) : "Lunas ✓"}</b></div>
+      <div class="uk-det-box"><span>Di Muka / Saldo</span><b class="uk-c-cyan">${prog.saldoLebih > 0 ? UangKas.rp(prog.saldoLebih) : "-"}</b></div>`;
 
     // Kelompokkan minggu per bulan
     const perBulan = new Map();
@@ -1377,7 +1377,7 @@ const UangKas = {
       return `<button type="button" class="tb-item${sel ? " pilih" : ""}" data-pilih-nama="${encodeURIComponent(o.nama)}">
         <span class="dot">${sel ? '<i class="fa-solid fa-check"></i>' : "○"}</span>
         <span style="flex:1">${escapeHtml(o.nama)}</span>
-        <small style="font-size:0.68rem; color:${o.prog.tunggakanRp > 0 ? "var(--red-dark)" : "#146314"}">${o.prog.tunggakanRp > 0 ? `-${UangKas.rp(o.prog.tunggakanRp)}` : "Lunas"}</small>
+        <small class="${o.prog.tunggakanRp > 0 ? "uk-c-red" : "uk-c-green"}" style="font-size:0.68rem">${o.prog.tunggakanRp > 0 ? `-${UangKas.rp(o.prog.tunggakanRp)}` : "Lunas"}</small>
       </button>`;
     }).join("");
   },

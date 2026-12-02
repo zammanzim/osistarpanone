@@ -211,39 +211,23 @@ const HasilWawancara = {
             return;
         }
         hero.style.display = "";
-        const total = this.calon.length;
-        const lolos = this.calon.filter(c => c.hasil === "lolos").length;
-        const tidak = this.calon.filter(c => c.hasil === "tidak_lolos").length;
-        const belum = Math.max(0, total - lolos - tidak);
-        const umum = this.calon.filter(c => !!c.hasil_diumumkan).length;
         const pub = this.mode === "publik";
-        const aksi = pub
-            ? ""
-            : `<a class="btn btn-white btn-sm" href="wawancara"><i class="fa-solid fa-comments"></i> Wawancara</a>`;
 
         // Internal + publik sama-sama pakai .osis-hero biar konsisten
         // dengan header halaman lain.
         hero.className = "osis-hero";
         hero.innerHTML = `
-            <div class="osis-avatar"><i class="fa-solid fa-square-poll-vertical"></i></div>
-            <div style="flex: 1; min-width: 180px">
-                <h1>HASIL WAWANCARA</h1>
-                <p>${pub
-                    ? "Pengumuman hasil wawancara calon pengurus OSIS SMK Taruna Harapan 1 Cipatat."
-                    : "Keputusan lolos/tidak lolos calon pengurus OSIS. Isi hasil dan atur publikasinya di sini."}</p>
-                <div class="osis-meta">
-                    <span class="hw-chip kuning"><i class="fa-solid fa-users"></i> <b>${total}</b> ${pub ? "hasil diumumkan" : "calon"}</span>
-                    ${pub ? "" : `<span class="hw-chip hijau"><i class="fa-solid fa-circle-check"></i> <b>${lolos}</b> lanjut</span>
-                    <span class="hw-chip merah"><i class="fa-solid fa-circle-xmark"></i> <b>${tidak}</b> gagal</span>
-                    <span class="hw-chip"><i class="fa-solid fa-hourglass-half"></i> <b>${belum}</b> belum diputuskan</span>
-                    <span class="hw-chip"><i class="fa-solid fa-bullhorn"></i> <b>${umum}</b> diumumkan</span>`}
+            <div class="osis-hero-head">
+                <div class="osis-avatar"><i class="fa-solid fa-square-poll-vertical"></i></div>
+                <div class="osis-hero-copy">
+                    <h1>HASIL WAWANCARA</h1>
+                    <p>${pub
+                        ? "Pengumuman hasil wawancara calon pengurus OSIS SMK Taruna Harapan 1 Cipatat."
+                        : "Keputusan lolos/tidak lolos calon pengurus OSIS. Isi hasil dan atur publikasinya di sini."}</p>
                 </div>
             </div>
-            ${aksi || (!pub && this.bolehEdit) ? `<div class="hw-hero-act">
-                ${aksi}
-                ${!pub && this.bolehEdit
-                    ? `<button class="icon-btn" title="Edit template pesan hasil" onclick="HasilWawancara.formTemplate()"><i class="fa-solid fa-file-pen"></i></button>`
-                    : ""}
+            ${!pub && this.bolehEdit ? `<div class="hw-hero-act">
+                <button type="button" class="btn btn-red" onclick="HasilWawancara.formTemplate()"><i class="fa-solid fa-file-pen"></i> Template Hasil</button>
             </div>` : ""}`;
     },
 
@@ -258,18 +242,67 @@ const HasilWawancara = {
            <option value="tidak_lolos">Gagal</option>
            <option value="belum">Belum diputuskan</option>
            <option value="diumumkan">Sudah diumumkan</option>`;
-        el.innerHTML = `
-            <div class="hw-toolbar">
-                <div class="hw-search">
-                    <i class="fa-solid fa-magnifying-glass"></i>
-                    <input type="text" id="hwCari" autocomplete="off" placeholder="Cari nama / kelas calon..."
-                        value="${this.esc(this.q)}" oninput="HasilWawancara.setCari(this.value)">
+        if (pub) {
+            el.innerHTML = `
+                <div class="hw-toolbar">
+                    <div class="hw-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="hwCari" autocomplete="off" placeholder="Cari nama / kelas calon..."
+                            value="${this.esc(this.q)}" oninput="HasilWawancara.setCari(this.value)">
+                    </div>
                 </div>
-                ${pub ? "" : `<select class="admin-input" id="hwFilter" onchange="HasilWawancara.setFilter(this.value)">
-                    ${opsi}
-                </select>`}
-            </div>
-            <div id="hwList" class="hw-grid"></div>`;
+                <div id="hwList" class="hw-grid"></div>`;
+            this.renderList();
+            return;
+        }
+        const total = this.calon.length;
+        const lolos = this.calon.filter(c => c.hasil === "lolos").length;
+        const tidak = this.calon.filter(c => c.hasil === "tidak_lolos").length;
+        const umum = this.calon.filter(c => !!c.hasil_diumumkan).length;
+        const belum = Math.max(0, total - lolos - tidak);
+        const cur = this.filter || "";
+        const pill = (val, ico, lbl, cnt) =>
+            `<button type="button" class="osis-side-pill${cur === val ? " active" : ""}" data-hw-f="${val}" onclick="HasilWawancara.setFilter('${val}')">` +
+            `<span class="sp-l"><i class="fa-solid ${ico}"></i> ${lbl}</span>` +
+            `<span class="sp-cnt">${cnt}</span></button>`;
+        el.innerHTML = `
+            <div class="hw-cols">
+                <div class="hw-main">
+                    <div class="hw-toolbar">
+                        <div class="hw-search">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <input type="text" id="hwCari" autocomplete="off" placeholder="Cari nama / kelas calon..."
+                                value="${this.esc(this.q)}" oninput="HasilWawancara.setCari(this.value)">
+                        </div>
+                        <select class="admin-input" id="hwFilter" onchange="HasilWawancara.setFilter(this.value)">
+                            ${opsi}
+                        </select>
+                    </div>
+                    <div id="hwList" class="hw-grid"></div>
+                </div>
+                <aside class="hw-side">
+                    <div class="osis-sstat-grid">
+                        <div class="osis-sstat"><span class="lbl"><i class="fa-solid fa-users"></i> Total Calon</span><b>${total}</b></div>
+                        <div class="osis-sstat accent-green"><span class="lbl"><i class="fa-solid fa-circle-check"></i> Lanjut</span><b>${lolos}</b></div>
+                        <div class="osis-sstat accent-red"><span class="lbl"><i class="fa-solid fa-circle-xmark"></i> Gagal</span><b>${tidak}</b></div>
+                        <div class="osis-sstat accent-yellow"><span class="lbl"><i class="fa-solid fa-bullhorn"></i> Diumumkan</span><b>${umum}</b></div>
+                    </div>
+                    <div class="osis-side-box">
+                        <div class="osis-side-box-head"><span><i class="fa-solid fa-sliders"></i> Pilih Hasil &amp; Pintasan</span></div>
+                        <div class="osis-side-list" id="hwSidePills">
+                            ${pill("", "fa-layer-group", "Semua Calon", total)}
+                            ${pill("lolos", "fa-circle-check", "Lanjut", lolos)}
+                            ${pill("tidak_lolos", "fa-circle-xmark", "Gagal", tidak)}
+                            ${pill("belum", "fa-hourglass-half", "Belum Diputuskan", belum)}
+                            ${pill("diumumkan", "fa-bullhorn", "Sudah Diumumkan", umum)}
+                            <a class="osis-side-pill" href="wawancara">
+                                <span class="sp-l"><i class="fa-solid fa-comments"></i> Buka Sesi Wawancara</span>
+                                <i class="fa-solid fa-arrow-right" style="font-size:0.7rem;color:var(--gray)"></i>
+                            </a>
+                        </div>
+                    </div>
+                </aside>
+            </div>`;
         const sel = document.getElementById("hwFilter");
         if (sel) sel.value = this.filter;
         this.renderList();
@@ -760,6 +793,14 @@ const HasilWawancara = {
 
     setFilter(v) {
         this.filter = String(v || "");
+        const sel = document.getElementById("hwFilter");
+        if (sel && sel.value !== this.filter) {
+            sel.value = this.filter;
+            try { window.Dropdown?.segarkanSemua?.(); } catch {}
+        }
+        document.querySelectorAll("#hwSidePills [data-hw-f]").forEach(b => {
+            b.classList.toggle("active", b.getAttribute("data-hw-f") === this.filter);
+        });
         this.renderList();
     },
 

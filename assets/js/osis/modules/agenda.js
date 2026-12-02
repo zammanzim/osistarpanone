@@ -238,6 +238,7 @@ const AgendaAdmin = {
 
         AgendaAdmin.muat();
         AgendaAdmin.terapkanAkses();
+        AgendaAdmin.cekPrefillKalender();
         // Hangatkan 15 agenda global di background supaya kalau nanti ganti filter
         // ke "Semua sekbid" saat offline, tetap ada data cadangan.
         if ((AgendaAdmin.filterSekbid || AgendaAdmin.filterNama) &&
@@ -1018,7 +1019,36 @@ const AgendaAdmin = {
         if (fi) fi.value = "";
         const drop = document.getElementById("agendaDrop");
         if (drop) drop.classList.remove("dragover");
+        AgendaAdmin._fromKalenderId = null;
         AgendaAdmin.render();
+    },
+
+    cekPrefillKalender() {
+        let raw = null;
+        try {
+            raw = sessionStorage.getItem("osis_agenda_from_kalender");
+            if (raw) sessionStorage.removeItem("osis_agenda_from_kalender");
+        } catch {}
+        if (!raw) return;
+        let pf = null;
+        try { pf = JSON.parse(raw); } catch {}
+        if (!pf || typeof pf !== "object") return;
+        setTimeout(() => {
+            AgendaAdmin.bukaForm();
+            if (!document.getElementById("agendaForm")?.classList.contains("open")) return;
+            AgendaAdmin._fromKalenderId = pf.kalender_id || null;
+            if (pf.sekbid_id && AgendaAdmin.bisaGlobal()) {
+                AgendaAdmin.isiOpsiSekbidForm(pf.sekbid_id);
+                AgendaAdmin.segarkanDropdown();
+            }
+            if (pf.judul) document.getElementById("agendaJudul").value = String(pf.judul).slice(0, 80);
+            if (pf.tanggal) document.getElementById("agendaTanggal").value = pf.tanggal;
+            if (pf.lokasi) document.getElementById("agendaLokasi").value = String(pf.lokasi).slice(0, 80);
+            if (pf.deskripsi) document.getElementById("agendaDeskripsi").value = String(pf.deskripsi).slice(0, 500);
+            if (typeof showToast === "function") {
+                showToast("Data jadwal kalender terisi otomatis — tinggal tambahkan foto dokumentasi.", "info");
+            }
+        }, 120);
     },
 
     // Menu titik-tiga di kartu (Edit / Hapus).
@@ -1184,6 +1214,10 @@ const AgendaAdmin = {
             } else {
                 const newId = await buatAgenda(u.id, sekbidId, judul, deskripsi, tanggal, lokasi, status, fotos);
                 if (!newId || newId <= 0) throw new Error("Gagal simpan (" + newId + ")");
+                if (AgendaAdmin._fromKalenderId && typeof tautkanKalenderAgenda === "function") {
+                    tautkanKalenderAgenda(u.id, AgendaAdmin._fromKalenderId, newId).catch(() => {});
+                    AgendaAdmin._fromKalenderId = null;
+                }
                 showToast("Agenda ditambah!", "success");
             }
             AgendaAdmin.tutupForm();

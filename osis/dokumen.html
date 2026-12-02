@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Dokumen — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
     <link rel="stylesheet" href="../assets/css/osis/dokumen.css?v=9" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -38,19 +39,19 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=39" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
     <script src="../assets/js/osis/modules/dokumen.js?v=20" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body>
     <header class="top-nav">
@@ -147,76 +148,69 @@
       </div>
 
       <div class="osis-hero dok-hero">
-        <div class="osis-avatar dok-hero-ico">
-          <i class="fa-solid fa-folder-open"></i>
-        </div>
-        <div style="flex: 1; min-width: 200px">
-          <div class="dok-kicker">
-            <i class="fa-solid fa-box-archive"></i> ARSIP DIGITAL OSIS
+        <div class="osis-hero-head">
+          <div class="osis-avatar dok-hero-ico">
+            <i class="fa-solid fa-folder-open"></i>
           </div>
-          <h1>DOKUMEN OSIS</h1>
-          <p>Simpan, cari, preview, dan kelola dokumen organisasi dalam satu tempat.</p>
-          <div class="osis-meta">
-            <span class="osis-badge"
-              ><i class="fa-solid fa-layer-group"></i> 8 Kategori</span
-            >
-            <span class="osis-badge"
-              ><i class="fa-solid fa-cloud-arrow-up"></i> Maks 20 MB/file</span
-            >
+          <div class="osis-hero-copy">
+            <h1>DOKUMEN OSIS</h1>
+            <p>Simpan, cari, preview, dan kelola dokumen organisasi dalam satu tempat.</p>
           </div>
         </div>
-        <button
-          class="btn btn-red"
-          id="btnUploadDokumen"
-          style="display: none"
-        >
-          <i class="fa-solid fa-plus"></i> Upload Dokumen
-        </button>
-      </div>
-
-      <div class="stat-grid">
-        <div class="stat-card stat-total">
-          <div class="stat-head">
-            <span class="stat-ico blue"><i class="fa-solid fa-file"></i></span>
-            <span class="lbl">Total File</span>
-          </div>
-          <b id="statTotal">-</b>
-          <small>semua dokumen arsip</small>
-        </div>
-        <div class="stat-card stat-bulan">
-          <div class="stat-head">
-            <span class="stat-ico yellow"
-              ><i class="fa-solid fa-calendar-days"></i
-            ></span>
-            <span class="lbl">Bulan Ini</span>
-          </div>
-          <b id="statBulan">-</b>
-          <small id="statBulanLbl">-</small>
-        </div>
-        <div class="stat-card stat-proposal">
-          <div class="stat-head">
-            <span class="stat-ico red"
-              ><i class="fa-solid fa-file-lines"></i
-            ></span>
-            <span class="lbl">Proposal</span>
-          </div>
-          <b id="statProposal">-</b>
-          <small>kategori proposal</small>
-        </div>
-        <div class="stat-card stat-lpj">
-          <div class="stat-head">
-            <span class="stat-ico green"
-              ><i class="fa-solid fa-file-circle-check"></i
-            ></span>
-            <span class="lbl">LPJ</span>
-          </div>
-          <b id="statLpj">-</b>
-          <small>kategori LPJ</small>
+        <div class="osis-hero-acts">
+          <button
+            class="btn btn-red"
+            id="btnUploadDokumen"
+            style="display: none"
+          >
+            <i class="fa-solid fa-plus"></i> Upload Dokumen
+          </button>
         </div>
       </div>
 
       <div class="dokumen-cols">
         <aside class="dokumen-side">
+          <div class="stat-grid">
+            <div class="stat-card stat-total">
+              <div class="stat-head">
+                <span class="stat-ico blue"><i class="fa-solid fa-file"></i></span>
+                <span class="lbl">Total File</span>
+              </div>
+              <b id="statTotal">-</b>
+              <small>semua dokumen arsip</small>
+            </div>
+            <div class="stat-card stat-bulan">
+              <div class="stat-head">
+                <span class="stat-ico yellow"
+                  ><i class="fa-solid fa-calendar-days"></i
+                ></span>
+                <span class="lbl">Bulan Ini</span>
+              </div>
+              <b id="statBulan">-</b>
+              <small id="statBulanLbl">-</small>
+            </div>
+            <div class="stat-card stat-proposal">
+              <div class="stat-head">
+                <span class="stat-ico red"
+                  ><i class="fa-solid fa-file-lines"></i
+                ></span>
+                <span class="lbl">Proposal</span>
+              </div>
+              <b id="statProposal">-</b>
+              <small>kategori proposal</small>
+            </div>
+            <div class="stat-card stat-lpj">
+              <div class="stat-head">
+                <span class="stat-ico green"
+                  ><i class="fa-solid fa-file-circle-check"></i
+                ></span>
+                <span class="lbl">LPJ</span>
+              </div>
+              <b id="statLpj">-</b>
+              <small>kategori LPJ</small>
+            </div>
+          </div>
+
           <div class="folder-panel">
             <div class="folder-panel-head">
               <span><i class="fa-solid fa-folder-tree"></i> Kategori</span>
@@ -261,101 +255,116 @@
     </div>
 
     <!-- POPUP UPLOAD / EDIT -->
-    <div class="dokumen-form" id="dokumenForm">
-      <div class="dokumen-form-inner">
-        <div
-          style="
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 14px;
-          "
-        >
-          <span
-            style="
-              font-weight: 900;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              font-size: 1rem;
-            "
-            ><i class="fa-solid fa-upload" style="color: var(--red)"></i>
-            <span id="dokumenFormTitle">Upload Dokumen</span></span
-          >
-          <button
-            class="icon-btn"
-            onclick="Dokumen.tutupForm()"
-            title="Tutup"
-            style="width: 34px; height: 34px; flex-shrink: 0"
-          >
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+    <div class="osis-sheet" id="dokumenForm">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico red"><i class="fa-solid fa-upload"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="dokumenFormTitle">Upload Dokumen</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Pilih berkas proposal, surat, atau arsip lalu lengkapi metadatanya.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="icon-btn osis-sheet-close"
+              onclick="Dokumen.tutupForm()"
+              title="Tutup"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
         </div>
-        <div class="field">
-          <label>File</label>
-          <div id="dokDrop" class="dok-drop">
-            <div class="dok-drop-inner" id="dokDropInner">
-              <i class="fa-solid fa-file-arrow-up"></i>
-              <span>Tarik file ke sini atau</span>
-              <span class="btn btn-white btn-sm" style="pointer-events: none"
-                >Pilih File</span
-              >
-              <small
-                >PDF, DOCX, XLSX, PPTX, ZIP, JPG/PNG, dll. Maks 20MB.</small
-              >
+
+        <div class="osis-sheet-body">
+          <input type="hidden" id="dokId" />
+          <div class="osis-fcols">
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-file-arrow-up"></i> Berkas Dokumen</span>
+                <span class="osis-fsec-tag">Maks 20MB</span>
+              </div>
+              <div class="field">
+                <label>File</label>
+                <div id="dokDrop" class="dok-drop">
+                  <div class="dok-drop-inner" id="dokDropInner">
+                    <i class="fa-solid fa-file-arrow-up"></i>
+                    <span>Tarik file ke sini atau</span>
+                    <span class="btn btn-white btn-sm" style="pointer-events: none">Pilih File</span>
+                    <small>PDF, DOCX, XLSX, PPTX, ZIP, JPG/PNG, dll. Maks 20MB.</small>
+                  </div>
+                </div>
+                <input type="file" id="dokFile" hidden />
+              </div>
+              <div id="dokFileInfo" style="display: none"></div>
+            </div>
+
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-folder-open"></i> Detail Arsip</span>
+              </div>
+              <div class="field">
+                <label>Nama dokumen</label>
+                <input
+                  type="text"
+                  id="dokNama"
+                  class="admin-input"
+                  placeholder="cth: Proposal Class Meeting 2026"
+                  maxlength="160"
+                />
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Kategori</label>
+                  <select id="dokKategori" class="admin-input"></select>
+                </div>
+                <div class="field">
+                  <label>Tahun</label>
+                  <input
+                    type="number"
+                    id="dokTahun"
+                    class="admin-input"
+                    value="2026"
+                    min="2000"
+                    max="2100"
+                  />
+                </div>
+              </div>
+              <div class="field">
+                <label>Divisi</label>
+                <select id="dokDivisi" class="admin-input"></select>
+              </div>
+              <div class="field">
+                <label>Deskripsi (opsional)</label>
+                <textarea
+                  id="dokDeskripsi"
+                  class="admin-input admin-textarea"
+                  rows="3"
+                  maxlength="1000"
+                  placeholder="Keterangan singkat dokumen..."
+                ></textarea>
+              </div>
             </div>
           </div>
-          <input type="file" id="dokFile" hidden />
         </div>
-        <div id="dokFileInfo" style="display: none"></div>
-        <div class="field" style="margin-top: 10px">
-          <label>Nama dokumen</label
-          ><input
-            type="text"
-            id="dokNama"
-            class="admin-input"
-            placeholder="cth: Proposal Class Meeting 2026"
-            maxlength="160"
-          />
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field">
-            <label>Kategori</label
-            ><select id="dokKategori" class="admin-input"></select>
-          </div>
-          <div class="field">
-            <label>Tahun</label
-            ><input
-              type="number"
-              id="dokTahun"
-              class="admin-input"
-              value="2026"
-              min="2000"
-              max="2100"
-            />
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalDokumen">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanDokumen">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan
+            </button>
           </div>
         </div>
-        <div class="field">
-          <label>Divisi</label
-          ><select id="dokDivisi" class="admin-input"></select>
-        </div>
-        <div class="field">
-          <label>Deskripsi (opsional)</label
-          ><textarea
-            id="dokDeskripsi"
-            class="admin-input admin-textarea"
-            rows="3"
-            maxlength="1000"
-            placeholder="Keterangan singkat dokumen..."
-          ></textarea>
-        </div>
-        <div class="form-actions-row" style="margin-top: 12px">
-          <button class="btn btn-white" id="btnBatalDokumen">Batal</button>
-          <button class="btn btn-red" id="btnSimpanDokumen">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan
-          </button>
-        </div>
-        <input type="hidden" id="dokId" />
       </div>
     </div>
 

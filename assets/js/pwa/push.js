@@ -225,6 +225,8 @@
         // Halaman broadcast super admin (osis/notifikasi) kirim true;
         // Worker lalu wajibkan pengirim super admin (403 kalau bukan).
         only_super: !!(o && o.only_super),
+        modul: o && o.modul ? String(o.modul) : undefined,
+        kalender_id: o && o.kalender_id ? Number(o.kalender_id) : undefined,
       }),
     });
     var body = null;

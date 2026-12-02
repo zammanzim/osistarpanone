@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>OSIS - Profil Saya</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/profil.css?v=4" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/profil.css?v=5" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -30,14 +31,14 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=40" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
@@ -64,33 +65,23 @@
     <div class="osis-wrap">
       <!-- HERO IDENTITAS FULL-WIDTH -->
       <div class="osis-hero prof-hero">
-        <div class="prof-avatar-wrap">
-          <div class="prof-avatar">
-            <img id="profilImg" alt="Foto profil" />
-            <span id="profilPlaceholder">O</span>
+        <div class="osis-hero-head">
+          <div class="prof-avatar-wrap">
+            <div class="prof-avatar">
+              <img id="profilImg" alt="Foto profil" />
+              <span id="profilPlaceholder">O</span>
+            </div>
+            <button type="button" class="prof-cam-btn" id="btnAvatarCam" title="Ganti foto profil">
+              <i class="fa-solid fa-camera"></i>
+            </button>
           </div>
-          <button type="button" class="prof-cam-btn" id="btnAvatarCam" title="Ganti foto profil">
-            <i class="fa-solid fa-camera"></i>
-          </button>
-        </div>
-        <div class="prof-hero-info">
-          <div class="prof-kicker">
-            <i class="fa-solid fa-id-badge"></i> KARTU IDENTITAS PENGURUS
+          <div class="prof-hero-info">
+            <div class="prof-hero-name-row">
+              <h1 id="profilHeroNama">Memuat...</h1>
+              <span class="prof-uname" id="profilHeroUser">@-</span>
+            </div>
+            <p class="prof-hero-bio" id="profilHeroBio">Memuat bio...</p>
           </div>
-          <div class="prof-hero-name-row">
-            <h1 id="profilHeroNama">Memuat...</h1>
-            <span class="prof-uname" id="profilHeroUser">@-</span>
-          </div>
-          <p class="prof-hero-bio" id="profilHeroBio">Memuat bio...</p>
-          <div class="osis-meta">
-            <span class="osis-badge prof-badge-jab" id="profilHeroJabatan">OSIS</span>
-            <span class="osis-badge prof-badge-role" id="profilHeroRole" style="display: none"></span>
-            <span class="osis-badge prof-badge-sekbid" id="profilHeroSekbid" style="display: none"></span>
-            <span class="osis-badge prof-badge-ang" id="profilHeroAngkatan" style="display: none"></span>
-          </div>
-        </div>
-        <div class="prof-hero-acts">
-          <a href="index" class="btn btn-white btn-sm"><i class="fa-solid fa-gauge"></i> Dashboard</a>
         </div>
       </div>
 
@@ -268,6 +259,6 @@
       </div>
     </div>
 
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </body>
 </html>

@@ -3,14 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#16131b";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#16131b");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
     <title>Program Bulanan — OSIS TARPAN ONE</title>
     <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
-    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=19" />
-    <link rel="stylesheet" href="../assets/css/osis/program-bulanan.css?v=5" />
-    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=2" />
-    <script src="../assets/js/osis/shell/osis-sidebar.js?v=49"></script>
-    <script src="../assets/js/osis/shell/osis-header.js?v=23"></script>
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/program-bulanan.css?v=6" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
     <meta name="theme-color" content="#e11d2e" />
     <meta name="robots" content="noindex, nofollow" />
     <link rel="manifest" href="../manifest.webmanifest" />
@@ -38,19 +39,19 @@
     />
     <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
     <script src="../assets/js/core/config.js?v=14" defer></script>
-    <script src="../assets/js/core/db.js?v=35" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
     <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
     <script src="../assets/js/core/app.js?v=18" defer></script>
     <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
     <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
     <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
-    <script src="../assets/js/services/upload.js?v=10" defer></script>
-    <script src="../assets/js/shared/ui/show-popup.js?v=15" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
     <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
     <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
     <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
-    <script src="../assets/js/osis/modules/program.js?v=13" defer></script>
-    <script src="../assets/js/pwa/pwa.js?v=13" defer></script>
+    <script src="../assets/js/osis/modules/program.js?v=14" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
   </head>
   <body data-tipe="bulanan">
     <header class="top-nav">
@@ -135,23 +136,27 @@
         </div>
       </div>
 
+      <div class="osis-hero">
+        <div class="osis-hero-head">
+          <div class="osis-avatar"><i class="fa-solid fa-calendar-days"></i></div>
+          <div class="osis-hero-copy">
+            <h1>PROGRAM BULANAN</h1>
+            <p>Kegiatan operasional OSIS bulan per bulan.</p>
+          </div>
+        </div>
+        <div class="osis-hero-acts">
+          <button
+            class="btn btn-red"
+            id="btnTambahProgram"
+            style="display: none"
+          >
+            <i class="fa-solid fa-plus"></i> Tambah Program
+          </button>
+        </div>
+      </div>
+
       <div class="program-cols">
       <div class="program-side">
-
-      <div class="osis-hero">
-        <div class="osis-avatar"><i class="fa-solid fa-calendar-days"></i></div>
-        <div style="flex: 1; min-width: 180px">
-          <h1>PROGRAM BULANAN</h1>
-          <p>Kegiatan operasional OSIS bulan per bulan.</p>
-        </div>
-        <button
-          class="btn btn-red"
-          id="btnTambahProgram"
-          style="display: none"
-        >
-          <i class="fa-solid fa-plus"></i> Tambah Program
-        </button>
-      </div>
 
       <div class="stat-grid">
         <div class="stat-card">
@@ -171,6 +176,34 @@
           ><b id="statRencana">-</b>
         </div>
       </div>
+
+      <div class="osis-side-box">
+        <div class="osis-side-box-head">
+          <span><i class="fa-solid fa-sliders"></i> Pilih Status &amp; Pintasan</span>
+        </div>
+        <div class="osis-side-list" id="progSideStatus">
+          <button type="button" class="osis-side-pill active" data-st="">
+            <span class="sp-l"><i class="fa-solid fa-layer-group"></i> Semua Status</span>
+          </button>
+          <button type="button" class="osis-side-pill" data-st="berjalan">
+            <span class="sp-l"><i class="fa-solid fa-play"></i> Sedang Berjalan</span>
+          </button>
+          <button type="button" class="osis-side-pill" data-st="rencana">
+            <span class="sp-l"><i class="fa-solid fa-clock"></i> Rencana</span>
+          </button>
+          <button type="button" class="osis-side-pill" data-st="selesai">
+            <span class="sp-l"><i class="fa-solid fa-circle-check"></i> Selesai</span>
+          </button>
+          <a class="osis-side-pill" href="program-tahunan">
+            <span class="sp-l"><i class="fa-solid fa-calendar"></i> Buka Program Tahunan</span>
+            <i class="fa-solid fa-arrow-right" style="font-size:0.7rem;color:var(--gray)"></i>
+          </a>
+          <a class="osis-side-pill" href="kalender">
+            <span class="sp-l"><i class="fa-solid fa-calendar-check"></i> Buka Kalender OSIS</span>
+            <i class="fa-solid fa-arrow-right" style="font-size:0.7rem;color:var(--gray)"></i>
+          </a>
+        </div>
+      </div>
       </div>
       <div class="program-main">
 
@@ -185,144 +218,165 @@
     </div>
 
     <!-- POPUP FORM -->
-    <div class="program-form" id="programForm">
-      <div class="program-form-inner">
-        <div
-          style="
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 14px;
-          "
-        >
-          <span
-            style="
-              font-weight: 900;
-              display: flex;
-              align-items: center;
-              gap: 8px;
-              font-size: 1rem;
-            "
-            ><i class="fa-solid fa-calendar" style="color: var(--red)"></i>
-            <span id="programFormTitle">Tambah Program</span></span
-          >
-          <button
-            class="icon-btn"
-            onclick="Program.tutupForm()"
-            title="Tutup"
-            style="width: 34px; height: 34px; flex-shrink: 0"
-          >
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
-        <div class="field">
-          <label>Nama program</label
-          ><input
-            type="text"
-            id="progNama"
-            class="admin-input"
-            placeholder="cth: Makrab OSIS 2026"
-            maxlength="120"
-          />
-        </div>
-        <div class="field">
-          <label>Deskripsi</label
-          ><textarea
-            id="progDeskripsi"
-            class="admin-input admin-textarea"
-            placeholder="Deskripsi singkat program..."
-            maxlength="1000"
-            rows="3"
-          ></textarea>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field">
-            <label>Sekbid</label
-            ><select id="progSekbid" class="admin-input">
-              <option value="">— Pilih Sekbid —</option>
-            </select>
+    <div class="osis-sheet" id="programForm">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
           </div>
-          <div class="field">
-            <label>PIC</label
-            ><input
-              type="text"
-              id="progPJ"
-              class="admin-input"
-              placeholder="Penanggung jawab"
-              maxlength="80"
-            />
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico red"><i class="fa-solid fa-calendar-days"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="programFormTitle">Tambah Program</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Atur rencana program bulanan, penanggung jawab, jadwal, dan progresnya.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="icon-btn osis-sheet-close"
+              onclick="Program.tutupForm()"
+              title="Tutup"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
           </div>
         </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field">
-            <label>Tanggal mulai</label
-            ><input type="date" id="progMulai" class="admin-input" />
+
+        <div class="osis-sheet-body">
+          <input type="hidden" id="progId" />
+          <div class="osis-fcols">
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-flag"></i> Identitas &amp; Jadwal</span>
+                <span class="osis-fsec-tag">Utama</span>
+              </div>
+              <div class="field">
+                <label>Nama program</label>
+                <input
+                  type="text"
+                  id="progNama"
+                  class="admin-input"
+                  placeholder="cth: Makrab OSIS 2026"
+                  maxlength="120"
+                />
+              </div>
+              <div class="field">
+                <label>Deskripsi</label>
+                <textarea
+                  id="progDeskripsi"
+                  class="admin-input admin-textarea"
+                  placeholder="Deskripsi singkat program..."
+                  maxlength="1000"
+                  rows="3"
+                ></textarea>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Sekbid</label>
+                  <select id="progSekbid" class="admin-input">
+                    <option value="">— Pilih Sekbid —</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>PIC</label>
+                  <input
+                    type="text"
+                    id="progPJ"
+                    class="admin-input"
+                    placeholder="Penanggung jawab"
+                    maxlength="80"
+                  />
+                </div>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Tanggal mulai</label>
+                  <input type="date" id="progMulai" class="admin-input" />
+                </div>
+                <div class="field">
+                  <label>Tanggal selesai</label>
+                  <input type="date" id="progSelesai" class="admin-input" />
+                </div>
+              </div>
+            </div>
+
+            <div class="osis-fsec">
+              <div class="osis-fsec-head">
+                <span class="osis-fsec-lbl"><i class="fa-solid fa-sliders"></i> Pelaksanaan &amp; Progres</span>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Lokasi</label>
+                  <input
+                    type="text"
+                    id="progLokasi"
+                    class="admin-input"
+                    placeholder="Aula / Lapangan..."
+                    maxlength="80"
+                  />
+                </div>
+                <div class="field">
+                  <label>Target peserta</label>
+                  <input
+                    type="text"
+                    id="progTarget"
+                    class="admin-input"
+                    placeholder="cth: Seluruh siswa"
+                    maxlength="80"
+                  />
+                </div>
+              </div>
+              <div class="osis-fgrid-2">
+                <div class="field">
+                  <label>Status</label>
+                  <select id="progStatus" class="admin-input">
+                    <option value="rencana">Rencana</option>
+                    <option value="berjalan">Berjalan</option>
+                    <option value="selesai">Selesai</option>
+                    <option value="batal">Batal</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Progress (<span id="progProgressLbl">0%</span>)</label>
+                  <input
+                    type="range"
+                    id="progProgress"
+                    min="0"
+                    max="100"
+                    value="0"
+                    step="5"
+                    style="width: 100%; accent-color: var(--red)"
+                  />
+                </div>
+              </div>
+              <div class="field">
+                <label>Catatan (opsional)</label>
+                <textarea
+                  id="progCatatan"
+                  class="admin-input admin-textarea"
+                  placeholder="Catatan tambahan..."
+                  maxlength="2000"
+                  rows="3"
+                ></textarea>
+              </div>
+            </div>
           </div>
-          <div class="field">
-            <label>Tanggal selesai</label
-            ><input type="date" id="progSelesai" class="admin-input" />
+        </div>
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalProgram">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanProgram">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan
+            </button>
           </div>
         </div>
-        <div class="field">
-          <label>Lokasi</label
-          ><input
-            type="text"
-            id="progLokasi"
-            class="admin-input"
-            placeholder="Aula / Lapangan..."
-            maxlength="80"
-          />
-        </div>
-        <div class="field">
-          <label>Target peserta</label
-          ><input
-            type="text"
-            id="progTarget"
-            class="admin-input"
-            placeholder="cth: Seluruh siswa"
-            maxlength="80"
-          />
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
-          <div class="field">
-            <label>Status</label
-            ><select id="progStatus" class="admin-input">
-              <option value="rencana">Rencana</option>
-              <option value="berjalan">Berjalan</option>
-              <option value="selesai">Selesai</option>
-              <option value="batal">Batal</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Progress (<span id="progProgressLbl">0%</span>)</label
-            ><input
-              type="range"
-              id="progProgress"
-              min="0"
-              max="100"
-              value="0"
-              step="5"
-              style="width: 100%; accent-color: var(--red)"
-            />
-          </div>
-        </div>
-        <div class="field">
-          <label>Catatan (opsional)</label
-          ><textarea
-            id="progCatatan"
-            class="admin-input admin-textarea"
-            placeholder="Catatan tambahan..."
-            maxlength="2000"
-            rows="2"
-          ></textarea>
-        </div>
-        <div class="form-actions-row" style="margin-top: 12px">
-          <button class="btn btn-white" id="btnBatalProgram">Batal</button>
-          <button class="btn btn-red" id="btnSimpanProgram">
-            <i class="fa-solid fa-floppy-disk"></i> Simpan
-          </button>
-        </div>
-        <input type="hidden" id="progId" />
       </div>
     </div>
 

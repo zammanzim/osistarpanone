@@ -224,15 +224,30 @@ const POLA_UPLOAD_PUBLIK = /^formulir\/f-\d+-\d+\.[a-z0-9]+$/;
 async function r2MintaPresign(op, path, contentType) {
   const key = String(path).replace(/^\/+/, "");
   let token = "";
+  let errSess = null;
   try {
-    const { data } = await supa.auth.getSession();
-    token = (data && data.session && data.session.access_token) || "";
-  } catch {}
+    const r = await supa.auth.getSession();
+    token = (r && r.data && r.data.session && r.data.session.access_token) || "";
+    errSess = r ? r.error : null;
+  } catch (e) {
+    errSess = e;
+  }
   const publik = op === "put" && POLA_UPLOAD_PUBLIK.test(key);
   if (!token && !publik) {
+    const punyaUserLokal = typeof OsisAuth !== "undefined" && OsisAuth.getUser && OsisAuth.getUser();
+    if (punyaUserLokal && ((typeof navigator !== "undefined" && navigator.onLine === false) || errSess)) {
+      const msg = String((errSess && (errSess.message || errSess.name)) || errSess || "");
+      if (
+        (typeof navigator !== "undefined" && navigator.onLine === false) ||
+        (errSess && errSess.name === "AuthRetryableFetchError") ||
+        /offline|fetch|network|abort|timeout|retryable/i.test(msg)
+      ) {
+        throw new Error("Offline — koneksi terputus saat menyiapkan upload.");
+      }
+    }
     throw new Error("Kamu belum login — login dulu biar bisa upload.");
   }
-  const res = await fetch(R2_PRESIGN_URL, {
+  const res = await fetchDenganTimeout(R2_PRESIGN_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -278,7 +293,7 @@ const DbScope = {
     const k = String(key || "");
     return (
       k === "kas" || k === "kas_ringkas" || k === "saldo_awal" ||
-      k === "absensi_config" ||
+      k === "absensi_config" || k === "absensi_acara" || k === "absensi_panitia" ||
       k === "tabungan" || k === "program" ||
       k === "anggota_saya" || k === "nama_pengurus" || k === "osis_users_ringkas" ||
       k === "osis_visitor" ||
@@ -2600,6 +2615,112 @@ async function hapusProgram(userId, id) {
 }
 
 // =========================================================================
+// KALENDER INTERNAL OSIS — Jadwal & Pengingat (halaman osis/kalender)
+// =========================================================================
+async function getKalender(angkatanId) {
+  const defaultAng = angkatanId === undefined || angkatanId === null || Number(angkatanId) === Number(DbScope.angkatanId());
+  try {
+    const { data, error } = await DbScope.queryAngkatan((angId) => {
+      let q = supa
+        .from("osis_kalender")
+        .select(
+          "id, sekbid_id, program_id, agenda_id, judul, kategori, deskripsi, tanggal, tgl_selesai, jam_mulai, jam_selesai, lokasi, pengingat, selesai, pengunggah, created_at" +
+            (angId ? ", angkatan_id" : ""),
+        )
+        .order("tanggal", { ascending: true })
+        .order("id", { ascending: true });
+      if (angId) q = q.eq("angkatan_id", angId);
+      return q;
+    }, angkatanId);
+    if (error) throw error;
+    const rows = data || [];
+    if (defaultAng) Cache.set("kalender", rows);
+    return rows;
+  } catch (err) {
+    if (defaultAng && adalahOfflineErr(err)) {
+      const c = Cache.get("kalender");
+      if (Array.isArray(c)) return c;
+    }
+    throw err;
+  }
+}
+
+async function buatKalender(userId, f) {
+  const { data, error } = await supa.rpc("buat_kalender", {
+    p_user_id: userId,
+    p_sekbid_id: f.sekbid_id || null,
+    p_program_id: f.program_id || null,
+    p_judul: f.judul,
+    p_kategori: f.kategori || "rapat",
+    p_deskripsi: f.deskripsi || "",
+    p_tanggal: f.tanggal,
+    p_tgl_selesai: f.tgl_selesai || null,
+    p_jam_mulai: f.jam_mulai || "",
+    p_jam_selesai: f.jam_selesai || "",
+    p_lokasi: f.lokasi || "",
+    p_pengingat: f.pengingat || "hari_h",
+    p_angkatan_id: DbScope.angkatanId(f.angkatan_id),
+  });
+  if (error) throw error;
+  cekId(data);
+  Cache.del("kalender");
+  return data;
+}
+
+async function updateKalender(userId, id, f) {
+  const { data, error } = await supa.rpc("update_kalender", {
+    p_user_id: userId,
+    p_id: id,
+    p_sekbid_id: f.sekbid_id || null,
+    p_program_id: f.program_id || null,
+    p_judul: f.judul,
+    p_kategori: f.kategori || "rapat",
+    p_deskripsi: f.deskripsi || "",
+    p_tanggal: f.tanggal,
+    p_tgl_selesai: f.tgl_selesai || null,
+    p_jam_mulai: f.jam_mulai || "",
+    p_jam_selesai: f.jam_selesai || "",
+    p_lokasi: f.lokasi || "",
+    p_pengingat: f.pengingat || "hari_h",
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("kalender");
+}
+
+async function setKalenderSelesai(userId, id, selesai) {
+  const { data, error } = await supa.rpc("set_kalender_selesai", {
+    p_user_id: userId,
+    p_id: id,
+    p_selesai: !!selesai,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("kalender");
+}
+
+async function tautkanKalenderAgenda(userId, id, agendaId) {
+  const { data, error } = await supa.rpc("tautkan_kalender_agenda", {
+    p_user_id: userId,
+    p_id: id,
+    p_agenda_id: agendaId || null,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("kalender");
+}
+
+async function hapusKalender(userId, id) {
+  const { data, error } = await supa.rpc("hapus_kalender", {
+    p_user_id: userId,
+    p_id: id,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("kalender");
+}
+
+// =========================================================================
 // DOKUMEN OSIS - DB-driven (halaman osis/dokumen)
 // =========================================================================
 async function getDokumen(limit, offset, angkatanId) {
@@ -2936,11 +3057,7 @@ async function setSaldoAwal(userId, periode, nominal, angkatanId) {
 // =========================================================================
 async function getAbsensi(angkatanId) {
   const tanpaFilter = angkatanId === undefined || angkatanId === null || !Number(angkatanId);
-  // Kolom baru (kegiatan / sumber / akun_id / akun_mode / sesi_qr_id) bisa
-  // belum ada kalau migrasi belum di-run — coba select dari paling lengkap
-  // ke paling minimal, sisanya default.
   const selects = [
-    "id, tanggal, nama, status, alasan, kegiatan, created_by, pengunggah, created_at, updated_at, sumber, akun_id, akun_mode, sesi_qr_id",
     "id, tanggal, nama, status, alasan, kegiatan, created_by, pengunggah, created_at, updated_at",
     "id, tanggal, nama, status, alasan, created_by, pengunggah, created_at, updated_at",
   ];
@@ -2960,10 +3077,6 @@ async function getAbsensi(angkatanId) {
         const rows = (data || []).map((r) => ({
           ...r,
           kegiatan: r.kegiatan ?? "",
-          sumber: r.sumber || "manual",
-          akun_id: r.akun_id ?? null,
-          akun_mode: r.akun_mode || "",
-          sesi_qr_id: r.sesi_qr_id ?? null,
         }));
         if (tanpaFilter) Cache.set("absensi", rows);
         else simpanListCache("absensi", rows, false);
@@ -3096,78 +3209,274 @@ async function simpanAbsensiConfig(userId, f = {}) {
 }
 
 // =========================================================================
-// ABSENSI QR - sesi QR (mode A) + kartu QR personal (mode B)
-// Lihat db/migrasi-absensi-qr.sql. Token QR DITANDATANGANI DI SERVER (HMAC)
-// dan identitas siswa dibaca dari auth.uid() - bukan dari kiriman client.
-// Semua fungsi balikin objek {status: 'OK' | 'ERR_...', ...}.
+// ABSENSI KHUSUS PANITIA ACARA (osis/absensi-panitia)
+// Lihat database/migrations/migrasi-absensi-panitia.sql.
 // =========================================================================
-async function qrAbsenSesiBuat(userId, tanggal, kegiatan, menit, angkatanId) {
+async function getAbsensiAcara(angkatanId) {
+  const angId = DbScope.angkatanId(angkatanId);
+  const defaultAng = angkatanId === undefined || angkatanId === null || Number(angId) === Number(DbScope.angkatanId());
+  try {
+    let q = supa
+      .from("osis_absensi_acara")
+      .select("id, angkatan_id, nama_acara, tanggal, lokasi, catatan, created_by, pengunggah, created_at, updated_at")
+      .order("tanggal", { ascending: false })
+      .order("id", { ascending: false });
+    if (angId) q = q.eq("angkatan_id", angId);
+    const { data, error } = await q;
+    if (error) {
+      if (/does not exist|schema cache|42P01|PGRST205/i.test(String(error.message || "") + " " + String(error.code || ""))) {
+        const kosong = [];
+        kosong._belumMigrasi = true;
+        return kosong;
+      }
+      throw error;
+    }
+    const rows = data || [];
+    if (defaultAng) Cache.set("absensi_acara", rows);
+    return rows;
+  } catch (err) {
+    if (defaultAng && adalahOfflineErr(err)) {
+      const c = Cache.get("absensi_acara");
+      if (Array.isArray(c)) return c;
+    }
+    throw err;
+  }
+}
+
+async function getAbsensiPanitia(angkatanId, acaraId) {
+  const angId = DbScope.angkatanId(angkatanId);
+  const tanpaAcara = !acaraId;
+  const defaultAng = tanpaAcara && (angkatanId === undefined || angkatanId === null || Number(angId) === Number(DbScope.angkatanId()));
+  try {
+    let q = supa
+      .from("osis_absensi_panitia")
+      .select("id, acara_id, angkatan_id, nama, tahun, sie, urutan, status, alasan, checked_by, checked_at, created_at, updated_at")
+      .order("acara_id", { ascending: false })
+      .order("urutan", { ascending: true })
+      .order("id", { ascending: true });
+    if (acaraId) q = q.eq("acara_id", acaraId);
+    else if (angId) q = q.eq("angkatan_id", angId);
+    const { data, error } = await q;
+    if (error) {
+      if (/does not exist|schema cache|42P01|PGRST205/i.test(String(error.message || "") + " " + String(error.code || ""))) {
+        const kosong = [];
+        kosong._belumMigrasi = true;
+        return kosong;
+      }
+      throw error;
+    }
+    const rows = data || [];
+    if (defaultAng) Cache.set("absensi_panitia", rows);
+    return rows;
+  } catch (err) {
+    if ( adalahOfflineErr(err) ) {
+      const c = Cache.get("absensi_panitia");
+      if (Array.isArray(c)) {
+        return acaraId ? c.filter((r) => Number(r.acara_id) === Number(acaraId)) : c;
+      }
+    }
+    throw err;
+  }
+}
+
+async function buatAbsensiAcara(userId, f) {
+  const { data, error } = await supa.rpc("buat_absensi_acara", {
+    p_user_id: userId,
+    p_nama_acara: f.nama_acara || "",
+    p_tanggal: f.tanggal,
+    p_lokasi: f.lokasi || "",
+    p_catatan: f.catatan || "",
+    p_panitia: Array.isArray(f.panitia) ? f.panitia : [],
+    p_angkatan_id: DbScope.angkatanId(f.angkatan_id),
+  });
+  if (error) throw error;
+  cekId(data);
+  Cache.del("absensi_acara");
+  Cache.del("absensi_panitia");
+  return data;
+}
+
+async function updateAbsensiAcara(userId, id, f) {
+  const { data, error } = await supa.rpc("update_absensi_acara", {
+    p_user_id: userId,
+    p_id: id,
+    p_nama_acara: f.nama_acara || "",
+    p_tanggal: f.tanggal,
+    p_lokasi: f.lokasi || "",
+    p_catatan: f.catatan || "",
+    p_panitia: Array.isArray(f.panitia) ? f.panitia : null,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_acara");
+  Cache.del("absensi_panitia");
+  return data;
+}
+
+async function hapusAbsensiAcara(userId, id) {
+  const { data, error } = await supa.rpc("hapus_absensi_acara", {
+    p_user_id: userId,
+    p_id: id,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_acara");
+  Cache.del("absensi_panitia");
+  return data;
+}
+
+async function setStatusAbsensiPanitia(userId, panitiaId, status, alasan = "") {
+  const { data, error } = await supa.rpc("set_status_absensi_panitia", {
+    p_user_id: userId,
+    p_panitia_id: panitiaId,
+    p_status: status,
+    p_alasan: alasan || "",
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_panitia");
+  return data;
+}
+
+async function setSemuaAbsensiPanitia(userId, acaraId, mode = "sisa_belum", status = "alpha") {
+  const { data, error } = await supa.rpc("set_semua_absensi_panitia", {
+    p_user_id: userId,
+    p_acara_id: acaraId,
+    p_mode: mode,
+    p_status: status,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_panitia");
+  return data;
+}
+
+// =========================================================================
+// ABSENSI QR V2 — 2 mode dinamis (20 dtk) + alur Draft -> Auto-Publish
+// Dipakai di osis/absensi.html (rutin) & osis/absensi-panitia.html (panitia).
+// Lihat database/migrations/migrasi-absensi-qr-v2.sql.
+// =========================================================================
+async function qrAbsenSesiList(userId, opts = {}) {
+  const { data, error } = await supa.rpc("qr_absen_sesi_list", {
+    p_user_id: userId,
+    p_target: opts.target || "rutin",
+    p_angkatan_id: DbScope.angkatanId(opts.angkatan_id),
+    p_acara_id: opts.acara_id ? Number(opts.acara_id) : null,
+  });
+  if (error) {
+    if (/does not exist|schema cache|42883|42P01|PGRST202/i.test(String(error.message || "") + " " + String(error.code || ""))) {
+      return { status: "ERR_BELUM_MIGRASI", sesi: [] };
+    }
+    throw error;
+  }
+  if (data && Number(data.auto_published || 0) > 0) {
+    Cache.del("absensi");
+    Cache.del("absensi_panitia");
+  }
+  return data || { status: "ERR_UNKNOWN", sesi: [] };
+}
+
+async function qrAbsenSesiBuat(userId, f = {}) {
   const { data, error } = await supa.rpc("qr_absen_sesi_buat", {
     p_user_id: userId,
-    p_tanggal: tanggal,
-    p_kegiatan: kegiatan || "",
-    p_menit: menit || 120,
-    p_angkatan_id: DbScope.angkatanId(angkatanId),
+    p_target: f.target || "rutin",
+    p_tanggal: f.tanggal || null,
+    p_kegiatan: f.kegiatan || "",
+    p_publish_at: f.publish_at || null,
+    p_auto_alpha: !!f.auto_alpha,
+    p_tahun_roster: f.tahun_roster != null ? Number(f.tahun_roster) : null,
+    p_acara_id: f.acara_id ? Number(f.acara_id) : null,
+    p_angkatan_id: DbScope.angkatanId(f.angkatan_id),
+  });
+  if (error) throw error;
+  return data || { status: "ERR_UNKNOWN" };
+}
+
+async function qrAbsenSesiUbah(userId, sesiId, f = {}) {
+  const { data, error } = await supa.rpc("qr_absen_sesi_ubah", {
+    p_user_id: userId,
+    p_sesi_id: Number(sesiId),
+    p_publish_at: f.publish_at ?? null,
+    p_auto_alpha: typeof f.auto_alpha === "boolean" ? f.auto_alpha : null,
+    p_kegiatan: typeof f.kegiatan === "string" ? f.kegiatan : null,
+  });
+  if (error) throw error;
+  return data || { status: "ERR_UNKNOWN" };
+}
+
+async function qrAbsenSesiToken(userId, sesiId) {
+  const { data, error } = await supa.rpc("qr_absen_sesi_token", {
+    p_user_id: userId,
+    p_sesi_id: Number(sesiId),
+  });
+  if (error) throw error;
+  return data || { status: "ERR_UNKNOWN" };
+}
+
+async function qrAbsenSesiPublish(userId, sesiId) {
+  const { data, error } = await supa.rpc("qr_absen_sesi_publish", {
+    p_user_id: userId,
+    p_sesi_id: Number(sesiId),
   });
   if (error) throw error;
   Cache.del("absensi");
+  Cache.del("absensi_panitia");
   return data || { status: "ERR_UNKNOWN" };
 }
 
-async function qrAbsenSesiAmbil(userId, angkatanId) {
-  const { data, error } = await supa.rpc("qr_absen_sesi_ambil", {
+async function qrAbsenSesiBatal(userId, sesiId) {
+  const { data, error } = await supa.rpc("qr_absen_sesi_batal", {
     p_user_id: userId,
-    p_angkatan_id: DbScope.angkatanId(angkatanId),
+    p_sesi_id: Number(sesiId),
   });
   if (error) throw error;
   return data || { status: "ERR_UNKNOWN" };
 }
 
-async function qrAbsenSesiTutup(userId, sesiId) {
-  const { data, error } = await supa.rpc("qr_absen_sesi_tutup", {
+async function qrAbsenDraftSet(userId, sesiId, f = {}) {
+  const { data, error } = await supa.rpc("qr_absen_draft_set", {
     p_user_id: userId,
-    p_sesi_id: sesiId,
+    p_sesi_id: Number(sesiId),
+    p_nama: f.nama || "",
+    p_status: f.status || "hadir",
+    p_alasan: f.alasan || "",
+    p_panitia_id: f.panitia_id ? Number(f.panitia_id) : null,
+    p_tahun: f.tahun != null ? Number(f.tahun) : null,
   });
   if (error) throw error;
   return data || { status: "ERR_UNKNOWN" };
 }
 
-// Sisi siswa: intip info sesi dari token (tanpa catat absen).
-async function qrAbsenInfo(token) {
-  const { data, error } = await supa.rpc("qr_absen_info", { p_token: token });
+async function qrAbsenDraftHapus(userId, draftId) {
+  const { data, error } = await supa.rpc("qr_absen_draft_hapus", {
+    p_user_id: userId,
+    p_draft_id: Number(draftId),
+  });
   if (error) throw error;
   return data || { status: "ERR_UNKNOWN" };
 }
 
-// Sisi siswa (mode A): catat hadir dari QR sesi.
-async function qrAbsenDaftar(token, kode) {
-  const { data, error } = await supa.rpc("qr_absen_daftar", {
+async function qrAbsenKartuToken() {
+  const { data, error } = await supa.rpc("qr_absen_kartu_token");
+  if (error) throw error;
+  return data || { status: "ERR_UNKNOWN" };
+}
+
+async function qrAbsenScanSesi(token) {
+  const { data, error } = await supa.rpc("qr_absen_scan_sesi", {
     p_token: token || "",
-    p_kode: kode || "",
-  });
-  if (error) throw error;
-  Cache.del("absensi");
-  return data || { status: "ERR_UNKNOWN" };
-}
-
-// Sisi siswa (mode B): bikin kartu QR personal (berlaku singkat, 1x pakai).
-async function qrAbsenKartuAmbil(detik) {
-  const { data, error } = await supa.rpc("qr_absen_kartu_ambil", {
-    p_detik: detik || 90,
   });
   if (error) throw error;
   return data || { status: "ERR_UNKNOWN" };
 }
 
-// Sisi operator (mode B): catat hadir dari kartu QR siswa.
-async function qrAbsenCatat(userId, sesiId, token) {
-  const { data, error } = await supa.rpc("qr_absen_catat", {
+async function qrAbsenScanKartu(userId, sesiId, token) {
+  const { data, error } = await supa.rpc("qr_absen_scan_kartu", {
     p_user_id: userId,
-    p_sesi_id: sesiId,
+    p_sesi_id: Number(sesiId),
     p_token: token || "",
   });
   if (error) throw error;
-  Cache.del("absensi");
   return data || { status: "ERR_UNKNOWN" };
 }
 

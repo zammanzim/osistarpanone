@@ -218,6 +218,50 @@ async function cekBisaHalaman(env, osisId, halaman) {
   }
 }
 
+async function cekBisaKalender(env, osisId, sekbidId) {
+  if (!osisId || !env.SUPABASE_SERVICE_KEY) return false;
+  try {
+    const base = String(env.SUPABASE_URL).replace(/\/$/, "");
+    const r = await fetch(`${base}/rest/v1/rpc/osis_bisa_kalender`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_SERVICE_KEY,
+        Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_user_id: osisId, p_sekbid_id: sekbidId ?? null }),
+    });
+    if (!r.ok) return false;
+    return (await r.json()) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function ambilTargetKeysKalender(env, angkatanId, sekbidId) {
+  if (!env.SUPABASE_SERVICE_KEY) return null;
+  try {
+    const base = String(env.SUPABASE_URL).replace(/\/$/, "");
+    const r = await fetch(`${base}/rest/v1/rpc/kalender_target_push_keys`, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_SERVICE_KEY,
+        Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        p_angkatan_id: angkatanId ?? null,
+        p_sekbid_id: sekbidId ?? null,
+      }),
+    });
+    if (!r.ok) return null;
+    const arr = await r.json();
+    return Array.isArray(arr) ? new Set(arr.map((x) => String(x || ""))) : null;
+  } catch {
+    return null;
+  }
+}
+
 const FOLDER_KE_HALAMAN = {
   gallery: ["galeri"],
   kegiatan: ["kegiatan"],
@@ -469,70 +513,12 @@ async function kirimSatuPush(sub, payloadObj, env) {
   return res.status;
 }
 
-async function tanganiPushKirim(req, env) {
-  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) {
-    return jsonResponse({ error: "Worker belum dikonfigurasi (VAPID hilang). Jalankan wrangler secret put VAPID_PUBLIC / VAPID_PRIVATE." }, 500, env, req);
-  }
-  if (!env.SUPABASE_SERVICE_KEY) {
-    return jsonResponse({ error: "Worker belum dikonfigurasi (service key hilang)." }, 500, env, req);
-  }
-  const { state, authUserId } = await jwtValid(env, req);
-  if (state === "tanpa-token") return jsonResponse({ error: "Belum login — login dulu." }, 401, env, req);
-  if (state !== "ok") return jsonResponse({ error: "Sesi tidak valid — login ulang dulu." }, 401, env, req);
-  const osisId = await cekHakOsis(env, authUserId);
-  if (!osisId) return jsonResponse({ error: "Akun ini tidak punya hak kirim notif." }, 403, env, req);
-
-  let body;
-  try { body = await req.json(); }
-  catch { return jsonResponse({ error: "Body harus JSON." }, 400, env, req); }
-  // Broadcast bebas (osis/notifikasi) khusus super admin; kirim notif dari
-  // halaman informasi wajib punya hak modul "informasi" (termasuk super admin).
-  if (body && body.only_super) {
-    const superUser = await cekSuper(env, authUserId);
-    if (!superUser) return jsonResponse({ error: "Halaman ini khusus super admin." }, 403, env, req);
-  } else {
-    const bolehInfo = await cekBisaHalaman(env, osisId, "informasi");
-    if (!bolehInfo) return jsonResponse({ error: "Kamu tidak punya hak kirim notifikasi informasi." }, 403, env, req);
-  }
-
-  const judul = String(body.judul || "").trim().slice(0, 80);
-  const isi = String(body.isi || "").trim().slice(0, 180);
-  let urlTarget = String(body.url || "#/informasi").trim().slice(0, 300) || "#/informasi";
-  if (/^https?:\/\//i.test(urlTarget)) {
-    try {
-      const u = new URL(urlTarget);
-      if (u.hostname.toLowerCase() !== "osistarpanone.my.id") urlTarget = "#/informasi";
-    } catch {
-      urlTarget = "#/informasi";
-    }
-  } else if (!/^(#\/|osis\/|polling|changelog)/i.test(urlTarget)) {
-    urlTarget = "#/informasi";
-  }
-  let aud = String(body.audience || "publik").trim().toLowerCase();
-  if (!["publik", "osis", "semua"].includes(aud)) aud = "publik";
-  if (!judul || !isi) return jsonResponse({ error: "Judul + isi wajib diisi." }, 400, env, req);
-
+async function kirimBatchPush(subs, payload, env) {
   const base = String(env.SUPABASE_URL).replace(/\/$/, "");
   const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
-  let filterAud = "";
-  if (aud === "publik") filterAud = "&audience=in.(publik,semua)";
-  else if (aud === "osis") filterAud = "&audience=in.(osis,semua)";
-  let subs = [];
-  try {
-    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth${filterAud}&limit=1000`, { headers: h });
-    if (!r.ok) throw new Error("DB " + r.status);
-    subs = await r.json();
-  } catch {
-    return jsonResponse({ error: "Gagal ambil daftar subscriber." }, 500, env, req);
-  }
-  if (!Array.isArray(subs) || !subs.length) {
-    return jsonResponse({ ok: true, total: 0, terkirim: 0, gagal: 0, info: "Belum ada HP yang aktifkan notif." }, 200, env, req);
-  }
-
-  const payload = { judul, isi, url: urlTarget, tag: "tarpan-" + Date.now() };
   let terkirim = 0, gagal = 0;
   const basi = [];
-  const rincian = {}; // "401" -> 2, "ERR:..." -> 1 (buat debugging)
+  const rincian = {};
   function catatRincian(kunci) {
     kunci = String(kunci);
     rincian[kunci] = (rincian[kunci] || 0) + 1;
@@ -557,7 +543,6 @@ async function tanganiPushKirim(req, env) {
       }
     });
   }
-  // Bersihkan subscription basi (uninstall / kadaluarsa) — best effort.
   if (basi.length) {
     try {
       await Promise.allSettled(basi.slice(0, 100).map((ep) =>
@@ -567,7 +552,235 @@ async function tanganiPushKirim(req, env) {
       ));
     } catch {}
   }
-  return jsonResponse({ ok: true, total: subs.length, terkirim, gagal, dibersihkan: basi.length, rincian }, 200, env, req);
+  return { total: subs.length, terkirim, gagal, dibersihkan: basi.length, rincian };
+}
+
+async function tanganiPushKirim(req, env) {
+  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE) {
+    return jsonResponse({ error: "Worker belum dikonfigurasi (VAPID hilang). Jalankan wrangler secret put VAPID_PUBLIC / VAPID_PRIVATE." }, 500, env, req);
+  }
+  if (!env.SUPABASE_SERVICE_KEY) {
+    return jsonResponse({ error: "Worker belum dikonfigurasi (service key hilang)." }, 500, env, req);
+  }
+  const { state, authUserId } = await jwtValid(env, req);
+  if (state === "tanpa-token") return jsonResponse({ error: "Belum login — login dulu." }, 401, env, req);
+  if (state !== "ok") return jsonResponse({ error: "Sesi tidak valid — login ulang dulu." }, 401, env, req);
+  const osisId = await cekHakOsis(env, authUserId);
+  if (!osisId) return jsonResponse({ error: "Akun ini tidak punya hak kirim notif." }, 403, env, req);
+
+  let body;
+  try { body = await req.json(); }
+  catch { return jsonResponse({ error: "Body harus JSON." }, 400, env, req); }
+
+  const base = String(env.SUPABASE_URL).replace(/\/$/, "");
+  const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
+
+  let kalRow = null;
+  if (body && body.only_super) {
+    const superUser = await cekSuper(env, authUserId);
+    if (!superUser) return jsonResponse({ error: "Halaman ini khusus super admin." }, 403, env, req);
+  } else if (body && body.modul === "kalender") {
+    const kalId = Number(body.kalender_id || 0);
+    if (!kalId) return jsonResponse({ error: "ID jadwal kalender tidak valid." }, 400, env, req);
+    try {
+      const rk = await fetch(`${base}/rest/v1/osis_kalender?id=eq.${kalId}&select=id,angkatan_id,sekbid_id`, { headers: h });
+      const arrK = rk.ok ? await rk.json() : [];
+      kalRow = Array.isArray(arrK) && arrK[0] ? arrK[0] : null;
+    } catch {}
+    if (!kalRow) return jsonResponse({ error: "Jadwal kalender tidak ditemukan." }, 404, env, req);
+    const bolehKal = await cekBisaKalender(env, osisId, kalRow.sekbid_id);
+    if (!bolehKal) return jsonResponse({ error: "Kamu tidak punya hak kirim pengingat untuk jadwal ini." }, 403, env, req);
+  } else {
+    const bolehInfo = await cekBisaHalaman(env, osisId, "informasi");
+    if (!bolehInfo) return jsonResponse({ error: "Kamu tidak punya hak kirim notifikasi informasi." }, 403, env, req);
+  }
+
+  const judul = String(body.judul || "").trim().slice(0, 80);
+  const isi = String(body.isi || "").trim().slice(0, 180);
+  let urlTarget = String(body.url || "#/informasi").trim().slice(0, 300) || "#/informasi";
+  if (/^https?:\/\//i.test(urlTarget)) {
+    try {
+      const u = new URL(urlTarget);
+      if (u.hostname.toLowerCase() !== "osistarpanone.my.id") urlTarget = "#/informasi";
+    } catch {
+      urlTarget = "#/informasi";
+    }
+  } else if (!/^(#\/|osis\/|polling|changelog)/i.test(urlTarget)) {
+    urlTarget = "#/informasi";
+  }
+  let aud = kalRow ? "osis" : String(body.audience || "publik").trim().toLowerCase();
+  if (!["publik", "osis", "semua"].includes(aud)) aud = "publik";
+  if (!judul || !isi) return jsonResponse({ error: "Judul + isi wajib diisi." }, 400, env, req);
+
+  let filterAud = "";
+  if (aud === "publik") filterAud = "&audience=in.(publik,semua)";
+  else if (aud === "osis") filterAud = "&audience=in.(osis,semua)";
+  let subs = [];
+  try {
+    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,user_key${filterAud}&limit=1000`, { headers: h });
+    if (!r.ok) throw new Error("DB " + r.status);
+    subs = await r.json();
+  } catch {
+    return jsonResponse({ error: "Gagal ambil daftar subscriber." }, 500, env, req);
+  }
+
+  if (kalRow && Array.isArray(subs) && subs.length) {
+    const allowed = await ambilTargetKeysKalender(env, kalRow.angkatan_id, kalRow.sekbid_id);
+    if (allowed) {
+      subs = subs.filter((s) => {
+        const uk = String((s && s.user_key) || "").trim();
+        if (!uk && !kalRow.sekbid_id) return true;
+        return allowed.has(uk);
+      });
+    }
+  }
+
+  if (!Array.isArray(subs) || !subs.length) {
+    return jsonResponse({ ok: true, total: 0, terkirim: 0, gagal: 0, info: "Belum ada HP target yang aktifkan notif." }, 200, env, req);
+  }
+
+  const payload = { judul, isi, url: urlTarget, tag: "tarpan-" + Date.now() };
+  const stat = await kirimBatchPush(subs, payload, env);
+  return jsonResponse({ ok: true, ...stat }, 200, env, req);
+}
+
+// =========================================================================
+// CRON PENGINGAT KALENDER OTOMATIS (Zona Asia/Jakarta UTC+7)
+// Jalan tiap 30 menit: cek jadwal aktif H-1 malam (19:00 WIB),
+// Hari-H pagi (06:30 WIB), & 1 jam sebelum jam_mulai.
+// =========================================================================
+function formatWibSekarang() {
+  const wib = new Date(Date.now() + 7 * 3600 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  const todayYmd = `${wib.getUTCFullYear()}-${pad(wib.getUTCMonth() + 1)}-${pad(wib.getUTCDate())}`;
+  const bsk = new Date(wib.getTime() + 86400 * 1000);
+  const besokYmd = `${bsk.getUTCFullYear()}-${pad(bsk.getUTCMonth() + 1)}-${pad(bsk.getUTCDate())}`;
+  const menit = wib.getUTCHours() * 60 + wib.getUTCMinutes();
+  return { todayYmd, besokYmd, menit };
+}
+
+function parseJamKeMenit(jamStr) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(jamStr || "").trim());
+  if (!m) return null;
+  const hh = parseInt(m[1], 10);
+  const mm = parseInt(m[2], 10);
+  if (hh < 0 || hh > 23 || mm < 0 || mm > 59) return null;
+  return hh * 60 + mm;
+}
+
+async function jalankanCronKalender(env) {
+  if (!env.VAPID_PUBLIC || !env.VAPID_PRIVATE || !env.SUPABASE_SERVICE_KEY || !env.SUPABASE_URL) {
+    return;
+  }
+  const base = String(env.SUPABASE_URL).replace(/\/$/, "");
+  const h = {
+    apikey: env.SUPABASE_SERVICE_KEY,
+    Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY,
+    "Content-Type": "application/json",
+  };
+  const { todayYmd, besokYmd, menit } = formatWibSekarang();
+
+  let kandidat = [];
+  let angkatanAktifSet = null;
+  try {
+    const [rKal, rAng] = await Promise.all([
+      fetch(
+        `${base}/rest/v1/osis_kalender?selesai=eq.false&pengingat=neq.mati&tanggal=in.(${todayYmd},${besokYmd})&select=id,angkatan_id,sekbid_id,judul,tanggal,jam_mulai,jam_selesai,lokasi,pengingat,notif_h1_at,notif_h0_at&limit=100`,
+        { headers: h }
+      ),
+      fetch(`${base}/rest/v1/angkatan?aktif=eq.true&select=id`, { headers: h }),
+    ]);
+    if (!rKal.ok) return;
+    kandidat = await rKal.json();
+    if (rAng.ok) {
+      const arrAng = await rAng.json();
+      if (Array.isArray(arrAng) && arrAng.length) {
+        angkatanAktifSet = new Set(arrAng.map((a) => Number(a.id)));
+      }
+    }
+  } catch {
+    return;
+  }
+
+  if (!Array.isArray(kandidat) || !kandidat.length) return;
+
+  // Ambil daftar subscriber OSIS sekali untuk siklus cron ini
+  let allOsisSubs = [];
+  try {
+    const rSub = await fetch(
+      `${base}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,user_key&audience=in.(osis,semua)&limit=1000`,
+      { headers: h }
+    );
+    if (!rSub.ok) return;
+    allOsisSubs = await rSub.json();
+  } catch {
+    return;
+  }
+  if (!Array.isArray(allOsisSubs) || !allOsisSubs.length) return;
+
+  for (const row of kandidat) {
+    if (angkatanAktifSet && row.angkatan_id && !angkatanAktifSet.has(Number(row.angkatan_id))) {
+      continue;
+    }
+    const tgl = String(row.tanggal || "").slice(0, 10);
+    const mode = String(row.pengingat || "mati");
+    let jenisKirim = ""; // "h1" | "h0"
+
+    if (tgl === besokYmd && !row.notif_h1_at && (mode === "h_min_1" || mode === "keduanya")) {
+      if (menit >= 19 * 60) jenisKirim = "h1";
+    } else if (tgl === todayYmd && !row.notif_h0_at && (mode === "hari_h" || mode === "keduanya" || mode === "1_jam")) {
+      if (mode === "1_jam") {
+        const mAcara = parseJamKeMenit(row.jam_mulai);
+        if (mAcara != null) {
+          if (menit >= mAcara - 60 && menit <= mAcara + 120) jenisKirim = "h0";
+        } else if (menit >= 6 * 60 + 30) {
+          jenisKirim = "h0";
+        }
+      } else if (menit >= 6 * 60 + 30) {
+        jenisKirim = "h0";
+      }
+    }
+
+    if (!jenisKirim) continue;
+
+    // Tandai terkirim lebih dulu untuk mencegah duplikasi
+    const patchBody = jenisKirim === "h1"
+      ? { notif_h1_at: new Date().toISOString() }
+      : { notif_h0_at: new Date().toISOString() };
+    try {
+      const rp = await fetch(`${base}/rest/v1/osis_kalender?id=eq.${row.id}`, {
+        method: "PATCH",
+        headers: h,
+        body: JSON.stringify(patchBody),
+      });
+      if (!rp.ok) continue;
+    } catch {
+      continue;
+    }
+
+    const allowed = await ambilTargetKeysKalender(env, row.angkatan_id, row.sekbid_id);
+    const targetSubs = allowed
+      ? allOsisSubs.filter((s) => {
+          const uk = String((s && s.user_key) || "").trim();
+          if (!uk && !row.sekbid_id) return true;
+          return allowed.has(uk);
+        })
+      : (row.sekbid_id ? [] : allOsisSubs);
+
+    if (!targetSubs.length) continue;
+
+    const jamInfo = row.jam_mulai
+      ? `Pukul ${row.jam_mulai}${row.jam_selesai ? "–" + row.jam_selesai : ""} WIB`
+      : "Seharian";
+    const judul = (jenisKirim === "h1" ? `🔔 Besok: ${row.judul}` : `⏰ Hari Ini: ${row.judul}`).slice(0, 80);
+    const isi = `${jenisKirim === "h1" ? "Besok · " : ""}${jamInfo}${row.lokasi ? " · 📍 " + row.lokasi : ""}`.slice(0, 180);
+
+    await kirimBatchPush(
+      targetSubs,
+      { judul, isi, url: `osis/kalender?id=${row.id}`, tag: `tarpan-kal-${row.id}-${jenisKirim}` },
+      env
+    );
+  }
 }
 
 // Diagnostik (GET /push-status, wajib login OSIS): cek secret VAPID kepasang
@@ -619,6 +832,14 @@ async function tanganiPushStatus(req, env) {
 }
 
 export default {
+  async scheduled(_event, env, ctx) {
+    if (ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(jalankanCronKalender(env));
+    } else {
+      await jalankanCronKalender(env);
+    }
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
 

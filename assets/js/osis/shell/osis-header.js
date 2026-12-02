@@ -22,6 +22,8 @@
   var VISITOR_ID = "osisMoreVisitor";
   var THEME_ROW_ID = "osisMoreThemeRow";
   var THEME_TOGGLE_ID = "osisMoreThemeToggle";
+  var SIM_ROW_ID = "osisMoreSimRow";
+  var SIM_TOGGLE_ID = "osisMoreSimToggle";
   var PENG_ID = "osisMorePengaturan";
   var INSTALL_ID = "headerMoreInstall";
   var CSS_ID = "osisMoreCss";
@@ -56,17 +58,19 @@
       "#" + BTN_ID + "{transition:transform .22s cubic-bezier(.34,1.3,.64,1)}" +
       "#" + BTN_ID + ".active{transform:rotate(90deg)}" +
       "header.top-nav:has(#osisSideBtn){justify-content:flex-start;gap:8px}" +
-      "header.top-nav:has(#osisSideBtn) .top-nav-extra{margin-left:auto}" +
+      "header.top-nav:has(#osisSideBtn) .brand,header.top-nav:has(#osisSideBtn) .osis-top-judul{margin-right:auto;min-width:0}" +
+      "header.top-nav:has(#osisSideBtn) .top-nav-extra{margin-left:0}" +
       ".top-nav-extra #areaAuth .icon-btn,.top-nav-extra #pwaInstallBtn{display:none!important}" +
       "#" + INSTALL_ID + " i{color:var(--red,#e11d2e)}" +
-      "#osisMoreVisitor span,#" + THEME_ROW_ID + " .more-lbl-ico{display:inline-flex;align-items:center;gap:8px}" +
+      "#osisMoreVisitor span,#" + THEME_ROW_ID + " .more-lbl-ico,#" + SIM_ROW_ID + " .more-lbl-ico{display:inline-flex;align-items:center;gap:8px}" +
+      "#" + SIM_ROW_ID + " i{color:var(--red,#e11d2e)}" +
       "@media (max-width:700px){" +
       ".top-nav-extra>a.btn{display:none!important}" +
       ".top-nav-extra #areaAuth .icon-btn{display:none!important}" +
       "#osisVisitorTrigger{display:none!important}" +
       "#" + BERANDA_ID + "{order:1}" +
       "#" + VISITOR_ID + "{order:2}" +
-      "#" + THEME_ROW_ID + "{order:3}" +
+      "#" + THEME_ROW_ID + ",#" + SIM_ROW_ID + "{order:3}" +
       "#" + PENG_ID + "{order:4}" +
       "#headerMorePush{order:5}" +
       "#" + INSTALL_ID + "{order:6}" +
@@ -82,7 +86,12 @@
     var b = document.getElementById(BTN_ID);
     if (!m) return;
     m.classList.toggle("open");
-    if (m.classList.contains("open")) stagger(m);
+    if (m.classList.contains("open")) {
+      try {
+        if (window.OsisSearch && window.OsisSearch.closeAll) window.OsisSearch.closeAll();
+      } catch (e) {}
+      stagger(m);
+    }
     if (b) b.classList.toggle("active", m.classList.contains("open"));
   }
 
@@ -127,6 +136,7 @@
       '<a href="../index#/" class="header-more-item" id="' + BERANDA_ID + '" style="display:none"><i class="fa-solid fa-house"></i> Beranda</a>' +
       '<button class="header-more-item" id="' + VISITOR_ID + '" style="display:none"><span><i class="fa-solid fa-eye"></i> Visitor</span><b id="osisMoreVisitorCount">-</b></button>' +
       '<label class="header-more-item" id="' + THEME_ROW_ID + '"><span class="more-lbl-ico"><i class="fa-solid fa-moon"></i> Mode Gelap</span><span class="edit-toggle-wrap small"><input type="checkbox" id="' + THEME_TOGGLE_ID + '" autocomplete="off" /><span class="edit-slider"></span></span></label>' +
+      '<label class="header-more-item" id="' + SIM_ROW_ID + '" style="display:none" title="Uji tampilan sebagai pengurus OSIS biasa"><span class="more-lbl-ico"><i class="fa-solid fa-flask"></i> Mode Uji OSIS</span><span class="edit-toggle-wrap small"><input type="checkbox" id="' + SIM_TOGGLE_ID + '" autocomplete="off" /><span class="edit-slider"></span></span></label>' +
       '<a href="../pengaturan?from=osis" class="header-more-item" id="' + PENG_ID + '"><i class="fa-solid fa-sliders"></i> Pengaturan</a>' +
       '<button type="button" class="header-more-item" id="' + INSTALL_ID + '" style="display:none"><i class="fa-solid fa-download"></i> Install App</button>' +
       '<button class="header-more-item danger" id="' + LOGOUT_ID + '" style="display:none"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar</button>' +
@@ -152,6 +162,17 @@
         try {
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute("content", dark ? "#16131b" : "#e11d2e");
+        } catch (e) {}
+      });
+    }
+    var simEl = document.getElementById(SIM_TOGGLE_ID);
+    if (simEl) {
+      simEl.addEventListener("change", function () {
+        close();
+        try {
+          if (typeof OsisAuth !== "undefined" && OsisAuth.toggleSimulasi) {
+            OsisAuth.toggleSimulasi(!!simEl.checked);
+          }
         } catch (e) {}
       });
     }
@@ -238,9 +259,46 @@
   function aksesLokal() {
     try {
       if (typeof OsisAuth !== "undefined" && OsisAuth.getAkses) return OsisAuth.getAkses();
-      return JSON.parse(localStorage.getItem("osis_akses") || "null");
+      var a = JSON.parse(localStorage.getItem("osis_akses") || "null");
+      if (a && a.super) {
+        var sim = JSON.parse(sessionStorage.getItem("osis_simulasi") || "null");
+        if (sim && sim.aktif) {
+          return {
+            super: false,
+            lintas_angkatan: false,
+            halaman: sim.mode === "custom" && Array.isArray(sim.halaman) ? sim.halaman : [],
+            sekbid_id: sim.mode === "custom" && sim.sekbid_id ? Number(sim.sekbid_id) : null,
+            sekbid_nama: sim.mode === "custom" && sim.sekbid_id ? (sim.sekbid_nama || ("Sekbid " + sim.sekbid_id)) : null,
+            angkatan_id: sim.angkatan_id || a.angkatan_id || null,
+            angkatan: sim.angkatan || a.angkatan || "",
+          };
+        }
+      }
+      return a;
     } catch (e) {
       return null;
+    }
+  }
+
+  function isSuperAsliLokal() {
+    try {
+      if (typeof OsisAuth !== "undefined" && OsisAuth.isSuperAsli) return !!OsisAuth.isSuperAsli();
+      var u = userLokal();
+      var a = JSON.parse(localStorage.getItem("osis_akses") || "null");
+      return !!(u && u.mode === "osis" && a && a.super);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function isSimulasiLokal() {
+    try {
+      if (typeof OsisAuth !== "undefined" && OsisAuth.isSimulasi) return !!OsisAuth.isSimulasi();
+      if (!isSuperAsliLokal()) return false;
+      var sim = JSON.parse(sessionStorage.getItem("osis_simulasi") || "null");
+      return !!(sim && sim.aktif);
+    } catch (e) {
+      return false;
     }
   }
 
@@ -272,7 +330,10 @@
       return OsisAuth.getAngkatanAktif();
     }
     if (!u || u.mode !== "osis") return null;
-    if (!isLintasLokal(u, a)) return u.angkatan_id ? Number(u.angkatan_id) : null;
+    if (!isLintasLokal(u, a)) {
+      var aid = (a && a.angkatan_id) || u.angkatan_id;
+      return aid ? Number(aid) : null;
+    }
     var saved = 0;
     try { saved = Number(localStorage.getItem("osis_angkatan_aktif") || 0); } catch (e) {}
     if (saved > 0 && (!list.length || list.some(function (x) { return Number(x.id) === saved; }))) {
@@ -423,6 +484,11 @@
     if (beranda) beranda.style.display = narrow ? "" : "none";
     var vis = document.getElementById(VISITOR_ID);
     if (vis) vis.style.display = narrow && isOsis ? "" : "none";
+    var simRow = document.getElementById(SIM_ROW_ID);
+    var simTog = document.getElementById(SIM_TOGGLE_ID);
+    var superAsli = isSuperAsliLokal();
+    if (simRow) simRow.style.display = superAsli ? "" : "none";
+    if (simTog) simTog.checked = superAsli && isSimulasiLokal();
     var pwaSiap = false;
     try {
       pwaSiap = !!(window.PwaInstall && window.PwaInstall.tersedia && window.PwaInstall.tersedia());
@@ -552,6 +618,62 @@
     } catch (e) {}
   }
 
+  var _searchObs = null;
+
+  function pasangSearchNav(forceReady) {
+    if (!diHalamanOsis()) return false;
+    var header = document.querySelector("header.top-nav");
+    if (!header) return false;
+    var sb = document.querySelector(".osis-wrap .osis-top-search, body > .osis-top-search");
+    if (!sb) return !!header.querySelector(".osis-top-search");
+    if (!forceReady && document.readyState === "loading" && !sb.nextElementSibling) {
+      return false;
+    }
+    sb.classList.add("in-topnav");
+    if (!sb.querySelector(".osis-sb-nav-trigger")) {
+      var trig = document.createElement("button");
+      trig.type = "button";
+      trig.className = "icon-btn osis-sb-nav-trigger";
+      trig.title = "Cari & Filter";
+      trig.setAttribute("aria-label", "Cari & Filter");
+      trig.setAttribute("aria-expanded", "false");
+      trig.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i><span class="osis-sb-nav-dot" hidden></span>';
+      sb.insertBefore(trig, sb.firstChild);
+    }
+    var extra = header.querySelector(".top-nav-extra");
+    if (extra && extra.parentNode === header) header.insertBefore(sb, extra);
+    else header.appendChild(sb);
+    try {
+      if (window.OsisSearch && window.OsisSearch.init) window.OsisSearch.init();
+    } catch (e) {}
+    return true;
+  }
+
+  function pantauSearchAwal() {
+    if (pasangSearchNav(document.readyState !== "loading")) {
+      if (_searchObs) {
+        _searchObs.disconnect();
+        _searchObs = null;
+      }
+      return;
+    }
+    if (_searchObs || typeof MutationObserver === "undefined" || !document.body) return;
+    _searchObs = new MutationObserver(function () {
+      if (pasangSearchNav(false) && _searchObs) {
+        _searchObs.disconnect();
+        _searchObs = null;
+      }
+    });
+    _searchObs.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("DOMContentLoaded", function () {
+      pasangSearchNav(true);
+      if (_searchObs) {
+        _searchObs.disconnect();
+        _searchObs = null;
+      }
+    }, { once: true });
+  }
+
   function shellMount() {
     if (!diHalamanOsis()) return;
     try { document.documentElement.classList.add("osis-shell"); } catch (e) {}
@@ -559,12 +681,16 @@
     if (typeof OsisSidebar !== "undefined" && typeof OsisSidebar.pasang === "function") {
       OsisSidebar.pasang();
     }
+    if (typeof OsisNavbar !== "undefined" && typeof OsisNavbar.pasang === "function") {
+      OsisNavbar.pasang();
+    }
     var u = userLokal();
     var jmlVis = pasangVisitorAwal(u);
     pasangAuthAwal(u);
     pasangCss();
     bangun();
     refresh();
+    pantauSearchAwal();
     if (jmlVis !== null) {
       var c1 = document.getElementById("osisVisitorCount");
       if (c1) c1.textContent = jmlVis;
@@ -861,4 +987,382 @@
       }
     }
   };
+
+  // =========================================================================
+  // OSIS SHEET CONTROLLER (Drag Pil 60fps + Backdrop + Mode Badge + openForm)
+  // =========================================================================
+  (function () {
+    if (window.OsisSheet) return;
+
+    var dragState = null;
+    var downBackdrop = null;
+
+    function isOpen(sheet) {
+      return !!(sheet && sheet.classList && (sheet.classList.contains("open") || sheet.classList.contains("active")));
+    }
+
+    function closeSheet(sheet) {
+      if (!sheet) return;
+      if (typeof sheet._onSheetClose === "function") {
+        sheet._onSheetClose();
+        return;
+      }
+      var btn = sheet.querySelector(".osis-sheet-close");
+      if (btn && typeof btn.click === "function") {
+        btn.click();
+        return;
+      }
+      sheet.classList.remove("open", "active");
+      if (!document.querySelector(".osis-sheet.open, .osis-sheet.active")) {
+        document.body.style.overflow = "";
+      }
+    }
+
+    function paintDrag() {
+      var s = dragState;
+      if (!s) return;
+      s.raf = 0;
+      s.box.style.transform = "translate3d(0," + s.offset.toFixed(1) + "px,0)";
+      var bg = s.offset > 0 ? Math.max(0.08, 1 - s.offset / (s.boxH * 1.12)) : 1;
+      s.sheet.style.setProperty("--sheet-bg", bg.toFixed(3));
+    }
+
+    function onPointerDown(e) {
+      if (e.button != null && e.button > 0) return;
+      var target = e.target;
+      var drag = target && target.closest ? target.closest(".osis-sheet-drag") : null;
+      if (!drag) {
+        if (target && target.classList && target.classList.contains("osis-sheet") && isOpen(target)) {
+          downBackdrop = target;
+        } else {
+          downBackdrop = null;
+        }
+        return;
+      }
+      downBackdrop = null;
+      var sheet = drag.closest(".osis-sheet");
+      var box = sheet && sheet.querySelector(".osis-sheet-box");
+      if (!sheet || !box || !isOpen(sheet)) return;
+
+      e.preventDefault();
+      try { drag.setPointerCapture(e.pointerId); } catch (_) {}
+
+      dragState = {
+        sheet: sheet,
+        box: box,
+        drag: drag,
+        pid: e.pointerId,
+        startY: e.clientY,
+        lastY: e.clientY,
+        lastT: performance.now(),
+        vy: 0,
+        offset: 0,
+        boxH: box.offsetHeight || 480,
+        raf: 0
+      };
+      sheet.classList.add("is-dragging");
+      window.addEventListener("pointermove", onPointerMove);
+      window.addEventListener("pointerup", finishDrag);
+      window.addEventListener("pointercancel", finishDrag);
+    }
+
+    function onPointerMove(e) {
+      var s = dragState;
+      if (!s || e.pointerId !== s.pid) return;
+      var now = performance.now();
+      var dt = Math.max(4, now - s.lastT);
+      var dy = e.clientY - s.startY;
+      var instV = (e.clientY - s.lastY) / dt;
+      s.vy = s.vy * 0.6 + instV * 0.4;
+      s.lastY = e.clientY;
+      s.lastT = now;
+
+      // Tarik ke atas = rubber-band lembut; tarik ke bawah = 1:1 presisi
+      s.offset = dy < 0 ? -Math.min(36, Math.pow(-dy, 0.74)) : dy;
+      if (!s.raf) s.raf = requestAnimationFrame(paintDrag);
+    }
+
+    function finishDrag(e) {
+      var s = dragState;
+      if (!s || e.pointerId !== s.pid) return;
+      dragState = null;
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+      if (s.raf) cancelAnimationFrame(s.raf);
+      try { s.drag.releasePointerCapture(s.pid); } catch (_) {}
+
+      var shouldClose =
+        e.type !== "pointercancel" &&
+        (s.offset > Math.min(130, s.boxH * 0.25) || (s.vy > 0.5 && s.offset > 28));
+
+      // Pastikan posisi terakhir ter-commit sebelum transisi CSS dinyalakan kembali
+      s.box.style.transform = "translate3d(0," + s.offset.toFixed(1) + "px,0)";
+      s.sheet.classList.remove("is-dragging");
+      void s.box.offsetWidth;
+
+      s.box.style.transform = "";
+      s.sheet.style.removeProperty("--sheet-bg");
+
+      if (shouldClose) closeSheet(s.sheet);
+    }
+
+    document.addEventListener("pointerdown", onPointerDown);
+
+    // Cegah klik backdrop palsu saat drag teks dari dalam input keluar area sheet
+    document.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains("osis-sheet") && downBackdrop !== t) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
+    }, true);
+
+    // Fallback klik area kosong backdrop bila modul tidak punya listener klik sendiri
+    document.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains("osis-sheet") && downBackdrop === t) {
+        downBackdrop = null;
+        if (isOpen(t)) closeSheet(t);
+      } else {
+        downBackdrop = null;
+      }
+    });
+
+    // Reset scroll body ke atas setelah animasi keluar selesai
+    document.addEventListener("transitionend", function (e) {
+      if (e.propertyName !== "transform") return;
+      var box = e.target;
+      if (!box || !box.classList || !box.classList.contains("osis-sheet-box")) return;
+      var sheet = box.closest(".osis-sheet");
+      if (sheet && !isOpen(sheet)) {
+        var body = box.querySelector(".osis-sheet-body");
+        if (body) body.scrollTop = 0;
+      }
+    });
+
+    // Auto-sinkron pill BARU / EDIT mengikuti teks .osis-sheet-title
+    function syncModeBadge(badge) {
+      var row = badge.parentElement;
+      var titleEl = row && row.querySelector(".osis-sheet-title");
+      if (!titleEl) return;
+      var txt = String(titleEl.textContent || "").trim();
+      var edit = /^(edit|ubah)\b/i.test(txt);
+      badge.textContent = edit ? "Edit" : "Baru";
+      badge.classList.toggle("is-edit", edit);
+    }
+
+    function bindAutoBadges() {
+      var badges = document.querySelectorAll(".osis-sheet-badge[data-auto-mode]");
+      if (!badges.length) return;
+      for (var i = 0; i < badges.length; i++) {
+        (function (b) {
+          if (b._osisModeBound) return;
+          b._osisModeBound = true;
+          syncModeBadge(b);
+          var row = b.parentElement;
+          var titleEl = row && row.querySelector(".osis-sheet-title");
+          if (titleEl && typeof MutationObserver !== "undefined") {
+            var mo = new MutationObserver(function () { syncModeBadge(b); });
+            mo.observe(titleEl, { childList: true, characterData: true, subtree: true });
+          }
+        })(badges[i]);
+      }
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bindAutoBadges);
+    } else {
+      bindAutoBadges();
+    }
+
+    // Helper form dinamis berbasis Bottom Sheet (pengganti showPopup("form") di /osis/*)
+    function renderField(f) {
+      var id = "osisSF_" + escHtml(f.name);
+      var lbl = f.label ? '<label for="' + id + '">' + escHtml(f.label) + "</label>" : "";
+      if (f.type === "select") {
+        var opts = (f.options || []).map(function (o) {
+          var sel = String(o.value) === String(f.value ?? "") ? " selected" : "";
+          return '<option value="' + escHtml(o.value) + '"' + sel + ">" + escHtml(o.label) + "</option>";
+        }).join("");
+        return '<div class="field">' + lbl + '<select id="' + id + '" class="admin-input">' + opts + "</select></div>";
+      }
+      if (f.type === "textarea") {
+        return '<div class="field">' + lbl +
+          '<textarea id="' + id + '" class="admin-input admin-textarea" rows="' + (f.rows || 3) + '"' +
+          (f.maxlength ? ' maxlength="' + Number(f.maxlength) + '"' : "") +
+          ' placeholder="' + escHtml(f.placeholder || "") + '">' + escHtml(f.value || "") + "</textarea></div>";
+      }
+      if (f.type === "password") {
+        return '<div class="field">' + lbl +
+          '<div class="osis-fpw-wrap">' +
+            '<input type="password" id="' + id + '" class="admin-input" placeholder="' + escHtml(f.placeholder || "") + '" value="' + escHtml(f.value || "") + '" autocomplete="new-password" />' +
+            '<button type="button" class="osis-fpw-eye" data-pw-for="' + id + '" title="Tampilkan password" aria-label="Tampilkan password"><i class="fa-regular fa-eye"></i></button>' +
+          "</div></div>";
+      }
+      return '<div class="field">' + lbl +
+        '<input type="' + escHtml(f.type || "text") + '" id="' + id + '" class="admin-input"' +
+        (f.maxlength ? ' maxlength="' + Number(f.maxlength) + '"' : "") +
+        (f.min != null ? ' min="' + escHtml(f.min) + '"' : "") +
+        (f.max != null ? ' max="' + escHtml(f.max) + '"' : "") +
+        ' placeholder="' + escHtml(f.placeholder || "") + '" value="' + escHtml(f.value ?? "") + '" autocomplete="off" /></div>';
+    }
+
+    function openForm(opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        var prev = document.getElementById("osisSheetFormOverlay");
+        if (prev) {
+          prev.id = "";
+          if (typeof prev._onSheetClose === "function") prev._onSheetClose();
+          if (prev.parentNode) prev.parentNode.removeChild(prev);
+        }
+
+        var allFields = [];
+        var bodyHtml = "";
+        if (Array.isArray(opts.sections) && opts.sections.length) {
+          var isTwoCol = !!opts.twoCol;
+          var secHtml = opts.sections.map(function (sec) {
+            var fs = sec.fields || [];
+            allFields = allFields.concat(fs);
+            var inner = fs.map(renderField).join("");
+            return (
+              '<div class="osis-fsec">' +
+                (sec.title
+                  ? '<div class="osis-fsec-head">' +
+                      '<span class="osis-fsec-lbl">' + (sec.icon ? '<i class="' + escHtml(sec.icon) + '"></i>' : "") + " " + escHtml(sec.title) + "</span>" +
+                      (sec.tag ? '<span class="osis-fsec-tag">' + escHtml(sec.tag) + "</span>" : "") +
+                    "</div>"
+                  : "") +
+                (sec.grid2 ? '<div class="osis-fgrid-2">' + inner + "</div>" : inner) +
+                (sec.note ? '<p class="osis-fnote">' + escHtml(sec.note) + "</p>" : "") +
+              "</div>"
+            );
+          }).join("");
+          bodyHtml = '<div class="' + (isTwoCol ? "osis-fcols" : "osis-fstack") + '">' + secHtml + "</div>";
+        } else {
+          var fs = opts.fields || [];
+          allFields = fs.slice();
+          var inner = fs.map(renderField).join("");
+          bodyHtml =
+            '<div class="osis-fstack"><div class="osis-fsec">' +
+              (opts.grid2 ? '<div class="osis-fgrid-2">' + inner + "</div>" : inner) +
+            "</div></div>";
+        }
+
+        var sizeCls = opts.size === "wide" ? " is-wide" : (opts.size === "compact" ? " is-compact" : "");
+        var icoTone = opts.iconTone ? (" " + escHtml(opts.iconTone)) : "";
+        var badgeText = opts.badge != null ? String(opts.badge) : (opts.isEdit ? "Edit" : "Baru");
+        var badgeCls = "osis-sheet-badge" + (opts.isEdit ? " is-edit" : "");
+        var iconHtml = opts.icon || '<i class="fa-solid fa-pen-to-square"></i>';
+
+        var overlay = document.createElement("div");
+        overlay.id = "osisSheetFormOverlay";
+        overlay.className = "osis-sheet";
+        overlay.innerHTML =
+          '<div class="osis-sheet-box' + sizeCls + '">' +
+            '<div class="osis-sheet-top">' +
+              '<div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">' +
+                '<div class="osis-sheet-stripe"></div>' +
+                '<span class="osis-sheet-pill"></span>' +
+              "</div>" +
+              '<div class="osis-sheet-head">' +
+                '<div class="osis-sheet-head-l">' +
+                  '<span class="osis-sheet-ico' + icoTone + '">' + iconHtml + "</span>" +
+                  '<div class="osis-sheet-title-wrap">' +
+                    '<div class="osis-sheet-title-row">' +
+                      '<span class="osis-sheet-title">' + escHtml(opts.title || "Formulir") + "</span>" +
+                      (badgeText ? '<span class="' + badgeCls + '">' + escHtml(badgeText) + "</span>" : "") +
+                    "</div>" +
+                    (opts.subtitle ? '<div class="osis-sheet-sub">' + escHtml(opts.subtitle) + "</div>" : "") +
+                  "</div>" +
+                "</div>" +
+                '<button type="button" class="icon-btn osis-sheet-close" id="osisSheetBtnTutup" title="Tutup"><i class="fa-solid fa-xmark"></i></button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="osis-sheet-body">' + bodyHtml + "</div>" +
+            '<div class="osis-sheet-foot">' +
+              '<span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>' +
+              '<div class="osis-sheet-acts">' +
+                '<button type="button" class="btn btn-white" id="osisSheetBtnBatal">Batal</button>' +
+                '<button type="button" class="btn btn-red" id="osisSheetBtnSimpan"><i class="fa-solid fa-floppy-disk"></i> ' + escHtml(opts.submitLabel || "Simpan") + "</button>" +
+              "</div>" +
+            "</div>" +
+          "</div>";
+
+        document.body.appendChild(overlay);
+        if (window.Dropdown && typeof window.Dropdown.enhance === "function") {
+          try { window.Dropdown.enhance(overlay); } catch (_) {}
+        }
+
+        // Toggle mata password
+        overlay.addEventListener("click", function (ev) {
+          var eye = ev.target && ev.target.closest ? ev.target.closest("[data-pw-for]") : null;
+          if (!eye) return;
+          var inp = document.getElementById(eye.getAttribute("data-pw-for"));
+          if (!inp) return;
+          var show = inp.type === "password";
+          inp.type = show ? "text" : "password";
+          var ic = eye.querySelector("i");
+          if (ic) ic.className = show ? "fa-regular fa-eye-slash" : "fa-regular fa-eye";
+        });
+
+        var done = false;
+        function finish(ok) {
+          if (done) return;
+          done = true;
+          document.removeEventListener("keydown", onKey, true);
+          var out = null;
+          if (ok) {
+            out = {};
+            for (var i = 0; i < allFields.length; i++) {
+              var el = overlay.querySelector("#osisSF_" + allFields[i].name);
+              out[allFields[i].name] = el ? el.value : "";
+            }
+          }
+          overlay.classList.remove("open");
+          setTimeout(function () {
+            if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+            if (!document.querySelector(".osis-sheet.open, .osis-sheet.active")) {
+              document.body.style.overflow = "";
+            }
+          }, 270);
+          resolve(out);
+        }
+
+        overlay._onSheetClose = function () { finish(false); };
+
+        function onKey(ev) {
+          if (document.getElementById("uniOverlay")) return;
+          if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            finish(false);
+          } else if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            finish(true);
+          }
+        }
+        document.addEventListener("keydown", onKey, true);
+
+        var btnTutup = overlay.querySelector("#osisSheetBtnTutup");
+        var btnBatal = overlay.querySelector("#osisSheetBtnBatal");
+        var btnSimpan = overlay.querySelector("#osisSheetBtnSimpan");
+        if (btnTutup) btnTutup.onclick = function () { finish(false); };
+        if (btnBatal) btnBatal.onclick = function () { finish(false); };
+        if (btnSimpan) btnSimpan.onclick = function () { finish(true); };
+
+        document.body.style.overflow = "hidden";
+        void overlay.offsetWidth;
+        requestAnimationFrame(function () { overlay.classList.add("open"); });
+      });
+    }
+
+    window.OsisSheet = {
+      close: closeSheet,
+      openForm: openForm,
+      syncBadges: bindAutoBadges
+    };
+  })();
 })();

@@ -211,8 +211,8 @@ const OsisUsers = {
                 .map((p) => ({ value: String(p.tahun), label: `${p.tahun}${p.aktif ? " (Aktif)" : ""}` })),
         );
         const fields = [
-            { name: "kode", label: "Kode unik (kapital, angka, _ / -)", type: "text", placeholder: "cth: ADIABI-5", value: item ? (item.kode || "") : "" },
-            { name: "nama", label: "Nama angkatan", type: "text", placeholder: "cth: ADIABI JILID 5", value: item ? (item.nama || "") : "" },
+            { name: "kode", label: "Kode unik (kapital, angka, _ / -)", type: "text", maxlength: 40, placeholder: "cth: ADIABI-5", value: item ? (item.kode || "") : "" },
+            { name: "nama", label: "Nama angkatan", type: "text", maxlength: 80, placeholder: "cth: ADIABI JILID 5", value: item ? (item.nama || "") : "" },
             { name: "urutan", label: "Urutan jilid / periode", type: "number", placeholder: "cth: 5", value: item ? String(item.urutan ?? 0) : String((OsisUsers.angkatanList.length || 0) + 1) },
             { name: "tahun", label: "Tautkan tahun periode (opsional)", type: "select", options: perOpts, value: item && item.tahun ? String(item.tahun) : "" },
             {
@@ -221,11 +221,35 @@ const OsisUsers = {
                 value: item && item.aktif === false ? "0" : "1",
             },
         ];
-        const res = await showPopup(item ? "Edit master angkatan" : "Tambah master angkatan", "form", {
-            title: item ? "Edit Angkatan" : "Tambah Angkatan",
-            icon: '<i class="fa-solid fa-layer-group"></i>',
-            fields,
-        });
+        const res = window.OsisSheet && typeof OsisSheet.openForm === "function"
+            ? await OsisSheet.openForm({
+                title: item ? "Edit Angkatan" : "Tambah Angkatan",
+                subtitle: "Kelola master angkatan untuk pengelompokan akun & arsip OSIS.",
+                icon: '<i class="fa-solid fa-layer-group"></i>',
+                iconTone: "blue",
+                isEdit: !!item,
+                size: "wide",
+                twoCol: true,
+                submitLabel: item ? "Simpan Perubahan" : "Tambah Angkatan",
+                sections: [
+                    {
+                        title: "Identitas Angkatan",
+                        icon: "fa-solid fa-tag",
+                        tag: "Wajib",
+                        fields: [fields[0], fields[1], fields[2]]
+                    },
+                    {
+                        title: "Periode & Status",
+                        icon: "fa-solid fa-sliders",
+                        fields: [fields[3], fields[4]]
+                    }
+                ]
+            })
+            : await showPopup(item ? "Edit master angkatan" : "Tambah master angkatan", "form", {
+                title: item ? "Edit Angkatan" : "Tambah Angkatan",
+                icon: '<i class="fa-solid fa-layer-group"></i>',
+                fields,
+            });
         if (!res) return;
         const kode = String(res.kode || "").trim().toUpperCase();
         const nama = String(res.nama || "").trim().slice(0, 80);
@@ -286,9 +310,9 @@ const OsisUsers = {
             return `<span class="osis-badge" style="background:var(--green-bg);color:var(--green)"><i class="fa-solid fa-circle-check"></i> Aktif</span>`;
         }
         if (r.siap_klaim) {
-            return `<span class="osis-badge" style="background:var(--yellow)"><i class="fa-solid fa-key"></i> Siap klaim</span>`;
+            return `<span class="osis-badge" style="background:var(--yellow);color:var(--on-yellow)"><i class="fa-solid fa-key"></i> Siap klaim</span>`;
         }
-        return `<span class="osis-badge" style="background:#ffe9e9;color:var(--red-dark)"><i class="fa-solid fa-triangle-exclamation"></i> Belum ada password</span>`;
+        return `<span class="osis-badge u-st-belum"><i class="fa-solid fa-triangle-exclamation"></i> Belum ada password</span>`;
     },
 
     render() {
@@ -412,11 +436,15 @@ const OsisUsers = {
 
         await Promise.all([OsisUsers.muatSekbid(), OsisUsers.muatAngkatan()]);
         const jabatanOpts = OsisUsers.opsiJabatan(item);
+        const useSheet = !!(window.OsisSheet && typeof OsisSheet.openForm === "function");
         const angOpts = [{ value: "-1", label: "PEMBINA (Lintas Angkatan)" }].concat(
-            (OsisUsers.angkatanList || []).map((a) => ({
-                value: String(a.id),
-                label: escapeHtml(a.nama + (a.aktif === false ? " (Arsip)" : "")),
-            })),
+            (OsisUsers.angkatanList || []).map((a) => {
+                const rawLbl = a.nama + (a.aktif === false ? " (Arsip)" : "");
+                return {
+                    value: String(a.id),
+                    label: useSheet ? rawLbl : escapeHtml(rawLbl),
+                };
+            }),
         );
         let defAng = "-1";
         if (item) {
@@ -435,12 +463,12 @@ const OsisUsers = {
         const bisaPassword = !item || !item.tertaut;
         const fields = [
             {
-                name: "username", label: "Username login", type: "text",
+                name: "username", label: "Username login", type: "text", maxlength: 30,
                 placeholder: "3-30 karakter: huruf, angka, titik, _ atau -",
                 value: item ? (item.username || "") : "",
             },
             {
-                name: "nama", label: "Nama lengkap", type: "text",
+                name: "nama", label: "Nama lengkap", type: "text", maxlength: 80,
                 placeholder: "cth: Asep Muhammad",
                 value: item ? (item.nama || "") : "",
             },
@@ -451,7 +479,7 @@ const OsisUsers = {
                     value: item ? String(item.jabatan || "").trim() : "",
                 }
                 : {
-                    name: "jabatan", label: "Jabatan (sekbid otomatis dari jabatan)", type: "text",
+                    name: "jabatan", label: "Jabatan (sekbid otomatis dari jabatan)", type: "text", maxlength: 80,
                     placeholder: "cth: Ketua Sekbid 1 / Bendahara / Pembina",
                     value: item ? (item.jabatan || "") : "",
                 },
@@ -462,7 +490,7 @@ const OsisUsers = {
                     value: defAng,
                 }
                 : {
-                    name: "angkatan", label: "Angkatan / periode", type: "text",
+                    name: "angkatan", label: "Angkatan / periode", type: "text", maxlength: 40,
                     placeholder: "cth: ADIABI JILID 4",
                     value: item ? (item.angkatan || "") : "",
                 },
@@ -475,12 +503,37 @@ const OsisUsers = {
             });
         }
 
-        const res = await showPopup(item ? "Edit akun OSIS" : "Tambah akun OSIS", "form", {
-            title: item ? "Edit Akun" : "Tambah Akun",
-            tall: true,
-            icon: item ? '<i class="fa-solid fa-pen"></i>' : '<i class="fa-solid fa-user-plus"></i>',
-            fields,
-        });
+        const res = useSheet
+            ? await OsisSheet.openForm({
+                title: item ? "Edit Akun OSIS" : "Tambah Akun OSIS",
+                subtitle: "Atur identitas login, jabatan/sekbid, angkatan, dan password awal pengurus.",
+                icon: item ? '<i class="fa-solid fa-user-pen"></i>' : '<i class="fa-solid fa-user-plus"></i>',
+                iconTone: "red",
+                isEdit: !!item,
+                size: "wide",
+                twoCol: true,
+                submitLabel: item ? "Simpan Perubahan" : "Buat Akun",
+                sections: [
+                    {
+                        title: "Akun & Identitas",
+                        icon: "fa-solid fa-id-badge",
+                        tag: "Wajib",
+                        fields: bisaPassword ? [fields[0], fields[1], fields[4]] : [fields[0], fields[1]]
+                    },
+                    {
+                        title: "Jabatan & Angkatan",
+                        icon: "fa-solid fa-users-gear",
+                        fields: [fields[2], fields[3]],
+                        note: bisaPassword ? "" : "Akun ini sudah tertaut ke Supabase Auth — password diubah langsung oleh pemilik akun di halaman Profil."
+                    }
+                ]
+            })
+            : await showPopup(item ? "Edit akun OSIS" : "Tambah akun OSIS", "form", {
+                title: item ? "Edit Akun" : "Tambah Akun",
+                tall: true,
+                icon: item ? '<i class="fa-solid fa-pen"></i>' : '<i class="fa-solid fa-user-plus"></i>',
+                fields,
+            });
         if (!res) return;
 
         const username = String(res.username || "").trim();

@@ -1049,6 +1049,12 @@ const HeaderMore = {
             else document.documentElement.removeAttribute("data-theme");
         }
     },
+    onSimToggle(checked) {
+        HeaderMore.close();
+        if (typeof OsisAuth !== "undefined" && OsisAuth.toggleSimulasi) {
+            OsisAuth.toggleSimulasi(!!checked);
+        }
+    },
     async logout() {
         HeaderMore.close();
         // Samakan dengan tombol keluar di header (akun biasa = hapus akun).
@@ -1098,6 +1104,11 @@ const HeaderMore = {
         // Visitor di mobile masuk titik-tiga (tombol luar disembunyikan via CSS).
         if (moreVisitor) moreVisitor.style.display = narrow ? "" : "none";
         const superUser = (typeof OsisAuth.isSuper === "function") && OsisAuth.isSuper();
+        const superAsli = (typeof OsisAuth.isSuperAsli === "function") ? OsisAuth.isSuperAsli() : superUser;
+        const simRow = document.getElementById("headerMoreSimRow");
+        const simTog = document.getElementById("headerMoreSimToggle");
+        if (simRow) simRow.style.display = superAsli ? "" : "none";
+        if (simTog) simTog.checked = !!(superAsli && OsisAuth.isSimulasi && OsisAuth.isSimulasi());
         // Edit mode di desktop pakai toggle pill di luar (editToggleWrap),
         // di titik-tiga cuma tampil saat mobile.
         if (editRow) editRow.style.display = (superUser && narrow) ? "" : "none";

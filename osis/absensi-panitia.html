@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>(function(){try{var d=document.documentElement;d.classList.add("osis-shell");if(localStorage.getItem("osis_sidebar_collapsed")==="1")d.classList.add("osis-side-rail");var dark=localStorage.getItem("tarpan_theme")==="dark";if(dark){d.setAttribute("data-theme","dark");d.style.backgroundColor="#111012";var f=function(){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute("content","#111012");};f();document.addEventListener("DOMContentLoaded",f);}else{d.style.backgroundColor="#fffdfa";}}catch(e){}})();</script>
+    <title>Absen Panitia — OSIS TARPAN ONE</title>
+    <link rel="stylesheet" href="../assets/css/shared/style.css?v=45" />
+    <link rel="stylesheet" href="../assets/css/shared/osis2.css?v=32" />
+    <link rel="stylesheet" href="../assets/css/osis/absensi-panitia.css?v=5" />
+    <link rel="stylesheet" href="../assets/css/osis/absensi-qr.css?v=1" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=13" />
+    <script src="../assets/js/osis/shell/osis-sidebar.js?v=58"></script>
+    <script src="../assets/js/osis/shell/osis-navbar.js?v=1"></script>
+    <script src="../assets/js/osis/shell/osis-header.js?v=25"></script>
+    <meta name="theme-color" content="#e11d2e" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="OSIS TARPAN ONE" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+    <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
+    <script src="../assets/js/core/config.js?v=14" defer></script>
+    <script src="../assets/js/core/db.js?v=44" defer></script>
+    <script src="../assets/js/services/aktivitas.js?v=10" defer></script>
+    <script src="../assets/js/core/app.js?v=18" defer></script>
+    <script src="../assets/js/shared/ui/dropdown.js?v=3" defer></script>
+    <script src="../assets/js/shared/ui/toast.js?v=10" defer></script>
+    <script src="../assets/js/shared/ui/notice.js?v=10" defer></script>
+    <script src="../assets/js/services/upload.js?v=11" defer></script>
+    <script src="../assets/js/shared/ui/show-popup.js?v=20" defer></script>
+    <script src="../assets/js/core/osis-auth.js?v=21" defer></script>
+    <script src="../assets/js/osis/shell/osis-visitor.js?v=6" defer></script>
+    <script src="../assets/js/shared/utilities/form-persist.js?v=10" defer></script>
+    <script src="../assets/js/osis/modules/absensi-panitia.js?v=7" defer></script>
+    <script src="../assets/js/vendor/qrcode.min.js?v=1" defer></script>
+    <script src="../assets/js/vendor/jsQR.min.js?v=1" defer></script>
+    <script src="../assets/js/osis/modules/absensi-qr.js?v=1" defer></script>
+    <script src="../assets/js/pwa/pwa.js?v=14" defer></script>
+  </head>
+  <body>
+    <header class="top-nav">
+      <a href="../index#/" class="brand">
+        <div class="logo-box"><img data-foto="logo1" alt="Logo" /></div>
+        <div class="brand-text">
+          <h2>ABSEN PANITIA</h2>
+          <p>Hari Acara OSIS</p>
+        </div>
+      </a>
+      <div class="top-nav-extra">
+        <a href="../index#/" class="btn btn-white btn-sm"><i class="fa-solid fa-house"></i> Beranda</a>
+        <div id="areaAuth"></div>
+      </div>
+    </header>
+    <script>window.OsisShellMount&&OsisShellMount()</script>
+
+    <div class="osis-wrap">
+      <div class="osis-top-search" id="apTopSearch" data-osis-auto-count="1">
+        <div class="osis-sb-bar">
+          <div class="osis-sb-row">
+            <i class="fa-solid fa-magnifying-glass osis-sb-ico"></i>
+            <input
+              type="text"
+              id="apFilterQ"
+              class="osis-sb-input"
+              placeholder="Cari nama panitia, sie/tugas, atau nama acara..."
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="osis-sb-clear"
+              id="btnClearApQ"
+              title="Hapus pencarian"
+              style="display: none"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+            <span class="osis-sb-divider" aria-hidden="true"></span>
+            <button type="button" class="osis-sb-filter-btn" aria-expanded="false">
+              <i class="fa-solid fa-sliders"></i>
+              <span>Filter</span>
+              <span class="osis-sb-badge" hidden>0</span>
+              <i class="fa-solid fa-chevron-down osis-sb-chev"></i>
+            </button>
+          </div>
+        </div>
+        <div class="osis-sb-panel">
+          <div class="osis-sb-panel-head">
+            <span class="osis-sb-panel-title"><i class="fa-solid fa-filter"></i> Filter Panitia &amp; Acara</span>
+            <div class="osis-sb-panel-acts">
+              <button type="button" class="btn btn-white btn-sm" id="btnResetApFilter" title="Reset filter">
+                <i class="fa-solid fa-rotate-left"></i> Reset
+              </button>
+              <button type="button" class="osis-sb-close" title="Tutup filter">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+          <div class="osis-sb-fields">
+            <div class="osis-sb-field grow">
+              <label>Tanggal Acara</label>
+              <input type="date" id="apFilterTanggal" class="admin-input" />
+            </div>
+            <div class="osis-sb-field grow">
+              <label>Status Kehadiran</label>
+              <select id="apFilterStatus" class="admin-input">
+                <option value="">Semua Status</option>
+                <option value="belum">Belum Dicek</option>
+                <option value="hadir">Ada (Hadir)</option>
+                <option value="izin">Izin</option>
+                <option value="sakit">Sakit</option>
+                <option value="alpha">Alpha (Tidak Ada)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="osis-hero ap-hero">
+        <div class="osis-hero-head">
+          <div class="osis-avatar ap-hero-ico">
+            <i class="fa-solid fa-user-check"></i>
+          </div>
+          <div class="osis-hero-copy">
+            <h1>ABSEN KHUSUS PANITIA</h1>
+            <p>
+              Tetapkan siapa saja pengurus yang bertugas jadi panitia di hari acara, lalu cek cepat orangnya ada atau tidak di lapangan.
+            </p>
+          </div>
+        </div>
+        <div class="osis-hero-acts ap-hero-actions">
+          <button
+            type="button"
+            class="btn btn-red"
+            id="btnBuatAcara"
+            style="display: none"
+          >
+            <i class="fa-solid fa-plus"></i> Buat Acara Panitia
+          </button>
+          <button
+            type="button"
+            class="btn btn-white"
+            id="btnAbsenQr"
+          >
+            <i class="fa-solid fa-qrcode"></i> Absen QR
+          </button>
+          <a href="absensi" class="btn btn-white">
+            <i class="fa-solid fa-clipboard-user"></i> Absen Rutin
+          </a>
+        </div>
+      </div>
+
+      <div id="apMigrasiNotice" class="ap-migrasi-box" style="display: none">
+        <i class="fa-solid fa-database"></i>
+        <div>
+          <b>Tabel Absen Panitia belum dipasang di Supabase</b>
+          <p>Jalankan file <code>database/migrations/migrasi-absensi-panitia.sql</code> di Supabase SQL Editor agar fitur penyimpanan aktif.</p>
+        </div>
+      </div>
+
+      <div class="ap-cols">
+        <aside class="ap-side">
+          <div class="stat-grid" id="apStats">
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico blue"><i class="fa-solid fa-users-gear"></i></span>
+                <span class="lbl">Panitia Ditetapkan</span>
+              </div>
+              <b id="statApTotal">-</b>
+              <small id="subApTotal">pilih acara</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico green"><i class="fa-solid fa-circle-check"></i></span>
+                <span class="lbl">Ada / Hadir</span>
+              </div>
+              <b id="statApHadir">-</b>
+              <small id="subApHadir">0% hadir</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico red"><i class="fa-solid fa-user-xmark"></i></span>
+                <span class="lbl">Izin / Sakit / Alpha</span>
+              </div>
+              <b id="statApTidak">-</b>
+              <small id="subApTidak">belum ada</small>
+            </div>
+            <div class="stat-card">
+              <div class="stat-head">
+                <span class="stat-ico yellow"><i class="fa-solid fa-hourglass-half"></i></span>
+                <span class="lbl">Belum Dicek</span>
+              </div>
+              <b id="statApBelum">-</b>
+              <small id="subApBelum">menunggu absen</small>
+            </div>
+          </div>
+
+          <div class="ap-panel">
+            <div class="ap-panel-head">
+              <span><i class="fa-solid fa-calendar-day"></i> Acara Kepanitiaan</span>
+              <span class="ap-pill-cnt" id="apAcaraCount">0</span>
+            </div>
+            <div class="ap-acara-rail" id="apAcaraRail">
+              <div class="ap-panel-empty">Memuat acara...</div>
+            </div>
+          </div>
+
+          <div class="ap-panel" id="apSiePanel" style="display: none">
+            <div class="ap-panel-head">
+              <span><i class="fa-solid fa-sitemap"></i> Rekap per Sie / Tugas</span>
+            </div>
+            <div class="ap-sie-list" id="apSieList"></div>
+          </div>
+        </aside>
+
+        <section class="ap-main">
+          <div id="qrDraftBanner" class="qr-banner-wrap" data-qr-target="panitia" style="margin-bottom: 12px"></div>
+          <div id="apMainWrap">
+            <div class="ap-card">
+              <div class="loading-block">
+                <div class="spinner"></div>
+                Memuat data absen panitia...
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- POPUP FORM: Buat / Edit Acara + Tetapkan Daftar Panitia -->
+    <div class="osis-sheet" id="apAcaraForm">
+      <div class="osis-sheet-box is-wide">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico red"><i class="fa-solid fa-users-gear"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="apFormTitle">Buat Acara Panitia</span>
+                  <span class="osis-sheet-badge" data-auto-mode="1">Baru</span>
+                </div>
+                <div class="osis-sheet-sub">Isi detail hari acara dan tetapkan panitia (dari data anggota OSIS atau nama bebas siapa saja).</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="icon-btn osis-sheet-close"
+              onclick="AbsensiPanitia.tutupForm()"
+              title="Tutup"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="osis-sheet-body">
+          <div class="osis-fcols">
+            <div class="osis-fstack">
+              <div class="osis-fsec">
+                <div class="osis-fsec-head">
+                  <span class="osis-fsec-lbl"><i class="fa-solid fa-calendar-check"></i> Detail Acara</span>
+                  <span class="osis-fsec-tag">Utama</span>
+                </div>
+                <div class="osis-fgrid-2">
+                  <div class="field">
+                    <label>Nama Acara</label>
+                    <input
+                      type="text"
+                      id="apFormNama"
+                      class="admin-input"
+                      placeholder="cth: Classmeeting Hari 1 / MPLS"
+                      maxlength="120"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Tanggal Acara</label>
+                    <input type="date" id="apFormTanggal" class="admin-input" />
+                  </div>
+                </div>
+                <div class="osis-fgrid-2">
+                  <div class="field">
+                    <label>Lokasi / Titik Kumpul (opsional)</label>
+                    <input
+                      type="text"
+                      id="apFormLokasi"
+                      class="admin-input"
+                      placeholder="cth: Lapangan Utama / Aula"
+                      maxlength="100"
+                    />
+                  </div>
+                  <div class="field">
+                    <label>Catatan Singkat (opsional)</label>
+                    <input
+                      type="text"
+                      id="apFormCatatan"
+                      class="admin-input"
+                      placeholder="cth: Kumpul jam 06.30 pakai PDH"
+                      maxlength="240"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="ap-picker-box">
+                <div class="ap-picker-top">
+                  <div class="ap-sec-lbl">
+                    <i class="fa-solid fa-user-plus"></i> Pilih / Tambah Panitia (<span id="apRosterTersediaCount">0</span> anggota)
+                  </div>
+                  <div class="ap-copy-row" id="apSalinWrap" style="display: none">
+                    <select id="apSalinSelect" class="admin-input ap-salin-sel"></select>
+                    <button type="button" class="btn btn-white btn-sm" id="btnSalinPanitia" title="Salin daftar panitia &amp; sie dari acara sebelumnya">
+                      <i class="fa-solid fa-copy"></i> Salin Panitia
+                    </button>
+                  </div>
+                </div>
+
+                <div class="ap-tahun-pills" id="apFormTahunTabs"></div>
+
+                <div class="ap-search-add">
+                  <input
+                    type="text"
+                    id="apRosterSearch"
+                    class="admin-input"
+                    placeholder="Cari anggota atau ketik nama bebas... (pisah koma / paste baris)"
+                    autocomplete="off"
+                    maxlength="2000"
+                  />
+                  <button type="button" class="btn btn-white btn-sm" id="btnPilihSemuaRoster" title="Masukkan semua anggota yang tampil di daftar bawah">
+                    <i class="fa-solid fa-check-double"></i> Pilih Semua
+                  </button>
+                </div>
+
+                <div class="ap-roster-list" id="apRosterBelum"></div>
+              </div>
+            </div>
+
+            <div class="osis-fsec">
+              <div class="ap-selected-head" style="margin-top: 0">
+                <div class="ap-sec-lbl">
+                  <i class="fa-solid fa-clipboard-check"></i> Panitia Ditetapkan (<span id="apPilihCount">0</span> orang)
+                </div>
+                <button type="button" class="ap-link-danger" id="btnKosongkanPanitia">
+                  <i class="fa-solid fa-trash-can"></i> Kosongkan pilihan
+                </button>
+              </div>
+              <div class="ap-selected-list" id="apPanitiaRows"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan · tarik pil atas untuk tutup</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalApAcara">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanApAcara">
+              <i class="fa-solid fa-floppy-disk"></i> Simpan Acara &amp; Panitia
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- POPUP KETERANGAN / ALASAN PER PANITIA -->
+    <div class="osis-sheet" id="apAlasanModal">
+      <div class="osis-sheet-box is-compact">
+        <div class="osis-sheet-top">
+          <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">
+            <div class="osis-sheet-stripe"></div>
+            <span class="osis-sheet-pill"></span>
+          </div>
+          <div class="osis-sheet-head">
+            <div class="osis-sheet-head-l">
+              <span class="osis-sheet-ico amber"><i class="fa-solid fa-comment-dots"></i></span>
+              <div class="osis-sheet-title-wrap">
+                <div class="osis-sheet-title-row">
+                  <span class="osis-sheet-title" id="apAlasanNama">Keterangan Panitia</span>
+                </div>
+                <div class="osis-sheet-sub">Pilih status &amp; tambahkan catatan opsional untuk panitia ini.</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="icon-btn osis-sheet-close"
+              onclick="AbsensiPanitia.tutupAlasan()"
+              title="Tutup"
+            >
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="osis-sheet-body">
+          <div class="osis-fsec">
+            <div class="field">
+              <label>Status Kehadiran</label>
+              <select id="apAlasanStatus" class="admin-input">
+                <option value="hadir">Ada (Hadir)</option>
+                <option value="izin">Izin</option>
+                <option value="sakit">Sakit</option>
+                <option value="alpha">Alpha (Tidak Ada)</option>
+                <option value="belum">Belum Dicek</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Keterangan / Alasan (opsional)</label>
+              <input
+                type="text"
+                id="apAlasanInput"
+                class="admin-input"
+                placeholder="cth: Izin ikut lomba / Jaga pos depan / Telat 15 menit"
+                maxlength="200"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="osis-sheet-foot">
+          <span class="osis-sheet-hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> simpan</span>
+          <div class="osis-sheet-acts">
+            <button type="button" class="btn btn-white" id="btnBatalApAlasan">Batal</button>
+            <button type="button" class="btn btn-red" id="btnSimpanApAlasan">
+              <i class="fa-solid fa-check"></i> Simpan
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

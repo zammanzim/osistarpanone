@@ -1,107 +1,166 @@
 /* =========================================================================
-   OSIS TARPAN ONE — Dark Mode Theme (Warm Obsidian Neo-Brutalism)
+   OSIS TARPAN ONE — Dark Mode Theme v2 (Warm Charcoal Neo-Brutalism)
    Aktif hanya jika html[data-theme="dark"] terpasang (default tetap terang).
-   QR code (.qr-kotak, .abs-qr) dibiarkan putih agar kamera selalu mudah scan.
    ========================================================================= */
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  background: #16131b;
-  --red: #f02d3e;
-  --red-dark: #ff6b7a;
-  --red-deep: #9f1220;
-  --ink: #f3ede8;
-  --bd: #564c63;
-  --sh: #08070b;
-  --inv-bg: #0f0d13;
-  --inv-fg: #f3ede8;
-  --on-yellow: #1a1314;
-  --paper: #16131b;
-  --paper-2: #2b2633;
+  background: #111012;
+  --red: #f03042;
+  --red-dark: #ff6e7c;
+  --red-deep: #b81526;
+  --ink: #f4efe9;
+  --bd: #4a444d;
+  --sh: #050406;
+  --inv-bg: #0b0a0c;
+  --inv-fg: #f4efe9;
+  --on-yellow: #171213;
+  --paper: #111012;
+  --paper-2: #252227;
   --yellow: #ffd11a;
   --green: #38d97c;
-  --green-bg: #143222;
-  --white: #211d28;
-  --gray: #aba0b4;
-  --line: #393244;
-  --shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  --green-bg: #122d1f;
+  --white: #1b191d;
+  --gray: #a59d99;
+  --line: #302c33;
+  --shadow: 0 14px 34px rgba(0, 0, 0, 0.52);
   --shadow-hard: 5px 5px 0 var(--sh);
+
+  /* Semantic dark surfaces (internal OSIS & publik) */
+  --dm-chrome: #161418;
+  --dm-amber-bg: #2a2112;
+  --dm-amber-fg: #ffd666;
+  --dm-amber-bd: #6b5322;
+  --dm-green-bg: #122d1f;
+  --dm-green-fg: #7ce8a8;
+  --dm-green-bd: #245c3e;
+  --dm-red-bg: #34161e;
+  --dm-red-fg: #ff8c99;
+  --dm-red-bd: #6e2938;
+  --dm-blue-bg: #14243d;
+  --dm-blue-fg: #8ab8ff;
+  --dm-blue-bd: #29497a;
+  --dm-cyan-bg: #112a38;
+  --dm-cyan-fg: #7ad0ff;
+  --dm-purple-bg: #261a3b;
+  --dm-purple-fg: #c4a5ff;
+  --dm-orange-bg: #331f12;
+  --dm-orange-fg: #ffaf66;
+  --dm-pink-bg: #361626;
+  --dm-pink-fg: #ff85b3;
+  --dm-indigo-bg: #211f40;
+  --dm-indigo-fg: #a5b4fc;
 }
 
-/* ---- Native controls ---- */
+html[data-theme="dark"] ::selection {
+  background: rgba(240, 48, 66, 0.36);
+  color: #ffffff;
+}
+
+/* ---- Native controls & focus ---- */
 html[data-theme="dark"] input,
 html[data-theme="dark"] select,
 html[data-theme="dark"] textarea {
   color: var(--ink);
+  accent-color: var(--red);
 }
 html[data-theme="dark"] input::placeholder,
 html[data-theme="dark"] textarea::placeholder {
   color: var(--gray);
-  opacity: 0.78;
+  opacity: 0.74;
 }
 html[data-theme="dark"] select option {
-  background: #211d28;
-  color: #f3ede8;
+  background: var(--white);
+  color: var(--ink);
+}
+html[data-theme="dark"] .field input:focus,
+html[data-theme="dark"] .field textarea:focus,
+html[data-theme="dark"] .admin-input:focus {
+  border-color: #6b6270;
 }
 
-/* ---- Switch, header-more & sidebar shell polish ---- */
-html[data-theme="dark"] .edit-slider::after {
-  background: #ffffff;
-  border-color: #08070b;
+/* ---- Modal / Dialog elevation ---- */
+html[data-theme="dark"] .kas-form-inner,
+html[data-theme="dark"] .agenda-form-inner,
+html[data-theme="dark"] .agenda-detail-inner,
+html[data-theme="dark"] .aks-form-inner,
+html[data-theme="dark"] .ww-form-inner,
+html[data-theme="dark"] .program-form-inner,
+html[data-theme="dark"] .struktur-modal-box,
+html[data-theme="dark"] .uni-box {
+  box-shadow:
+    6px 6px 0 var(--sh),
+    0 20px 48px rgba(0, 0, 0, 0.56);
 }
-html[data-theme="dark"] #headerMoreThemeRow i,
-html[data-theme="dark"] #osisMoreThemeRow i {
-  color: var(--yellow);
+
+/* ---- OSIS Shell Chrome (Top-nav, Sidebar, Search, Accordion, FAB) ---- */
+html.osis-shell[data-theme="dark"] {
+  background: var(--paper);
 }
-html[data-theme="dark"] .vitem-count {
-  background: var(--red);
-  color: #fff;
+html.osis-shell[data-theme="dark"] .top-nav {
+  background: var(--dm-chrome);
 }
-html[data-theme="dark"] .toast-success i {
-  color: var(--green);
+html[data-theme="dark"] .osis-sidebar,
+html[data-theme="dark"] .osis-sidebar-head,
+html[data-theme="dark"] .osis-side-top {
+  background: var(--dm-chrome);
 }
-html[data-theme="dark"] .toast-info i {
-  color: var(--yellow);
+html[data-theme="dark"] .osis-sidebar-foot {
+  background: #131115;
 }
-html[data-theme="dark"] .notice-dark {
-  background: #0d0b10;
-  color: #ffd43b;
+html[data-theme="dark"] .osis-side-search {
+  background: var(--paper);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .osis-side-search:focus-within {
+  background: var(--white);
+  border-color: #6b6270;
+}
+html[data-theme="dark"] .osis-side-dash {
+  background: var(--white);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .osis-side-dash:not(.active):hover {
+  background: var(--paper-2);
   border-color: var(--bd);
 }
-html[data-theme="dark"] .notice-green {
-  background: #143222;
-  color: #7ce8a8;
+html[data-theme="dark"] .osis-pin-strip {
+  background: var(--paper);
+  border-color: var(--line);
 }
-html[data-theme="dark"] .nav-sheet-item.active .nsi-ico {
+html[data-theme="dark"] .osis-pin-strip .pin-lbl {
+  color: var(--yellow);
+}
+html[data-theme="dark"] .osis-pin-chip {
   background: var(--white);
-  color: var(--red);
+  border-color: rgba(255, 255, 255, 0.14);
 }
-html[data-theme="dark"] .pembina-section {
-  background:
-    repeating-linear-gradient(
-      -45deg,
-      rgba(255, 255, 255, 0.03) 0 14px,
-      transparent 14px 28px
-    ),
-    radial-gradient(circle at 10% 25%, rgba(240, 45, 62, 0.14), transparent 50%),
-    radial-gradient(circle at 90% 80%, rgba(255, 209, 26, 0.1), transparent 50%),
-    var(--white);
+html[data-theme="dark"] .osis-sidebar nav {
+  scrollbar-color: rgba(255, 253, 250, 0.2) transparent;
 }
-html[data-theme="dark"] .osis-pop-box {
-  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.1px, transparent 1.1px);
+html[data-theme="dark"] .osis-sidebar nav::-webkit-scrollbar-thumb {
+  background: rgba(255, 253, 250, 0.18);
 }
-html[data-theme="dark"] .ang-more-box {
-  border-bottom-color: rgba(255, 255, 255, 0.16);
+html[data-theme="dark"] .osis-sidebar nav:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 253, 250, 0.34);
 }
-html[data-theme="dark"] .osis-side-dash:hover {
-  background: var(--paper-2);
+html[data-theme="dark"] .osis-side-search .s-clr {
+  background: rgba(255, 255, 255, 0.12);
 }
-html[data-theme="dark"] .osis-sidebar-link:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+html[data-theme="dark"] .osis-side-sec:hover {
+  background: rgba(255, 255, 255, 0.06);
 }
-html[data-theme="dark"] .osis-sidebar-link .sic,
-html[data-theme="dark"] .osis-side-sec .sec-cnt {
-  border-color: rgba(255, 255, 255, 0.16);
+html[data-theme="dark"] .osis-side-sec .sec-dot {
+  background: var(--sec-dark-bg, var(--paper-2));
+  color: var(--sec-dark-fg, var(--ink));
+}
+html[data-theme="dark"] .side-pin-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
+}
+html[data-theme="dark"] .osis-side-row.active .side-pin-btn:hover {
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
 }
 html[data-theme="dark"] .side-edit-row:hover {
   background: rgba(255, 255, 255, 0.06);
@@ -111,24 +170,213 @@ html[data-theme="dark"] .side-grip:hover,
 html[data-theme="dark"] .side-grup-grip:hover,
 html[data-theme="dark"] .side-sec-pen:hover,
 html[data-theme="dark"] .side-edit-pen:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.09);
   color: var(--ink);
 }
 html[data-theme="dark"] .uni-hapus {
-  background: #3a1922;
-  color: #ff8c99;
+  background: var(--dm-red-bg);
+  color: var(--dm-red-fg);
 }
 html[data-theme="dark"] .uni-hapus:hover {
-  background: #4b202b;
+  background: #481e29;
+}
+html[data-theme="dark"] .ang-more-box {
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+html[data-theme="dark"] .ang-acc.open > .ang-acc-head {
+  background: var(--dm-amber-bg);
+  color: var(--ink);
+}
+html[data-theme="dark"] .ang-acc.open > .ang-acc-head:hover {
+  background: #352a17;
+}
+html[data-theme="dark"] .osis-det-box {
+  box-shadow: 2px 2px 0 var(--sh);
+}
+html[data-theme="dark"] .osis-hero {
+  background-color: var(--white);
+  background-image:
+    radial-gradient(circle at 96% 12%, rgba(255, 209, 26, 0.11), transparent 38%),
+    radial-gradient(circle at 86% 108%, rgba(240, 48, 66, 0.12), transparent 44%),
+    radial-gradient(rgba(255, 255, 255, 0.055) 1.15px, transparent 1.15px);
+}
+html[data-theme="dark"] .osis-fab-bg {
+  background: rgba(5, 4, 7, 0.56);
+}
+html[data-theme="dark"] .osis-fab.open .osis-fab-main {
+  background: var(--paper-2);
+  color: var(--yellow);
+}
+html[data-theme="dark"] .osis-fab-item.is-primary:hover {
+  background: #ffe052;
+  color: var(--on-yellow);
+}
+html[data-theme="dark"] .osis-fab-item.is-primary .osis-fab-item-ico {
+  background: #171213;
+  border-color: #171213;
+  color: var(--yellow);
+}
+
+/* ---- Switch, toast, notice, & header-more polish ---- */
+html[data-theme="dark"] .edit-slider::after {
+  background: #ffffff;
+  border-color: #050406;
+}
+html[data-theme="dark"] #headerMoreThemeRow i,
+html[data-theme="dark"] #osisMoreThemeRow i {
+  color: var(--yellow);
+}
+html[data-theme="dark"] .vitem-count {
+  background: var(--red);
+  color: #fff;
+}
+html[data-theme="dark"] .vdot {
+  background: #524b57;
+}
+html[data-theme="dark"] .toast-success i {
+  color: var(--green);
+}
+html[data-theme="dark"] .toast-info i {
+  color: var(--yellow);
+}
+html[data-theme="dark"] .notice-dark {
+  background: #0d0c0f;
+  color: #ffd43b;
+  border-color: var(--bd);
+}
+html[data-theme="dark"] .notice-green {
+  background: var(--dm-green-bg);
+  color: var(--dm-green-fg);
+}
+html[data-theme="dark"] .nav-sheet-item.active .nsi-ico {
+  background: var(--white);
+  color: var(--red);
+}
+html[data-theme="dark"] .nav-more-dot {
+  border-color: var(--white);
+}
+
+/* ---- OSIS Dark Hero Summary Cards & Pill Border Softening ---- */
+html[data-theme="dark"] .saldo-hero,
+html[data-theme="dark"] .angg-total-hero,
+html[data-theme="dark"] .tb-total-hero,
+html[data-theme="dark"] .uk-total-hero,
+html[data-theme="dark"] .prof-dark-card,
+html[data-theme="dark"] .info-spot-box,
+html[data-theme="dark"] .absen-progress {
+  background: linear-gradient(155deg, #161419 0%, #0b0a0d 100%);
+  border-color: #544d59;
+}
+html[data-theme="dark"] .saldo-status-pill,
+html[data-theme="dark"] .angg-periode-pill,
+html[data-theme="dark"] .tb-cek-pill,
+html[data-theme="dark"] .uk-lunas-pill,
+html[data-theme="dark"] .prof-role-pill,
+html[data-theme="dark"] .hak-chip.super,
+html[data-theme="dark"] .absen-progress .track {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+/* ---- OSIS Dashboard (osis/index.html) ---- */
+html[data-theme="dark"] .personal-bento {
+  background: linear-gradient(150deg, #2b2211 0%, #1d170e 100%);
+  border-color: #c99d12;
+  color: var(--ink);
+}
+html[data-theme="dark"] .personal-bento .pb-head {
+  color: var(--yellow);
+}
+html[data-theme="dark"] .personal-bento .pb-head small {
+  background: #16130d;
+  color: var(--yellow);
+  border-color: var(--dm-amber-bd);
+}
+html[data-theme="dark"] .personal-bento .pb-card {
+  background: var(--white);
+  color: var(--ink);
+  border-color: var(--bd);
+}
+html[data-theme="dark"] .dash-stat.stat-kas {
+  background: linear-gradient(155deg, #122d1f 0%, #16221b 100%);
+  border-color: var(--dm-green-bd);
+}
+html[data-theme="dark"] .dash-stat.stat-kas b {
+  color: var(--dm-green-fg);
+}
+html[data-theme="dark"] #visitorOverlay .vstat-card.now b {
+  color: var(--on-yellow);
+}
+html[data-theme="dark"] .dkb-item {
+  box-shadow: 2px 2px 0 var(--sh);
+}
+
+/* ---- Public & shared dot/stripe patterns ---- */
+html[data-theme="dark"] .visimisi {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.055) 1.5px, transparent 1.5px),
+    var(--paper-2);
+  background-size: 20px 20px, auto;
+}
+html[data-theme="dark"] .pengurus-wrap {
+  background-image: radial-gradient(
+    rgba(255, 255, 255, 0.06) 1.5px,
+    transparent 1.6px
+  );
+}
+html[data-theme="dark"] .pembina-section {
+  border-top-color: rgba(255, 255, 255, 0.14);
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.025) 0 14px,
+      transparent 14px 28px
+    ),
+    radial-gradient(circle at 10% 25%, rgba(240, 48, 66, 0.14), transparent 50%),
+    radial-gradient(circle at 90% 80%, rgba(255, 209, 26, 0.09), transparent 50%),
+    var(--white);
+}
+html[data-theme="dark"] .sekbid-foto-fallback,
+html[data-theme="dark"] .sekbid-foto-loading,
+html[data-theme="dark"] .media-muat-loading,
+html[data-theme="dark"] .poster-media {
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      rgba(255, 255, 255, 0.04) 0 14px,
+      transparent 14px 28px
+    ),
+    var(--paper-2);
+}
+html[data-theme="dark"] .logo-makna-card[data-area="osis"]::after,
+html[data-theme="dark"] .logo-makna-card[data-area="padi"]::after,
+html[data-theme="dark"] .logo-makna-card[data-area="bintang"]::after,
+html[data-theme="dark"] .logo-makna-card[data-area="kapas"]::after {
+  border-top-color: rgba(255, 255, 255, 0.25);
+}
+html[data-theme="dark"] .struktur-close,
+html[data-theme="dark"] .struktur-nav,
+html[data-theme="dark"] .struktur-edit {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+html[data-theme="dark"] .pg-pop-visi,
+html[data-theme="dark"] .pg-pop-misi {
+  background: #27171c;
+}
+html[data-theme="dark"] body.edit-mode [data-edit-key]:focus {
+  background: #2c2019;
 }
 html[data-theme="dark"] .info-row-foot {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
+}
+html[data-theme="dark"] .dok-card-foot {
+  background: var(--dm-chrome);
 }
 html[data-theme="dark"] .vid-play i,
 html[data-theme="dark"] .foto-oleh,
 html[data-theme="dark"] .feed-play,
 html[data-theme="dark"] .feed-mute {
-  background: rgba(22, 19, 27, 0.88);
+  background: rgba(17, 16, 18, 0.88);
   color: var(--ink);
 }
 
@@ -144,7 +392,7 @@ html[data-theme="dark"] .not-orang,
 html[data-theme="dark"] .infv-ringkas,
 html[data-theme="dark"] .infv-isi,
 html[data-theme="dark"] [data-view="musik"] .lagu-artis {
-  color: #dcd4df;
+  color: #ddd6cf;
 }
 html[data-theme="dark"] [data-view="musik"] .lagu-pesan {
   background: rgba(255, 255, 255, 0.04);
@@ -153,7 +401,7 @@ html[data-theme="dark"] [data-view="musik"] .lagu-pesan {
   color: var(--ink);
 }
 html[data-theme="dark"] [data-view="musik"] .lagu-item.selesai {
-  background: linear-gradient(180deg, #143222 0%, var(--white) 58%);
+  background: linear-gradient(180deg, var(--dm-green-bg) 0%, var(--white) 58%);
   border-color: var(--green);
   box-shadow: 3.5px 3.5px 0 var(--green);
 }
@@ -164,7 +412,7 @@ html[data-theme="dark"] [data-view="musik"] .lagu-item.selesai .lagu-pesan {
   border-left-color: var(--green);
 }
 html[data-theme="dark"] [data-view="musik"] .lagu-item.selesai .lagu-kaset {
-  background: #0e2418;
+  background: #0d2217;
   border-color: var(--bd);
 }
 html[data-theme="dark"] [data-view="musik"] .lagu-badge-selesai {
@@ -172,7 +420,7 @@ html[data-theme="dark"] [data-view="musik"] .lagu-badge-selesai {
   color: #0b2014;
 }
 html[data-theme="dark"] [data-view="aspirasi"] .pesan-item.is-private {
-  background: linear-gradient(180deg, #331620 0%, var(--white) 58%);
+  background: linear-gradient(180deg, #32151f 0%, var(--white) 58%);
   border-color: var(--red);
   box-shadow: 3.5px 3.5px 0 var(--red);
 }
@@ -181,7 +429,7 @@ html[data-theme="dark"] [data-view="aspirasi"] .pesan-item.is-private:hover {
 }
 html[data-theme="dark"] [data-view="aspirasi"] .pesan-balas,
 html[data-theme="dark"] [data-view="musik"] .pesan-balas {
-  background: #2b2419;
+  background: var(--dm-amber-bg);
   color: var(--ink);
 }
 html[data-theme="dark"] [data-view="aspirasi"] .pesan-balas.is-editing,
@@ -189,8 +437,8 @@ html[data-theme="dark"] [data-view="musik"] .pesan-balas.is-editing {
   background: var(--white);
 }
 html[data-theme="dark"] .sm-act-btn.selesai {
-  background: #143222;
-  color: #7ce8a8;
+  background: var(--dm-green-bg);
+  color: var(--dm-green-fg);
   border-color: var(--green);
 }
 html[data-theme="dark"] .sm-act-btn.selesai:hover,
@@ -210,8 +458,8 @@ html[data-theme="dark"] .sm-act-btn.balas.edited:hover {
 }
 html[data-theme="dark"] .sm-act-btn.hapus-balas,
 html[data-theme="dark"] .sm-act-ico.del {
-  background: #3a1922;
-  color: #ff8c99;
+  background: var(--dm-red-bg);
+  color: var(--dm-red-fg);
 }
 html[data-theme="dark"] .sm-act-btn.hapus-balas:hover,
 html[data-theme="dark"] .sm-act-ico.del:hover {
@@ -220,9 +468,9 @@ html[data-theme="dark"] .sm-act-ico.del:hover {
 }
 html[data-theme="dark"] .login-body {
   background:
-    radial-gradient(circle at 12% 16%, rgba(255, 204, 0, 0.14) 0, transparent 34%),
-    radial-gradient(circle at 88% 84%, rgba(225, 29, 46, 0.14) 0, transparent 36%),
-    radial-gradient(rgba(255, 255, 255, 0.07) 1.5px, transparent 1.5px),
+    radial-gradient(circle at 12% 16%, rgba(255, 204, 0, 0.13) 0, transparent 34%),
+    radial-gradient(circle at 88% 84%, rgba(240, 48, 66, 0.14) 0, transparent 36%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 1.5px, transparent 1.5px),
     var(--paper);
   background-size: auto, auto, 22px 22px, auto;
 }
@@ -234,24 +482,41 @@ html[data-theme="dark"] .lagu-rule-note,
 html[data-theme="dark"] .sm-form-col .form-card.is-editing,
 html[data-theme="dark"] .tes-migrasi,
 html[data-theme="dark"] .tes-koreksi-box,
+html[data-theme="dark"] .ap-migrasi-box,
 html[data-theme="dark"] .ww-banner,
 html[data-theme="dark"] .info-to-pill,
 html[data-theme="dark"] .info-kepada,
 html[data-theme="dark"] .not-orang,
 html[data-theme="dark"] .tb-milik-mini,
 html[data-theme="dark"] .uk-tarif-scope,
+html[data-theme="dark"] .uk-skip-box,
 html[data-theme="dark"] .uk-week.cicil,
 html[data-theme="dark"] .uk-dot.cicil,
 html[data-theme="dark"] button.stat-card.angg-stat-btn.active,
 html[data-theme="dark"] .angg-bar-btn.active,
 html[data-theme="dark"] .kat-item.on,
 html[data-theme="dark"] .tb-roster-item.on,
-html[data-theme="dark"] .osis-sb-filter-btn.has-active,
+html[data-theme="dark"] .notif-aud label.pilih,
+html[data-theme="dark"] .hw-detail-note,
 html[data-theme="dark"] .osis-sb-panel .filter-chip,
-html[data-theme="dark"] .prog-ico,
-html[data-theme="dark"] .osis-hero .osis-avatar {
-  background: #2e271c;
+html[data-theme="dark"] .prog-ico {
+  background: var(--dm-amber-bg);
   color: var(--ink);
+}
+html[data-theme="dark"] .tes-qcard.ragu {
+  background: linear-gradient(180deg, #2d2413 0%, #231c0f 100%);
+  border-color: var(--dm-amber-bd);
+}
+html[data-theme="dark"] .ap-migrasi-box i,
+html[data-theme="dark"] .kal-cell-bell {
+  color: var(--dm-amber-fg);
+}
+html[data-theme="dark"] .ap-migrasi-box code {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--dm-amber-fg);
+}
+html[data-theme="dark"] .angg-bar-btn.active .angg-bar-track > span {
+  background: var(--yellow);
 }
 html[data-theme="dark"] .stat-ico.yellow,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(3) .stat-ico,
@@ -262,6 +527,8 @@ html[data-theme="dark"] .prof-ico.amber,
 html[data-theme="dark"] .prof-status-pill.warn,
 html[data-theme="dark"] .prof-staged-hint,
 html[data-theme="dark"] .tes-pill.koreksi,
+html[data-theme="dark"] .tes-rev-catatan,
+html[data-theme="dark"] .ap-st-pill.izin,
 html[data-theme="dark"] .tb-head-status.warn,
 html[data-theme="dark"] .uk-roster-badge.cicil,
 html[data-theme="dark"] .uk-badge.cicil,
@@ -271,21 +538,25 @@ html[data-theme="dark"] .osis-det-mico.amber,
 html[data-theme="dark"] .osis-det-kv-ico.t-amber,
 html[data-theme="dark"] .osis-det-alert.warn,
 html[data-theme="dark"] .feed-kat-kocak,
+html[data-theme="dark"] .osis-sb-filter-btn.has-active,
+html[data-theme="dark"] .osis-top-search.in-topnav .osis-sb-filter-btn.has-active,
+html[data-theme="dark"] .osis-top-search:not(.open) .osis-sb-filter-btn.has-active,
+html[data-theme="dark"] .osis-sb-nav-trigger.has-active,
+html[data-theme="dark"] .osis-top-search:not(.mob-open) .osis-sb-nav-trigger.has-active,
 html[data-theme="dark"] .hw-chip.kuning {
-  background: #362a16;
-  color: #ffd666;
+  background: var(--dm-amber-bg);
+  color: var(--dm-amber-fg);
 }
+html[data-theme="dark"] .osis-sb-nav-trigger.has-active i,
+html[data-theme="dark"] .osis-top-search:not(.mob-open) .osis-sb-nav-trigger.has-active i,
 html[data-theme="dark"] .prog-ico,
-html[data-theme="dark"] .osis-hero .osis-avatar {
-  color: #ffd666;
-}
 html[data-theme="dark"] .stat-card.izin b,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(3) b {
-  color: #ffd666;
+  color: var(--dm-amber-fg);
 }
 html[data-theme="dark"] .status-badge[style*="#fff3bf"] {
-  background: #362a16 !important;
-  color: #ffd666 !important;
+  background: var(--dm-amber-bg) !important;
+  color: var(--dm-amber-fg) !important;
 }
 
 /* ---- Neutral hover, focus, & libur tiles ---- */
@@ -293,6 +564,7 @@ html[data-theme="dark"] .profil-drop:hover,
 html[data-theme="dark"] .profil-drop.dragover,
 html[data-theme="dark"] .tes-opsi-btn:hover,
 html[data-theme="dark"] table.kas-tabel tbody tr:hover td,
+html[data-theme="dark"] .tb-day-row:hover,
 html[data-theme="dark"] .tes-navbtn,
 html[data-theme="dark"] .ww-navbtn,
 html[data-theme="dark"] .ww-nav-legend .sw-biasa,
@@ -303,36 +575,60 @@ html[data-theme="dark"] .uk-libur-btn.on {
   background: var(--paper-2);
   color: var(--ink);
 }
+html[data-theme="dark"] .angg-pill.user-no {
+  background: var(--paper-2);
+  color: var(--gray);
+}
+html[data-theme="dark"] .tes-navbtn.aktif,
+html[data-theme="dark"] .ww-navbtn.aktif {
+  background: linear-gradient(180deg, #2d2832, var(--inv-bg));
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
 html[data-theme="dark"] .infv-card.editing [contenteditable="true"]:focus {
-  background: #321d24;
+  background: #301a21;
 }
 html[data-theme="dark"] .uk-week.libur {
   background: repeating-linear-gradient(
     -45deg,
-    #24202b,
-    #24202b 6px,
-    #2d2836 6px,
-    #2d2836 12px
+    #201e23,
+    #201e23 6px,
+    #28252c 6px,
+    #28252c 12px
   );
   color: var(--gray);
 }
 
 /* ---- Hero & detail surface gradients ---- */
 html[data-theme="dark"] .dash-panel.panel-info {
-  background: linear-gradient(180deg, #2d251b 0%, var(--white) 90px);
+  background: linear-gradient(180deg, #292114 0%, var(--white) 90px);
 }
 html[data-theme="dark"] .osis-det-hero,
 html[data-theme="dark"] .tes-hasil-hero {
-  background: linear-gradient(135deg, #2c251d 0%, var(--paper-2) 100%);
+  background: linear-gradient(135deg, #262018 0%, var(--paper-2) 100%);
 }
 html[data-theme="dark"] .osis-det-hero.tone-masuk {
-  background: linear-gradient(135deg, #152b1f 0%, #1c3a29 100%);
+  background: linear-gradient(135deg, #12291c 0%, #193826 100%);
 }
 html[data-theme="dark"] .osis-det-hero.tone-keluar {
-  background: linear-gradient(135deg, #321820 0%, #401d27 100%);
+  background: linear-gradient(135deg, #2f151d 0%, #3d1b24 100%);
 }
 html[data-theme="dark"] .osis-det-hero.tone-blue {
-  background: linear-gradient(135deg, #172338 0%, #1d2f4d 100%);
+  background: linear-gradient(135deg, #142034 0%, #1a2c48 100%);
+}
+
+/* ---- Absen Panitia tinted rows ---- */
+html[data-theme="dark"] .ap-row.st-hadir {
+  background: rgba(56, 217, 124, 0.11);
+}
+html[data-theme="dark"] .ap-row.st-izin {
+  background: rgba(255, 209, 26, 0.11);
+}
+html[data-theme="dark"] .ap-row.st-sakit {
+  background: rgba(138, 184, 255, 0.12);
+}
+html[data-theme="dark"] .ap-row.st-alpha {
+  background: rgba(240, 48, 66, 0.13);
 }
 
 /* ---- Mint / green pastel surfaces & readable accents ---- */
@@ -347,8 +643,9 @@ html[data-theme="dark"] .osis-det-alert.ok,
 html[data-theme="dark"] .upload-row[data-status="done"],
 html[data-theme="dark"] .pol-open,
 html[data-theme="dark"] .jep-answer.correct,
-html[data-theme="dark"] .jep-feedback.good {
-  background: #143222;
+html[data-theme="dark"] .jep-feedback.good,
+html[data-theme="dark"] .hw-status-inline.hw-lolos {
+  background: var(--dm-green-bg);
   color: var(--ink);
 }
 html[data-theme="dark"] .pol-open,
@@ -359,7 +656,6 @@ html[data-theme="dark"] .osis-det-alert.ok,
 html[data-theme="dark"] .upload-row[data-status="done"] .upload-row-head > i,
 html[data-theme="dark"] .not-keputusan > i,
 html[data-theme="dark"] .not-keputusan b,
-html[data-theme="dark"] .abs-ok .tanda,
 html[data-theme="dark"] .stat-ico.green,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(1) .stat-ico,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(1) b,
@@ -380,17 +676,20 @@ html[data-theme="dark"] .nominal.masuk,
 html[data-theme="dark"] .tb-roster-amt,
 html[data-theme="dark"] .uk-hist-main b,
 html[data-theme="dark"] .uk-auto-preview,
-html[data-theme="dark"] .osis-det-amount.masuk {
-  color: #7ce8a8;
+html[data-theme="dark"] .uk-c-green,
+html[data-theme="dark"] .tes-bs-btn.benar i,
+html[data-theme="dark"] .osis-det-amount.masuk,
+html[data-theme="dark"] .hw-status-inline.hw-lolos {
+  color: var(--dm-green-fg);
 }
-html[data-theme="dark"] .abs-ok .tanda,
 html[data-theme="dark"] .stat-ico.green,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(1) .stat-ico,
 html[data-theme="dark"] .tipe-tabs button.on-hadir,
 html[data-theme="dark"] .jenis.sakit,
 html[data-theme="dark"] .jenis.hadir,
 html[data-theme="dark"] .hadir-num,
-html[data-theme="dark"] .qr-item .dot,
+html[data-theme="dark"] .ap-acara-badge.done,
+html[data-theme="dark"] .ap-st-pill.hadir,
 html[data-theme="dark"] .aks-check.on,
 html[data-theme="dark"] .agenda-sekbid-tag.sb-t2,
 html[data-theme="dark"] .agenda-status.selesai,
@@ -423,6 +722,7 @@ html[data-theme="dark"] .uk-person.lunas .uk-ava,
 html[data-theme="dark"] .uk-badge.lunas,
 html[data-theme="dark"] .uk-dot.lunas,
 html[data-theme="dark"] .uk-week.lunas,
+html[data-theme="dark"] .uk-auto-preview,
 html[data-theme="dark"] .uk-libur-btn .tag,
 html[data-theme="dark"] .tes-pill.aktif,
 html[data-theme="dark"] .tes-bs-btn.benar.selected,
@@ -438,30 +738,35 @@ html[data-theme="dark"] .sm-replied-pill,
 html[data-theme="dark"] .osis-det-mico.green,
 html[data-theme="dark"] .osis-det-chip.green,
 html[data-theme="dark"] .osis-det-kv-ico.t-green,
+html[data-theme="dark"] .form-feedback.ok,
 html[data-theme="dark"] .vault-req .st.setuju,
 html[data-theme="dark"] .gal-save {
-  background: #143222;
-  color: #7ce8a8;
+  background: var(--dm-green-bg);
+  color: var(--dm-green-fg);
+}
+html[data-theme="dark"] .tb-meta-pill.ok {
+  border-color: var(--dm-green-bd);
 }
 html[data-theme="dark"] #polStatusBadge[style*="#d6f5d6"],
 html[data-theme="dark"] #polStatusBadge[style*="214, 245, 214"] {
-  background: #143222 !important;
-  color: #7ce8a8 !important;
+  background: var(--dm-green-bg) !important;
+  color: var(--dm-green-fg) !important;
 }
 html[data-theme="dark"] #polStatusBadge[style*="#ffe1e4"],
 html[data-theme="dark"] #polStatusBadge[style*="255, 225, 228"] {
-  background: #3a1922 !important;
-  color: #ff8c99 !important;
+  background: var(--dm-red-bg) !important;
+  color: var(--dm-red-fg) !important;
 }
 
 /* ---- Red / rose pastel surfaces ---- */
-html[data-theme="dark"] .abs-ok .tanda.gagal,
 html[data-theme="dark"] .stat-ico.red,
 html[data-theme="dark"] .tipe-tabs button.on-tidak,
 html[data-theme="dark"] .abs-chip:hover,
 html[data-theme="dark"] .jenis.alpha,
-html[data-theme="dark"] .qr-item.gagal,
+html[data-theme="dark"] .ap-st-pill.alpha,
+html[data-theme="dark"] .ap-sel-rm:hover,
 html[data-theme="dark"] .agenda-chip:hover,
+html[data-theme="dark"] .kb-item.hapus:hover,
 html[data-theme="dark"] .agenda-preview-item .agenda-preview-del,
 html[data-theme="dark"] .agenda-sekbid-tag.sb-t3,
 html[data-theme="dark"] .agenda-status.belum_tindaklanjut,
@@ -475,6 +780,7 @@ html[data-theme="dark"] .dok-ico.pdf,
 html[data-theme="dark"] .dok-kat-pill,
 html[data-theme="dark"] .kmb-cell.out,
 html[data-theme="dark"] .osis-badge.defisit,
+html[data-theme="dark"] .osis-badge.u-st-belum,
 html[data-theme="dark"] .rekap-net.minus,
 html[data-theme="dark"] .saldo-status-pill.defisit,
 html[data-theme="dark"] .jenis.keluar,
@@ -485,6 +791,7 @@ html[data-theme="dark"] .prof-pw-feedback.err,
 html[data-theme="dark"] .prog-tag.batal,
 html[data-theme="dark"] .tb-roster-badge.belum,
 html[data-theme="dark"] .tb-meta-pill.warn,
+html[data-theme="dark"] .tb-day-net.minus,
 html[data-theme="dark"] .uk-roster-badge.nunggak,
 html[data-theme="dark"] .uk-person.nunggak .uk-ava,
 html[data-theme="dark"] .uk-badge.nunggak,
@@ -497,6 +804,7 @@ html[data-theme="dark"] .feed-kat-aib,
 html[data-theme="dark"] .feed-del,
 html[data-theme="dark"] .hw-chip.merah,
 html[data-theme="dark"] .hw-ka-x:hover,
+html[data-theme="dark"] .hw-status-inline.hw-tidak_lolos,
 html[data-theme="dark"] .hw-detail.hw-tidak_lolos .hw-detail-head,
 html[data-theme="dark"] .jep-answer.wrong,
 html[data-theme="dark"] .jep-feedback.bad,
@@ -512,6 +820,7 @@ html[data-theme="dark"] .osis-det-mico.red,
 html[data-theme="dark"] .osis-det-chip.red,
 html[data-theme="dark"] .osis-det-kv-ico.t-red,
 html[data-theme="dark"] .form-feedback.err,
+html[data-theme="dark"] .vault-req .st.tolak,
 html[data-theme="dark"] .upload-row[data-status="error"],
 html[data-theme="dark"] #uploadBar[data-status="error"],
 html[data-theme="dark"] .gal-del,
@@ -519,16 +828,24 @@ html[data-theme="dark"] .edit-del-btn,
 html[data-theme="dark"] .item .foto-del-btn,
 html[data-theme="dark"] .prestasi-card .foto-del-btn,
 html[data-theme="dark"] .side-btn.del {
-  background: #3a1922;
-  color: #ff8c99;
+  background: var(--dm-red-bg);
+  color: var(--dm-red-fg);
+}
+html[data-theme="dark"] .tb-meta-pill.warn {
+  border-color: var(--dm-red-bd);
+}
+html[data-theme="dark"] #uploadBar[data-status="error"] .uploadbar-info small,
+html[data-theme="dark"] .uk-c-red {
+  color: var(--dm-red-fg);
 }
 html[data-theme="dark"] .asp-priv-box:has(input:checked) {
   color: var(--ink);
 }
 
-/* ---- Blue / cyan pastel surfaces ---- */
+/* ---- Blue / cyan / indigo pastel surfaces ---- */
 html[data-theme="dark"] .stat-ico.blue,
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(2) .stat-ico,
+html[data-theme="dark"] .ap-st-pill.sakit,
 html[data-theme="dark"] .agenda-sekbid-tag.sb-t1,
 html[data-theme="dark"] .agenda-meta .a-chip.foto-badge,
 html[data-theme="dark"] .angg-pill.jab,
@@ -542,6 +859,7 @@ html[data-theme="dark"] .osis-badge.prof-badge-sekbid,
 html[data-theme="dark"] .prof-ico.blue,
 html[data-theme="dark"] .prog-tag.berjalan,
 html[data-theme="dark"] .tes-pill.kat,
+html[data-theme="dark"] .tes-rev-bahas,
 html[data-theme="dark"] .feed-kat-serius,
 html[data-theme="dark"] .misi-ico.m-blue,
 html[data-theme="dark"] .infv-badge.k-pengumuman,
@@ -550,29 +868,41 @@ html[data-theme="dark"] .vmode.app,
 html[data-theme="dark"] .osis-det-mico.blue,
 html[data-theme="dark"] .osis-det-chip.blue,
 html[data-theme="dark"] .osis-det-kv-ico.t-blue {
-  background: #182742;
-  color: #8ab8ff;
+  background: var(--dm-blue-bg);
+  color: var(--dm-blue-fg);
+}
+html[data-theme="dark"] .kas-mini-tag.bukti {
+  border-color: var(--dm-blue-bd);
 }
 html[data-theme="dark"] .stat-grid.mode-hadir .stat-card:nth-child(2) b,
 html[data-theme="dark"] .agenda-meta .a-chip.foto-badge i,
+html[data-theme="dark"] .info-meta-chip.tgl i,
 html[data-theme="dark"] .tes-rev-bahas,
 html[data-theme="dark"] .vstat-card.app b {
-  color: #8ab8ff;
+  color: var(--dm-blue-fg);
 }
 html[data-theme="dark"] .uk-roster-badge.dimuka,
 html[data-theme="dark"] .uk-badge.dimuka,
 html[data-theme="dark"] .uk-dot.dimuka,
 html[data-theme="dark"] .uk-week.dimuka {
-  background: #142c3b;
-  color: #7ad0ff;
+  background: var(--dm-cyan-bg);
+  color: var(--dm-cyan-fg);
+}
+html[data-theme="dark"] .uk-c-cyan {
+  color: var(--dm-cyan-fg);
+}
+html[data-theme="dark"] .uk-skip-head b i,
+html[data-theme="dark"] .uk-c-indigo {
+  color: var(--dm-indigo-fg);
 }
 
 /* ---- Purple, orange, & pink pastel surfaces ---- */
 html[data-theme="dark"] .agenda-sekbid-tag.sb-t4,
 html[data-theme="dark"] .dok-ico.img,
+html[data-theme="dark"] .tes-pill.global,
 html[data-theme="dark"] .osis-det-kv-ico.t-purple {
-  background: #2b1e42;
-  color: #c4a5ff;
+  background: var(--dm-purple-bg);
+  color: var(--dm-purple-fg);
 }
 html[data-theme="dark"] .agenda-sekbid-tag.sb-t5,
 html[data-theme="dark"] .ig-orange,
@@ -580,17 +910,20 @@ html[data-theme="dark"] .ng-orange,
 html[data-theme="dark"] .vmode.browser,
 html[data-theme="dark"] .infv-badge.k-acara,
 html[data-theme="dark"] .dok-ico.ppt {
-  background: #362214;
-  color: #ffaf66;
+  background: var(--dm-orange-bg);
+  color: var(--dm-orange-fg);
 }
 html[data-theme="dark"] .vstat-card.browser b,
 html[data-theme="dark"] .info-meta-chip.bawa i {
-  color: #ffaf66;
+  color: var(--dm-orange-fg);
 }
 html[data-theme="dark"] .ig-pink,
 html[data-theme="dark"] .ng-pink {
-  background: #3a1829;
-  color: #ff85b3;
+  background: var(--dm-pink-bg);
+  color: var(--dm-pink-fg);
+}
+html[data-theme="dark"] .info-meta-chip.jam i {
+  color: var(--dm-pink-fg);
 }
 
 /* ---- Bright yellow cards/buttons (contrast guard) ---- */
@@ -598,16 +931,129 @@ html[data-theme="dark"] .tes-navbtn.ragu,
 html[data-theme="dark"] .ww-atur-row.penting,
 html[data-theme="dark"] .ww-nv-anak,
 html[data-theme="dark"] .ww-nav-legend .sw-anak,
+html[data-theme="dark"] .ap-tap.izin.on,
 html[data-theme="dark"] .tes-sw.aktif {
   background: linear-gradient(180deg, #ffe45c, #ffc81a);
   color: var(--on-yellow);
 }
-html[data-theme="dark"] .tes-sw.aktif {
+html[data-theme="dark"] .tes-sw.aktif,
+html[data-theme="dark"] .ap-tap.izin.on {
   background: var(--yellow);
   color: var(--on-yellow);
 }
 html[data-theme="dark"] .osis-panel.ww-card-penting {
-  background: #332914;
+  background: var(--dm-amber-bg);
   border-color: var(--yellow);
   color: var(--ink);
+}
+
+/* ---- Crisp Active Tabs, Segmented Controls & Filter Chips ---- */
+html[data-theme="dark"] .btab.active,
+html[data-theme="dark"] .login-tab.active,
+html[data-theme="dark"] .angg-chip.active,
+html[data-theme="dark"] .uk-chip.active,
+html[data-theme="dark"] .info-chip.active,
+html[data-theme="dark"] .stg-seg button.on,
+html[data-theme="dark"] .pol-seg button.on {
+  background: #332e38;
+  color: var(--yellow);
+}
+html[data-theme="dark"] .ap-subtabs button.on,
+html[data-theme="dark"] .ap-tahun-pills button.on,
+html[data-theme="dark"] .tahun-tabs button.on,
+html[data-theme="dark"] .angg-tchip.active,
+html[data-theme="dark"] .angg-per-pill.active,
+html[data-theme="dark"] .angg-vbtn.active,
+html[data-theme="dark"] .jenis-filter-pills button.on,
+html[data-theme="dark"] .status-filter-pills button.on,
+html[data-theme="dark"] .osis-sb-pill.on,
+html[data-theme="dark"] .osis-sb-pill.active,
+html[data-theme="dark"] .osis-sb-pill[aria-pressed="true"],
+html[data-theme="dark"] .osis-top-search.open .osis-sb-filter-btn,
+html[data-theme="dark"] .osis-top-search.in-topnav.open .osis-sb-filter-btn,
+html[data-theme="dark"] .stg-nav-btn.active,
+html[data-theme="dark"] .feed-chip.on,
+html[data-theme="dark"] .feed-kat-pick-btn.on,
+html[data-theme="dark"] .sm-pill.active,
+html[data-theme="dark"] .vmode-filter.active {
+  background: #2f2a35;
+  color: var(--yellow);
+  border-color: var(--yellow);
+}
+
+/* ---- OSIS Solid Capsule Bottom Navbar ---- */
+html[data-theme="dark"] .osis-navbar {
+  background: var(--dm-chrome);
+  box-shadow:
+    4px 4px 0 var(--sh),
+    0 12px 30px rgba(0, 0, 0, 0.56);
+}
+html[data-theme="dark"] #osisNavCenterLbl {
+  background: var(--inv-bg);
+  color: var(--ink);
+  border-color: var(--bd);
+}
+html[data-theme="dark"] .osis-nav-center.is-open {
+  background: var(--inv-bg);
+  color: var(--yellow);
+}
+
+/* ---- OSIS Form Bottom Sheet (.osis-sheet) ---- */
+html[data-theme="dark"] .osis-sheet::before {
+  background: rgba(5, 4, 6, 0.72);
+}
+html[data-theme="dark"] .osis-sheet-box {
+  background: var(--paper);
+  box-shadow:
+    0 -10px 32px rgba(0, 0, 0, 0.56),
+    6px 0 0 var(--sh);
+}
+html[data-theme="dark"] .osis-sheet-top,
+html[data-theme="dark"] .osis-sheet-foot,
+html[data-theme="dark"] .osis-sheet-box::after {
+  background: var(--dm-chrome);
+}
+html[data-theme="dark"] .osis-sheet-pill {
+  background: rgba(255, 253, 250, 0.24);
+  border-color: rgba(255, 253, 250, 0.18);
+}
+html[data-theme="dark"] .osis-sheet-drag:hover .osis-sheet-pill {
+  background: rgba(255, 253, 250, 0.44);
+}
+html[data-theme="dark"] .osis-sheet.is-dragging .osis-sheet-pill {
+  background: var(--red);
+  border-color: var(--bd);
+}
+html[data-theme="dark"] .osis-sheet-ico.red {
+  background: var(--dm-red-bg);
+  color: var(--dm-red-fg);
+}
+html[data-theme="dark"] .osis-sheet-ico.green {
+  background: var(--dm-green-bg);
+  color: var(--dm-green-fg);
+}
+html[data-theme="dark"] .osis-sheet-ico.blue {
+  background: var(--dm-blue-bg);
+  color: var(--dm-blue-fg);
+}
+html[data-theme="dark"] .osis-sheet-ico.amber {
+  background: var(--dm-amber-bg);
+  color: var(--dm-amber-fg);
+}
+html[data-theme="dark"] .osis-sheet-body::-webkit-scrollbar-thumb {
+  background: rgba(255, 253, 250, 0.18);
+}
+html[data-theme="dark"] .osis-sheet-body:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 253, 250, 0.34);
+}
+html[data-theme="dark"] .osis-fsec {
+  background: var(--white);
+  box-shadow: 2.5px 2.5px 0 var(--sh);
+}
+html[data-theme="dark"] .osis-fsec-tag {
+  background: var(--paper-2);
+  border-color: var(--line);
+}
+html[data-theme="dark"] .osis-sheet-hint kbd {
+  background: var(--paper-2);
 }

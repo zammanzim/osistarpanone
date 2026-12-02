@@ -348,8 +348,21 @@
           return;
         }
         task.xhr = xhr;
+        var stallTimer = null;
+        function stopStall() {
+          if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+        }
+        function resetStall() {
+          stopStall();
+          stallTimer = setTimeout(function () {
+            if (task.status !== "uploading") return;
+            fail("Jaringan putus pas upload (timeout)");
+            try { xhr.abort(); } catch (e) {}
+          }, 20000);
+        }
         function fail(msg) {
-          if (task.status === "canceled") return;
+          stopStall();
+          if (task.status === "canceled" || task.status === "error") return;
           task.status = "error";
           task.error = msg;
           lastTick = 0;
@@ -367,6 +380,7 @@
         } catch (e) {}
         if (xhr.upload) {
           xhr.upload.onprogress = function (e) {
+            resetStall();
             if (!e) return;
             if (e.lengthComputable && e.total > 0) {
               task.loaded = e.loaded;
@@ -378,6 +392,7 @@
           };
         }
         xhr.onload = function () {
+          stopStall();
           if (xhr.status >= 200 && xhr.status < 300) {
             task.status = "done";
             task.loaded = task.total || task.size || task.loaded;
@@ -394,12 +409,15 @@
         };
         xhr.onerror = function () { fail("Jaringan putus pas upload"); };
         xhr.onabort = function () {
+          stopStall();
+          if (task.status === "error") return;
           task.status = "canceled";
           lastTick = 0;
           tick();
           rej(new Error("Upload dibatalkan"));
         };
         try {
+          resetStall();
           xhr.send(blob);
         } catch (e) {
           fail("Gagal kirim file");

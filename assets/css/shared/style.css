@@ -5187,7 +5187,8 @@ body.edit-mode {
   #headerMoreEditRow {
     order: 3;
   }
-  #headerMoreThemeRow {
+  #headerMoreThemeRow,
+  #headerMoreSimRow {
     order: 4;
   }
   #headerMorePengaturan {

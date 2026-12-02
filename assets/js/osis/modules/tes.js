@@ -376,15 +376,37 @@ const Tes = {
   },
 
   renderMeta(rows) {
-    const meta = document.getElementById("tesMeta");
-    if (!meta) return;
     const total = rows.length;
     const aktif = rows.filter((x) => x.status === "aktif").length;
     const selesai = rows.filter((x) => x.saya_hasil).length;
-    meta.innerHTML = `
-      <span class="osis-badge">${total} Tes</span>
-      <span class="osis-badge red">${aktif} Aktif</span>
-      <span class="osis-badge">${selesai} Sudah Dikerjakan</span>`;
+    const belum = Math.max(0, total - selesai);
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+    setTxt("tesStatTotal", total);
+    setTxt("tesStatAktif", aktif);
+    setTxt("tesStatSelesai", selesai);
+    setTxt("tesStatBelum", belum);
+
+    const sideF = document.getElementById("tesSideFilter");
+    if (sideF) {
+      if (!sideF.dataset.bound) {
+        sideF.dataset.bound = "1";
+        sideF.addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-saya]");
+          if (!btn) return;
+          const sy = btn.getAttribute("data-saya") || "";
+          Tes.filter.saya = sy;
+          const sel = document.getElementById("tesFilterSaya");
+          if (sel) sel.value = sy;
+          try { window.Dropdown?.segarkanSemua?.(); } catch {}
+          try { window.OsisSearch?.sync?.("#tesTopSearch"); } catch {}
+          Tes.renderDaftar();
+        });
+      }
+      const cur = Tes.filter.saya || "";
+      sideF.querySelectorAll("[data-saya]").forEach((b) => {
+        b.classList.toggle("active", (b.getAttribute("data-saya") || "") === cur);
+      });
+    }
   },
 
   renderDaftar() {
@@ -2256,7 +2278,7 @@ const Tes = {
           <div class="tes-rev-ans">${ansText ? escapeHtml(ansText) : '<span style="color:var(--gray);font-style:italic">Tidak dijawab</span>'}</div>
           ${tampilKunci && kunciText ? `<div class="tes-rev-kunci"><i class="fa-solid fa-key"></i> Kunci: ${escapeHtml(kunciText)}</div>` : ""}
           ${tampilKunci && s.pembahasan ? `<div class="tes-rev-bahas"><i class="fa-solid fa-lightbulb"></i> Pembahasan: ${escapeHtml(s.pembahasan)}</div>` : ""}
-          ${p.catatan && !modeKoreksi ? `<div class="tes-rev-bahas" style="background:#fffbeb;color:#92400e"><i class="fa-solid fa-comment-dots"></i> Catatan korektor: ${escapeHtml(p.catatan)}</div>` : ""}
+          ${p.catatan && !modeKoreksi ? `<div class="tes-rev-bahas tes-rev-catatan"><i class="fa-solid fa-comment-dots"></i> Catatan korektor: ${escapeHtml(p.catatan)}</div>` : ""}
           ${koreksiInputHtml}
         </div>`;
     }).join("");

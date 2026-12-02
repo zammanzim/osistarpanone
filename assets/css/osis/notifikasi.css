@@ -1,5 +1,4 @@
 /* osis-notifikasi.css -- layout dasar dari osis2.css, style khusus modul notifikasi di sini. */
-.osis-hero .osis-avatar{background:var(--red);color:#fff}
 .notif-card{padding:18px;display:flex;flex-direction:column;gap:12px}
       .notif-card .field{margin-bottom:0}
       .notif-hitung{font-size:.68rem;font-weight:700;color:var(--gray);text-align:right;margin-top:2px}

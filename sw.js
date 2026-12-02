@@ -3,7 +3,7 @@
 // App shell precache + runtime cache. Aman untuk Supabase (API tidak di-cache).
 // =========================================================================
 
-const VERSI = "tarpan-v235";
+const VERSI = "tarpan-v264";
 const STATIS = VERSI + "-statis";
 const RUNTIME = VERSI + "-runtime";
 // Cache lintas-origin (Font Awesome, Google Fonts, foto R2) tidak ikut
@@ -18,7 +18,6 @@ const APP_SHELL = [
   "./index.html",
   "./login.html",
   "./polling.html",
-  "./absen.html",
   "./changelog.html",
   "./pengaturan.html",
   "./hasil-wawancara.html",
@@ -31,12 +30,15 @@ const APP_SHELL = [
   "./assets/css/public/jepun.css",
   "./assets/css/shared/osis2.css",
   "./assets/css/osis/absensi.css",
+  "./assets/css/osis/absensi-panitia.css",
+  "./assets/css/osis/absensi-qr.css",
   "./assets/css/osis/agenda.css",
   "./assets/css/osis/akses.css",
   "./assets/css/osis/anggota.css",
   "./assets/css/osis/dokumen.css",
   "./assets/css/osis/index.css",
   "./assets/css/osis/informasi.css",
+  "./assets/css/osis/kalender.css",
   "./assets/css/osis/keuangan.css",
   "./assets/css/osis/logs.css",
   "./assets/css/osis/notifikasi.css",
@@ -54,6 +56,7 @@ const APP_SHELL = [
   "./assets/css/public/login.css",
   "./assets/css/public/suara-musik.css",
   "./osis/absensi.html",
+  "./osis/absensi-panitia.html",
   "./osis/agenda.html",
   "./osis/akses.html",
   "./osis/anggota.html",
@@ -62,6 +65,7 @@ const APP_SHELL = [
   "./osis/program-tahunan.html",
   "./osis/index.html",
   "./osis/informasi.html",
+  "./osis/kalender.html",
   "./osis/keuangan.html",
   "./osis/logs.html",
   "./osis/notifikasi.html",
@@ -82,8 +86,8 @@ const APP_SHELL = [
   "./assets/js/core/app.js",
   "./assets/js/public/arsip.js",
   "./assets/js/osis/modules/absensi.js",
+  "./assets/js/osis/modules/absensi-panitia.js",
   "./assets/js/osis/modules/absensi-qr.js",
-  "./assets/js/public/absen-siswa.js",
   "./assets/js/osis/modules/agenda.js",
   "./assets/js/osis/modules/akses.js",
   "./assets/js/osis/modules/anggota.js",
@@ -103,6 +107,7 @@ const APP_SHELL = [
   "./assets/js/public/home.js",
   "./assets/js/osis/modules/informasi.js",
   "./assets/js/public/informasi-view.js",
+  "./assets/js/osis/modules/kalender.js",
   "./assets/js/public/kegiatan.js",
   "./assets/js/osis/modules/keuangan.js",
   "./assets/js/public/lagu.js",
@@ -117,6 +122,7 @@ const APP_SHELL = [
   "./assets/js/osis/shell/osis-visitor.js",
   "./assets/js/features/osis-menu.js",
   "./assets/js/osis/shell/osis-sidebar.js",
+  "./assets/js/osis/shell/osis-navbar.js",
   "./assets/js/osis/modules/osis-users.js",
   "./assets/js/public/polling.js",
   "./assets/js/osis/modules/poster.js",
@@ -165,17 +171,34 @@ async function bersihRedirect(res) {
   });
 }
 
+async function ambilSatuPrecache(cache, item) {
+  const absUrl = new URL(item, self.location.href).href;
+  for (let coba = 0; coba < 2; coba++) {
+    try {
+      const res = await fetch(new Request(absUrl, { cache: "no-cache", redirect: "follow" }));
+      if (!res || !res.ok) throw new Error("HTTP " + (res ? res.status : 0));
+      await cache.put(absUrl, await bersihRedirect(res));
+      return;
+    } catch (err) {
+      if (coba === 1) throw new Error("Gagal precache: " + item + " (" + (err && err.message ? err.message : err) + ")");
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
+
+// Batching 8 request paralel + 1x retry otomatis agar sinyal seluler 4G HP
+// tidak tersedak saat mengunduh seluruh APP_SHELL di belakang layar.
 async function isiPrecache() {
   const cache = await caches.open(STATIS);
   const unik = Array.from(new Set(APP_SHELL));
-  await Promise.all(
-    unik.map(async (item) => {
-      const absUrl = new URL(item, self.location.href).href;
-      const res = await fetch(new Request(absUrl, { cache: "no-cache", redirect: "follow" }));
-      if (!res || !res.ok) throw new Error("Gagal precache: " + item);
-      await cache.put(absUrl, await bersihRedirect(res));
-    }),
-  );
+  let idx = 0;
+  const pekerja = Array.from({ length: Math.min(8, unik.length) }, async () => {
+    while (idx < unik.length) {
+      const item = unik[idx++];
+      await ambilSatuPrecache(cache, item);
+    }
+  });
+  await Promise.all(pekerja);
 }
 
 self.addEventListener("install", (e) => {

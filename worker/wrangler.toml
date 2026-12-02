@@ -21,3 +21,7 @@ SUPABASE_URL = "https://eefdfaqcccgpfthdidzp.supabase.co"
 SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVlZmRmYXFjY2NncGZ0aGRpZHpwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODU1NzU1NzEsImV4cCI6MjEwMTE1MTU3MX0.QupX_C_jOzgsTkDmr678gD_vEJUPpYfzKKAeY6Hrod0"
 # Domain frontend yang boleh memanggil (pisahkan koma bila banyak)
 ALLOWED_ORIGIN = "https://osistarpanone.my.id"
+
+[triggers]
+# Cek pengingat otomatis Kalender OSIS tiap 30 menit (H-1 malam, Hari-H pagi, & 1 jam sebelum mulai)
+crons = ["*/30 * * * *"]

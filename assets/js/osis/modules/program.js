@@ -254,6 +254,26 @@ const Program = {
         set("statSelesai", String(semua.filter(p => p.status === "selesai").length));
         set("statRencana", String(semua.filter(p => p.status === "rencana").length));
 
+        const sideSt = document.getElementById("progSideStatus");
+        if (sideSt) {
+            if (!sideSt.dataset.bound) {
+                sideSt.dataset.bound = "1";
+                sideSt.addEventListener("click", (e) => {
+                    const btn = e.target.closest("[data-st]");
+                    if (!btn) return;
+                    const sel = document.getElementById("filterStatus");
+                    if (sel) sel.value = btn.getAttribute("data-st") || "";
+                    try { window.Dropdown?.segarkanSemua?.(); } catch {}
+                    Program.bacaFilter();
+                    try { window.OsisSearch?.sync?.("progTopSearch"); } catch {}
+                });
+            }
+            const curSt = Program.filter.status || "";
+            sideSt.querySelectorAll("[data-st]").forEach(b => {
+                b.classList.toggle("active", (b.getAttribute("data-st") || "") === curSt);
+            });
+        }
+
         if (!data.length) {
             const lagiCari = Program.filter.q || Program.filter.sekbid || Program.filter.status;
             listEl.innerHTML = `<div class="pesan-empty" style="background:var(--white); border:2.5px dashed var(--ink); border-radius:14px; padding:28px 16px; text-align:center">`

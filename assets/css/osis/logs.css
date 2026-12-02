@@ -1,8 +1,4 @@
 /* osis-logs.css -- layout dasar dari osis2.css, style khusus modul logs di sini. */
-.osis-hero .osis-avatar {
-  background: var(--inv-bg);
-  color: #fff;
-}
       .logs-stats {
         display: grid;
         grid-template-columns: repeat(2, 1fr);
