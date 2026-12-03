@@ -999,14 +999,14 @@ html[data-theme="dark"] .osis-nav-center.is-open {
 }
 
 /* ---- OSIS Form Bottom Sheet (.osis-sheet) ---- */
-html[data-theme="dark"] .osis-sheet::before {
+html[data-theme="dark"] .osis-sheet-bg {
   background: rgba(5, 4, 6, 0.72);
 }
 html[data-theme="dark"] .osis-sheet-box {
   background: var(--paper);
   box-shadow:
-    0 -10px 32px rgba(0, 0, 0, 0.56),
-    6px 0 0 var(--sh);
+    6px 0 0 var(--sh),
+    0 -4px 0 rgba(0, 0, 0, 0.45);
 }
 html[data-theme="dark"] .osis-sheet-top,
 html[data-theme="dark"] .osis-sheet-foot,

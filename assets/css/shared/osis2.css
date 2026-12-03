@@ -207,9 +207,7 @@ body.has-osis-fab .osis-wrap {
   position: fixed;
   inset: 0;
   z-index: 74;
-  background: rgba(15, 10, 11, 0.24);
-  backdrop-filter: blur(1.5px);
-  -webkit-backdrop-filter: blur(1.5px);
+  background: rgba(15, 10, 11, 0.3);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -2231,6 +2229,7 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   justify-content: center;
   padding: 18px 16px 0;
   background: transparent;
+  isolation: isolate;
   pointer-events: none;
   visibility: hidden;
   transition: visibility 0s linear 0.26s;
@@ -2238,14 +2237,15 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
 #toast-container {
   z-index: 330;
 }
-.osis-sheet::before {
-  content: "";
+.osis-sheet-bg {
   position: fixed;
   inset: 0;
   z-index: 0;
   background: rgba(15, 10, 11, 0.6);
   opacity: 0;
   pointer-events: none;
+  will-change: opacity;
+  transform: translateZ(0);
   transition: opacity 0.24s ease;
 }
 .osis-sheet.open,
@@ -2254,11 +2254,11 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   visibility: visible;
   transition: visibility 0s linear 0s;
 }
-.osis-sheet.open::before,
-.osis-sheet.active::before {
-  opacity: var(--sheet-bg, 1);
+.osis-sheet.open > .osis-sheet-bg,
+.osis-sheet.active > .osis-sheet-bg {
+  opacity: 1;
 }
-.osis-sheet.is-dragging::before {
+.osis-sheet.is-dragging > .osis-sheet-bg {
   transition: none !important;
 }
 
@@ -2274,9 +2274,11 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   border-bottom: 0;
   border-radius: 22px 22px 0 0;
   box-shadow:
-    0 -8px 26px rgba(15, 10, 11, 0.2),
-    6px 0 0 var(--sh);
+    6px 0 0 var(--sh),
+    0 -4px 0 rgba(15, 10, 11, 0.14);
   contain: layout style;
+  will-change: transform;
+  backface-visibility: hidden;
   transform: translate3d(0, calc(100% + 20px), 0);
   transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
 }
@@ -2656,7 +2658,7 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
     max-height: 93dvh;
     border-left: 0;
     border-right: 0;
-    box-shadow: 0 -8px 24px rgba(15, 10, 11, 0.25);
+    box-shadow: 0 -4px 0 rgba(15, 10, 11, 0.16);
   }
   .osis-sheet-box::after {
     left: 0;
@@ -2693,7 +2695,7 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
 }
 @media (prefers-reduced-motion: reduce) {
   .osis-sheet,
-  .osis-sheet::before,
+  .osis-sheet-bg,
   .osis-sheet-box,
   .osis-sheet-pill {
     transition: none !important;

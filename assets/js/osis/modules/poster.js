@@ -213,6 +213,7 @@ const Poster = {
         overlay.id = "posterFormOverlay";
         overlay.className = "osis-sheet";
         overlay.innerHTML = `
+            <div class="osis-sheet-bg" aria-hidden="true"></div>
             <div class="osis-sheet-box is-wide">
                 <div class="osis-sheet-top">
                     <div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">

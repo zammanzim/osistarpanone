@@ -1018,13 +1018,30 @@
       }
     }
 
+    function ensureBg(sheet) {
+      if (!sheet) return null;
+      var bg = sheet.querySelector(":scope > .osis-sheet-bg");
+      if (!bg) {
+        bg = document.createElement("div");
+        bg.className = "osis-sheet-bg";
+        bg.setAttribute("aria-hidden", "true");
+        sheet.insertBefore(bg, sheet.firstChild);
+      }
+      return bg;
+    }
+
+    function ensureAllBg() {
+      var list = document.querySelectorAll(".osis-sheet");
+      for (var i = 0; i < list.length; i++) ensureBg(list[i]);
+    }
+
     function paintDrag() {
       var s = dragState;
       if (!s) return;
       s.raf = 0;
       s.box.style.transform = "translate3d(0," + s.offset.toFixed(1) + "px,0)";
-      var bg = s.offset > 0 ? Math.max(0.08, 1 - s.offset / (s.boxH * 1.12)) : 1;
-      s.sheet.style.setProperty("--sheet-bg", bg.toFixed(3));
+      s.bgVal = s.offset > 0 ? Math.max(0.08, 1 - s.offset / (s.boxH * 1.12)) : 1;
+      if (s.bg) s.bg.style.opacity = s.bgVal.toFixed(3);
     }
 
     function onPointerDown(e) {
@@ -1050,6 +1067,7 @@
       dragState = {
         sheet: sheet,
         box: box,
+        bg: ensureBg(sheet),
         drag: drag,
         pid: e.pointerId,
         startY: e.clientY,
@@ -1057,6 +1075,7 @@
         lastT: performance.now(),
         vy: 0,
         offset: 0,
+        bgVal: 1,
         boxH: box.offsetHeight || 480,
         raf: 0
       };
@@ -1098,11 +1117,15 @@
 
       // Pastikan posisi terakhir ter-commit sebelum transisi CSS dinyalakan kembali
       s.box.style.transform = "translate3d(0," + s.offset.toFixed(1) + "px,0)";
+      if (s.bg) {
+        s.bgVal = s.offset > 0 ? Math.max(0.08, 1 - s.offset / (s.boxH * 1.12)) : 1;
+        s.bg.style.opacity = s.bgVal.toFixed(3);
+      }
       s.sheet.classList.remove("is-dragging");
       void s.box.offsetWidth;
 
       s.box.style.transform = "";
-      s.sheet.style.removeProperty("--sheet-bg");
+      if (s.bg) s.bg.style.opacity = "";
 
       if (shouldClose) closeSheet(s.sheet);
     }
@@ -1170,10 +1193,15 @@
       }
     }
 
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", bindAutoBadges);
-    } else {
+    function initSheets() {
+      ensureAllBg();
       bindAutoBadges();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initSheets);
+    } else {
+      initSheets();
     }
 
     // Helper form dinamis berbasis Bottom Sheet (pengganti showPopup("form") di /osis/*)
@@ -1260,6 +1288,7 @@
         overlay.id = "osisSheetFormOverlay";
         overlay.className = "osis-sheet";
         overlay.innerHTML =
+          '<div class="osis-sheet-bg" aria-hidden="true"></div>' +
           '<div class="osis-sheet-box' + sizeCls + '">' +
             '<div class="osis-sheet-top">' +
               '<div class="osis-sheet-drag" title="Tahan &amp; geser ke bawah untuk menutup">' +

@@ -2689,9 +2689,16 @@ const OsisFab = {
 
     const obs = new MutationObserver((muts) => {
       for (let i = 0; i < muts.length; i++) {
-        const t = muts[i].target;
-        if (t === bg || fab.contains(t)) continue;
-        if (t === document.body && muts[i].attributeName === "class") continue;
+        const m = muts[i];
+        const t = m.target;
+        if (!t || t === bg || fab.contains(t)) continue;
+        if (t === document.body && (m.attributeName === "class" || m.attributeName === "style")) continue;
+        if (t.nodeType === 1 && t.closest && t.closest(".osis-sheet, .osis-sidebar, #uniOverlay, #toast-container")) continue;
+        if (m.type === "attributes" && t.nodeType === 1) {
+          const inHero = t.closest && t.closest(".osis-hero");
+          const wrapsHero = !inHero && t.querySelector && t.querySelector(".osis-hero");
+          if (!inHero && !wrapsHero) continue;
+        }
         OsisFab.jadwalkan();
         break;
       }
@@ -2988,7 +2995,7 @@ const OsisSplitScroll = {
 
     const tgt = e.target;
     if (!(tgt instanceof Element)) return;
-    if (tgt.closest(".osis-sidebar, .uni-overlay, .popup-overlay, [role='dialog'], .modal-bg")) {
+    if (tgt.closest(".osis-sidebar, .osis-sheet, .uni-overlay, .popup-overlay, [role='dialog'], .modal-bg")) {
       return;
     }
 
