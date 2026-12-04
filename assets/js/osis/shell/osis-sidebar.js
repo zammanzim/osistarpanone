@@ -77,6 +77,7 @@ const OsisSidebar = {
     { href: "hasil-wawancara", label: "Hasil Wawancara", icon: "fa-solid fa-square-poll-vertical", grup: "Rekrutmen & Tes", populer: false },
     { href: "tes", label: "Tes & Kuis", icon: "fa-solid fa-clipboard-question", grup: "Rekrutmen & Tes", populer: false },
     { href: "absensi", label: "Absensi", icon: "fa-solid fa-clipboard-user", grup: "Sekretaris", populer: false },
+    { href: "absensi-kegiatan", label: "Absen Kegiatan", icon: "fa-solid fa-calendar-check", grup: "Sekretaris", populer: false },
     { href: "absensi-panitia", label: "Absen Panitia", icon: "fa-solid fa-user-check", grup: "Sekretaris", populer: false },
     { href: "notulensi", label: "Notulensi", icon: "fa-solid fa-clipboard-list", grup: "Sekretaris", populer: false },
     { href: "dokumen", label: "Dokumen", icon: "fa-solid fa-folder-open", grup: "Sekretaris", populer: false },
@@ -94,6 +95,7 @@ const OsisSidebar = {
     ["index", "Dashboard", "fa-solid fa-grip"],
     ["anggota", "Anggota", "fa-solid fa-users"],
     ["absensi", "Absensi", "fa-solid fa-clipboard-user"],
+    ["absensi-kegiatan", "Absen Kegiatan", "fa-solid fa-calendar-check"],
     ["absensi-panitia", "Absen Panitia", "fa-solid fa-user-check"],
     ["tabungan", "Tabungan", "fa-solid fa-piggy-bank"],
     ["uang-kas", "Uang Kas", "fa-solid fa-coins"],
@@ -295,6 +297,20 @@ const OsisSidebar = {
       };
       if (idxAbs >= 0) items.splice(idxAbs + 1, 0, entriAp);
       else items.push(entriAp);
+    }
+    if (items.length && !items.some((it) => OsisSidebar.slugHref(it.href) === "absensi-kegiatan")) {
+      const idxAp = items.findIndex((it) => OsisSidebar.slugHref(it.href) === "absensi-panitia");
+      const idxAbs = idxAp >= 0 ? idxAp : items.findIndex((it) => OsisSidebar.slugHref(it.href) === "absensi");
+      const entriAk = {
+        href: "absensi-kegiatan",
+        label: "Absen Kegiatan",
+        icon: "fa-solid fa-calendar-check",
+        super: false,
+        grup: idxAbs >= 0 ? items[idxAbs].grup || "Sekretaris" : "Sekretaris",
+        populer: false,
+      };
+      if (idxAbs >= 0) items.splice(idxAbs + 1, 0, entriAk);
+      else items.push(entriAk);
     }
 
     // Migrasi halus bila cache/DB masih menyimpan grup tunggal "Umum" lama.

@@ -37,6 +37,7 @@
     aspirasi: "Aspirasi",
     lagu: "Request Lagu",
     absensi: "Absensi",
+    absensi_kegiatan: "Absensi Kegiatan",
     tabungan: "Tabungan",
     uang_kas: "Uang Kas",
     task: "Task",
@@ -690,16 +691,16 @@
     }
   };
 
-  // ---- Absensi (batch baris baru)
-  Outbox.handlers.absensi = async function (op) {
-    if (typeof buatAbsensi !== "function")
-      throw new Error("Buka halaman Absensi saat online untuk mengirim antrean ini.");
+  // ---- Absensi & Absensi Kegiatan (batch baris baru)
+  async function kirimBatchAbsensi(op, fnBuat, labelHal) {
+    if (typeof fnBuat !== "function")
+      throw new Error("Buka halaman " + labelHal + " saat online untuk mengirim antrean ini.");
     var uid = Outbox.butuhLogin(op);
     var p = op.payload || {};
     var rows = p.rows || [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
-      await buatAbsensi(uid, {
+      await fnBuat(uid, {
         tanggal: r.tanggal,
         nama: r.nama,
         status: r.status,
@@ -708,6 +709,12 @@
         angkatan_id: r.angkatan_id || p.angkatan_id || op.angkatanId || null,
       });
     }
+  }
+  Outbox.handlers.absensi = function (op) {
+    return kirimBatchAbsensi(op, typeof buatAbsensi === "function" ? buatAbsensi : null, "Absensi");
+  };
+  Outbox.handlers.absensi_kegiatan = function (op) {
+    return kirimBatchAbsensi(op, typeof buatAbsensiKegiatan === "function" ? buatAbsensiKegiatan : null, "Absensi Kegiatan");
   };
 
   // ---- Tabungan & Task (teks)
@@ -1433,6 +1440,9 @@
     return AgendaAdmin.muat();
   });
   Outbox.refreshers.absensi = coba(function () {
+    return Absensi.segarkan();
+  });
+  Outbox.refreshers.absensi_kegiatan = coba(function () {
     return Absensi.segarkan();
   });
   Outbox.refreshers.tabungan = coba(function () {

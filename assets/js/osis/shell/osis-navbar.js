@@ -1,8 +1,9 @@
 // =========================================================================
 // OSIS NAVBAR — kapsul bawah halaman /osis/* (<900px, desktop tetap Sidebar)
-// Shape kapsul pill ramping ala exam + gaya solid Neo-Brutalism Tarpan.
+// Shape kapsul pill full-width mobile + gaya solid Neo-Brutalism Tarpan.
 // Susunan: 2 tab kiri (Dashboard + Favorit 1) | Tombol Tengah Besar (Menu) |
 //          2 tab kanan (Favorit 2 + Favorit 3).
+// Fisika: Hold-Scrub 60/120fps + Edge Rubber-Band Squish + Liquid Merge ke Tengah.
 // =========================================================================
 
 const OsisNavbar = {
@@ -18,6 +19,7 @@ const OsisNavbar = {
     "program-tahunan": "Tahunan",
     "hasil-wawancara": "Hasil",
     "absensi-panitia": "Panitia",
+    "absensi-kegiatan": "Kegiatan",
     notifikasi: "Notif",
     profil: "Profil",
     pengaturan: "Setelan",
@@ -288,7 +290,6 @@ const OsisNavbar = {
 
     let activePointerId = null;
     let holdTimer = null;
-    let relaxTimer = null;
     let rafId = 0;
 
     let startX = 0;
@@ -297,18 +298,40 @@ const OsisNavbar = {
     let latestX = 0;
     let latestVx = 0;
     let lastTime = 0;
+    let lastFrameTs = 0;
+    let smoothRelX = 0;
+    let smoothVx = 0;
     let currentCenter = 0;
+    let currentY = 0;
 
     let cachedNavLeft = 0;
     let cachedNavWidth = 0;
+    let cachedNavHeight = 0;
     let baseGliderWidth = 72;
+    let gliderHeight = 40;
+    let centerDeltaY = -9;
     let cachedSlots = [];
+    let tabSlots = [];
+    let centerSlot = null;
     let gliderEl = null;
     let gliderBodyEl = null;
+    let centerBtnEl = null;
 
     let startSlotEl = null;
     let focusedSlot = null;
     let suppressClickUntil = 0;
+
+    const rubber = (dist, max) => max * Math.tanh(dist / Math.max(1, max * 2.35));
+
+    const resetEdgeAndCenter = () => {
+      navEl.classList.remove("is-edge-tug");
+      navEl.style.transform = "";
+      navEl.style.transformOrigin = "";
+      if (centerBtnEl) {
+        centerBtnEl.classList.remove("is-merging");
+        centerBtnEl.style.transform = "";
+      }
+    };
 
     navEl.addEventListener("contextmenu", (e) => e.preventDefault());
     navEl.addEventListener("selectstart", (e) => e.preventDefault());
@@ -339,7 +362,7 @@ const OsisNavbar = {
           e.preventDefault();
           OsisNavbar.jalankanAksi(slot, false);
         } else {
-          const centerBtn = document.getElementById(OsisNavbar.CENTER_ID);
+          const cBtn = document.getElementById(OsisNavbar.CENTER_ID);
           if (state.ready) {
             OsisNavbar.simpanSnap({
               key: state.key,
@@ -347,11 +370,11 @@ const OsisNavbar = {
               width: state.width,
               settled: false,
             });
-          } else if (centerBtn && centerBtn.offsetWidth) {
+          } else if (cBtn && cBtn.offsetWidth) {
             OsisNavbar.simpanSnap({
               key: "__menu__",
-              left: centerBtn.offsetLeft,
-              width: centerBtn.offsetWidth,
+              left: cBtn.offsetLeft,
+              width: cBtn.offsetWidth,
               settled: false,
             });
           }
@@ -363,32 +386,67 @@ const OsisNavbar = {
     const snapshotGeometry = () => {
       gliderEl = navEl.querySelector(".osis-nav-glider");
       gliderBodyEl = navEl.querySelector(".osis-nav-glider-body");
+      centerBtnEl = document.getElementById(OsisNavbar.CENTER_ID);
       const rect = navEl.getBoundingClientRect();
       cachedNavLeft = rect.left;
       cachedNavWidth = navEl.clientWidth || rect.width;
+      cachedNavHeight = navEl.clientHeight || rect.height;
+
       cachedSlots = [...navEl.querySelectorAll("[data-nav-key]")].map((el) => {
         const left = el.offsetLeft;
         const width = el.offsetWidth;
+        const top = el.offsetTop;
+        const height = el.offsetHeight;
         const isCenter = el.dataset.navKey === "__menu__";
-        return { el, left, width, center: left + width * 0.5, isCenter };
+        return {
+          el,
+          left,
+          width,
+          top,
+          height,
+          center: left + width * 0.5,
+          centerY: top + height * 0.5,
+          isCenter,
+        };
       });
-      const firstTab = cachedSlots.find((s) => !s.isCenter);
+      tabSlots = cachedSlots.filter((s) => !s.isCenter);
+      centerSlot = cachedSlots.find((s) => s.isCenter) || null;
+
+      const firstTab = tabSlots[0];
+      const gTop = (gliderEl && gliderEl.offsetTop) || 5;
+      gliderHeight =
+        (gliderEl && gliderEl.offsetHeight) ||
+        Math.max(32, cachedNavHeight - gTop * 2);
+      const gliderCenterY = gTop + gliderHeight * 0.5;
+      centerDeltaY = centerSlot ? centerSlot.centerY - gliderCenterY : -9;
+
       baseGliderWidth = state.width || (firstTab && firstTab.width) || 72;
       if (gliderEl && baseGliderWidth > 0) {
         gliderEl.style.width = baseGliderWidth + "px";
       }
     };
 
-    const flushFrame = () => {
+    const flushFrame = (ts) => {
       rafId = 0;
       if (!state.scrubbing || !gliderEl || !gliderBodyEl || !cachedSlots.length) return;
 
-      const relX = latestX - cachedNavLeft;
+      const now = ts || performance.now();
+      const dt = lastFrameTs ? Math.min(42, Math.max(5, now - lastFrameTs)) : 16.67;
+      lastFrameTs = now;
+
+      const targetRelX = latestX - cachedNavLeft;
+      const alpha = 1 - Math.pow(1 - 0.36, dt / 16.67);
+      const prevSmoothX = smoothRelX;
+      smoothRelX += (targetRelX - smoothRelX) * alpha;
+      smoothVx = (smoothRelX - prevSmoothX) / dt;
+      latestVx *= 0.84;
+
+      // 1) Slot terdekat berdasar posisi halus saat ini
       let nearest = cachedSlots[0];
-      let bestDist = Math.abs(relX - nearest.center);
+      let bestDist = Math.abs(smoothRelX - nearest.center);
       for (let i = 1; i < cachedSlots.length; i++) {
         const s = cachedSlots[i];
-        const d = Math.abs(relX - s.center);
+        const d = Math.abs(smoothRelX - s.center);
         if (d < bestDist) {
           bestDist = d;
           nearest = s;
@@ -401,34 +459,143 @@ const OsisNavbar = {
         focusedSlot = nearest;
       }
 
-      if (nearest.isCenter) {
-        gliderEl.style.opacity = "0";
-        currentCenter = nearest.center;
-        return;
+      // 2) Hitung progres menyatu pelan-pelan ke tombol tengah (0..1 kontinyu)
+      let mergeT = 0;
+      let spanToInner = 72;
+      if (centerSlot && tabSlots.length >= 2) {
+        const leftInner = tabSlots[Math.floor(tabSlots.length / 2) - 1] || tabSlots[0];
+        const rightInner = tabSlots[Math.floor(tabSlots.length / 2)] || tabSlots[tabSlots.length - 1];
+        spanToInner =
+          smoothRelX <= centerSlot.center
+            ? Math.max(36, centerSlot.center - leftInner.center)
+            : Math.max(36, rightInner.center - centerSlot.center);
+
+        const mergeOuter = spanToInner * 0.84;
+        const mergeInner = centerSlot.width * 0.14;
+        const distC = Math.abs(smoothRelX - centerSlot.center);
+        const rawT = Math.max(
+          0,
+          Math.min(1, 1 - (distC - mergeInner) / Math.max(10, mergeOuter - mergeInner)),
+        );
+        mergeT = rawT * rawT * (3 - 2 * rawT);
       }
 
-      gliderEl.style.opacity = "1";
-      const blendedCenter = relX * 0.65 + nearest.center * 0.35;
-      const minCenter = 6 + nearest.width * 0.5;
-      const maxCenter = Math.max(minCenter, cachedNavWidth - minCenter);
-      const clampedCenter = Math.max(minCenter, Math.min(maxCenter, blendedCenter));
+      // Reaksi magnetis & lebur warna pada tombol tengah
+      if (centerBtnEl && centerSlot) {
+        if (mergeT > 0.004) {
+          const dir = (smoothRelX - centerSlot.center) / Math.max(1, spanToInner);
+          const pullX = Math.max(-1, Math.min(1, dir)) * 4.2 * Math.sin(mergeT * Math.PI);
+          const liftY = -3.5 * mergeT;
+          const cScale = 1 + 0.1 * mergeT;
+          centerBtnEl.style.transform = `translate3d(${pullX.toFixed(2)}px, ${liftY.toFixed(2)}px, 0) scale(${cScale.toFixed(3)})`;
+          centerBtnEl.classList.toggle("is-merging", mergeT > 0.34);
+        } else {
+          centerBtnEl.style.transform = "";
+          centerBtnEl.classList.remove("is-merging");
+        }
+      }
 
-      currentCenter = clampedCenter;
-      const tx = clampedCenter - baseGliderWidth * 0.5;
-      const widthRatio = baseGliderWidth > 0 ? nearest.width / baseGliderWidth : 1;
-      const stretch = Math.min(0.1, Math.abs(latestVx) * 0.06);
-      const sx = 1.04 * widthRatio * (1 + stretch);
-      const sy = 1.06 * (1 - stretch * 0.35);
+      // 3) Referensi tab kiri/kanan terdekat agar morph lebar mulus
+      let refTab = nearest.isCenter ? null : nearest;
+      if (!refTab && tabSlots.length) {
+        refTab = tabSlots[0];
+        let minD = Math.abs(smoothRelX - refTab.center);
+        for (let i = 1; i < tabSlots.length; i++) {
+          const d = Math.abs(smoothRelX - tabSlots[i].center);
+          if (d < minD) {
+            minD = d;
+            refTab = tabSlots[i];
+          }
+        }
+      }
+      const refTabW = (refTab && refTab.width) || baseGliderWidth;
 
-      gliderEl.style.transform = `translate3d(${tx.toFixed(1)}px, 0, 0)`;
+      // 4) Fisika geser mentok ke ujung kiri / kanan (Edge Rubber-Band & Squish)
+      const firstTab = tabSlots[0];
+      const lastTab = tabSlots[tabSlots.length - 1];
+      let baseCenterX = smoothRelX * 0.72 + (refTab ? refTab.center : smoothRelX) * 0.28;
+      let edgeSquish = 0;
+
+      if (firstTab && lastTab) {
+        const overLeft = firstTab.center - smoothRelX;
+        const overRight = smoothRelX - lastTab.center;
+
+        if (overLeft > 0) {
+          edgeSquish = Math.min(0.2, Math.tanh(overLeft / 65) * 0.2);
+          const effW = refTabW * (1 - edgeSquish);
+          const wallGap = Math.max(2, firstTab.left - 1);
+          const maxShift = wallGap + (refTabW - effW) * 0.5;
+          baseCenterX = firstTab.center - rubber(overLeft, maxShift);
+
+          const tugX = -rubber(overLeft, 10);
+          const tugStretch = Math.min(0.03, Math.tanh(overLeft / 95) * 0.03);
+          navEl.classList.add("is-edge-tug");
+          navEl.style.transformOrigin = "right center";
+          navEl.style.transform = `translate3d(${tugX.toFixed(2)}px, 0, 0) scale3d(${(1 + tugStretch).toFixed(4)}, ${(1 - tugStretch * 0.48).toFixed(4)}, 1)`;
+        } else if (overRight > 0) {
+          edgeSquish = Math.min(0.2, Math.tanh(overRight / 65) * 0.2);
+          const effW = refTabW * (1 - edgeSquish);
+          const rightWallGap = Math.max(2, cachedNavWidth - (lastTab.left + lastTab.width) - 1);
+          const maxShift = rightWallGap + (refTabW - effW) * 0.5;
+          baseCenterX = lastTab.center + rubber(overRight, maxShift);
+
+          const tugX = rubber(overRight, 10);
+          const tugStretch = Math.min(0.03, Math.tanh(overRight / 95) * 0.03);
+          navEl.classList.add("is-edge-tug");
+          navEl.style.transformOrigin = "left center";
+          navEl.style.transform = `translate3d(${tugX.toFixed(2)}px, 0, 0) scale3d(${(1 + tugStretch).toFixed(4)}, ${(1 - tugStretch * 0.48).toFixed(4)}, 1)`;
+        } else if (navEl.classList.contains("is-edge-tug")) {
+          navEl.classList.remove("is-edge-tug");
+          navEl.style.transform = "";
+          navEl.style.transformOrigin = "";
+        }
+      }
+
+      // 5) Interpolasi posisi & bentuk Glider (Tab Normal <-> Menyatu Bulat ke Tengah)
+      const finalCenterX = centerSlot
+        ? baseCenterX * (1 - mergeT) + centerSlot.center * mergeT
+        : baseCenterX;
+      const finalY = centerDeltaY * mergeT;
+
+      const centerCoreSize = centerSlot ? centerSlot.width * 0.74 : gliderHeight;
+      const velStretch =
+        Math.min(0.11, Math.abs(smoothVx + latestVx * 0.35) * 0.065) *
+        (1 - mergeT) *
+        (1 - edgeSquish * 3);
+
+      const targetW =
+        refTabW * (1 - edgeSquish) * (1 + velStretch) * (1 - mergeT) +
+        centerCoreSize * mergeT;
+      const targetH =
+        gliderHeight * (1 + edgeSquish * 0.55) * (1 - velStretch * 0.38) * (1 - mergeT) +
+        centerCoreSize * mergeT;
+
+      const sx = baseGliderWidth > 0 ? targetW / baseGliderWidth : 1;
+      const sy = gliderHeight > 0 ? targetH / gliderHeight : 1;
+      const tx = finalCenterX - baseGliderWidth * 0.5;
+
+      // Tetap terlihat penuh saat menyelip ke balik tombol tengah, baru meluruh halus di inti tengah
+      let opacity = 1;
+      if (mergeT > 0.52) {
+        const fadeP = (mergeT - 0.52) / 0.48;
+        opacity = Math.max(0, 1 - Math.pow(fadeP, 1.55));
+      }
+
+      currentCenter = finalCenterX;
+      currentY = finalY;
+
+      gliderEl.classList.toggle("is-into-center", mergeT > 0.32);
+      gliderEl.style.opacity = opacity.toFixed(3);
+      gliderEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${finalY.toFixed(2)}px, 0)`;
       gliderBodyEl.style.transform = `scale3d(${sx.toFixed(3)}, ${sy.toFixed(3)}, 1)`;
 
-      clearTimeout(relaxTimer);
-      relaxTimer = setTimeout(() => {
-        if (!state.scrubbing || !gliderBodyEl || !focusedSlot || focusedSlot.isCenter) return;
-        const steadyRatio = baseGliderWidth > 0 ? focusedSlot.width / baseGliderWidth : 1;
-        gliderBodyEl.style.transform = `scale3d(${(1.04 * steadyRatio).toFixed(3)}, 1.05, 1)`;
-      }, 80);
+      // Lanjutkan rAF selama follower halus belum benar-benar sampai ke titik jari
+      if (
+        Math.abs(targetRelX - smoothRelX) > 0.3 ||
+        Math.abs(smoothVx) > 0.015
+      ) {
+        rafId = requestAnimationFrame(flushFrame);
+      }
     };
 
     const scheduleFrame = () => {
@@ -443,7 +610,19 @@ const OsisNavbar = {
       state.scrubbing = true;
       latestX = clientX;
       latestVx = 0;
+      smoothVx = 0;
+      lastFrameTs = 0;
       clearTimeout(state.timer);
+
+      const fingerRelX = clientX - cachedNavLeft;
+      if (state.ready && state.width > 0) {
+        const activeCenter = state.left + state.width * 0.5;
+        smoothRelX = activeCenter * 0.55 + fingerRelX * 0.45;
+      } else if (centerSlot) {
+        smoothRelX = centerSlot.center * 0.7 + fingerRelX * 0.3;
+      } else {
+        smoothRelX = fingerRelX;
+      }
 
       navEl.classList.add("is-scrub-mode", "glider-ready");
       gliderEl.classList.remove("is-gliding");
@@ -454,14 +633,13 @@ const OsisNavbar = {
           navEl.setPointerCapture(activePointerId);
         } catch (e) {}
       }
-      flushFrame();
+      scheduleFrame();
     };
 
     const finishInteraction = (e, cancelled) => {
       if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
 
       clearTimeout(holdTimer);
-      clearTimeout(relaxTimer);
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -496,14 +674,34 @@ const OsisNavbar = {
 
       if (focusedSlot) focusedSlot.el.classList.remove("scrub-focus");
       navEl.classList.remove("is-scrub-mode");
+      resetEdgeAndCenter();
 
       const chosen = !cancelled && focusedSlot ? focusedSlot : null;
       focusedSlot = null;
 
       if (!chosen || chosen.isCenter) {
-        gliderEl.classList.remove("is-scrubbing");
+        gliderEl.classList.remove("is-scrubbing", "is-into-center");
         gliderBodyEl.style.transform = "";
-        OsisNavbar.syncGlider(true);
+        const activeTab = navEl.querySelector("a.osis-nav-tab.active");
+        if (activeTab && activeTab.offsetWidth) {
+          const destLeft = activeTab.offsetLeft;
+          const destWidth = activeTab.offsetWidth;
+          gliderEl.style.width = destWidth + "px";
+          gliderEl.style.opacity = "1";
+          gliderEl.style.transform = `translate3d(${destLeft}px, 0, 0)`;
+          state.left = destLeft;
+          state.width = destWidth;
+          state.key = activeTab.dataset.navKey || "";
+          state.ready = true;
+        } else if (centerSlot) {
+          const cW = centerSlot.width * 0.74;
+          const cLeft = centerSlot.center - cW * 0.5;
+          gliderEl.style.width = cW + "px";
+          gliderEl.style.transform = `translate3d(${cLeft.toFixed(1)}px, ${centerDeltaY.toFixed(1)}px, 0)`;
+          gliderEl.style.opacity = "0";
+          state.ready = false;
+          state.key = "";
+        }
         if (!cancelled && chosen && chosen.isCenter) {
           OsisNavbar.jalankanAksi(chosen.el, true);
         }
@@ -520,11 +718,11 @@ const OsisNavbar = {
 
       const startSettleLeft = currentCenter - destWidth * 0.5;
       gliderEl.style.width = destWidth + "px";
-      gliderEl.style.transform = `translate3d(${startSettleLeft.toFixed(1)}px, 0, 0)`;
+      gliderEl.style.transform = `translate3d(${startSettleLeft.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
       gliderEl.style.opacity = "1";
       void gliderEl.offsetWidth;
 
-      gliderEl.classList.remove("is-scrubbing");
+      gliderEl.classList.remove("is-scrubbing", "is-into-center");
       gliderBodyEl.style.transform = "";
       gliderEl.style.transform = `translate3d(${destLeft}px, 0, 0)`;
 
@@ -559,13 +757,13 @@ const OsisNavbar = {
 
       snapshotGeometry();
 
-      // Jangan masuk scrub kalau cuma nahan tombol tengah di tempat
+      // Tahan di tombol tengah diam = tunggu geser; tahan di tab kiri/kanan = langsung lensa scrub
       if (startSlotEl && startSlotEl.dataset.navKey === "__menu__") return;
 
       clearTimeout(holdTimer);
       holdTimer = setTimeout(() => {
         if (activePointerId !== null) enterScrub(latestX);
-      }, 130);
+      }, 115);
     });
 
     navEl.addEventListener(
@@ -579,7 +777,7 @@ const OsisNavbar = {
         latestX = e.clientX;
         lastTime = now;
 
-        if (!state.scrubbing && Math.abs(e.clientX - startX) > 7) {
+        if (!state.scrubbing && Math.abs(e.clientX - startX) > 6) {
           clearTimeout(holdTimer);
           enterScrub(e.clientX);
           return;
@@ -651,16 +849,69 @@ const OsisNavbar = {
     if (!navEl || state.scrubbing) return;
 
     const glider = navEl.querySelector(".osis-nav-glider");
+    const gliderBody = navEl.querySelector(".osis-nav-glider-body");
     const activeTab = navEl.querySelector("a.osis-nav-tab.active");
-    if (!glider || !activeTab || !activeTab.offsetWidth) {
-      if (glider) glider.style.opacity = "0";
+    const centerBtn = document.getElementById(OsisNavbar.CENTER_ID);
+
+    if (!glider) return;
+
+    // Halaman aktif berada di luar 4 tab -> menyatu mulus ke tombol tengah bila pindah dari 4 tab
+    if (!activeTab || !activeTab.offsetWidth) {
+      if (!state.booted) {
+        state.booted = true;
+        const snap = OsisNavbar.ambilSnap();
+        if (
+          snap &&
+          !snap.settled &&
+          snap.key &&
+          snap.key !== "__menu__" &&
+          centerBtn &&
+          centerBtn.offsetWidth &&
+          Number(snap.width) > 0
+        ) {
+          const prevEl = navEl.querySelector(
+            `[data-nav-key="${CSS.escape ? CSS.escape(snap.key) : snap.key}"]`,
+          );
+          const startLeft =
+            prevEl && prevEl.offsetWidth ? prevEl.offsetLeft : Number(snap.left || 0);
+          const startWidth =
+            prevEl && prevEl.offsetWidth ? prevEl.offsetWidth : Number(snap.width);
+          const gTop = glider.offsetTop || 5;
+          const gH = glider.offsetHeight || 40;
+          const dy = centerBtn.offsetTop + centerBtn.offsetHeight * 0.5 - (gTop + gH * 0.5);
+          const destW = centerBtn.offsetWidth * 0.74;
+          const destLeft = centerBtn.offsetLeft + (centerBtn.offsetWidth - destW) * 0.5;
+
+          glider.style.transition = "none";
+          glider.style.width = startWidth + "px";
+          glider.style.transform = `translate3d(${startLeft}px, 0, 0)`;
+          glider.style.opacity = "1";
+          if (gliderBody) gliderBody.style.transform = "scale3d(1, 1, 1)";
+          void glider.offsetWidth;
+
+          requestAnimationFrame(() => {
+            glider.style.transition = "";
+            glider.classList.add("is-into-center");
+            glider.style.width = destW + "px";
+            glider.style.transform = `translate3d(${destLeft.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+            glider.style.opacity = "0";
+            if (gliderBody) gliderBody.style.transform = "scale3d(0.85, 0.85, 1)";
+            clearTimeout(state.timer);
+            state.timer = setTimeout(() => {
+              glider.classList.remove("is-into-center");
+              if (gliderBody) gliderBody.style.transform = "";
+            }, 440);
+          });
+          navEl.classList.remove("glider-ready");
+          state.ready = false;
+          state.key = "";
+          return;
+        }
+      }
+      glider.style.opacity = "0";
       navEl.classList.remove("glider-ready");
       state.ready = false;
       state.key = "";
-      if (!state.booted) {
-        state.booted = true;
-        OsisNavbar.ambilSnap();
-      }
       return;
     }
 
@@ -668,23 +919,38 @@ const OsisNavbar = {
     const nextWidth = activeTab.offsetWidth;
     const nextKey = activeTab.dataset.navKey || "";
     navEl.classList.add("glider-ready");
+    glider.classList.remove("is-into-center");
+    if (gliderBody) gliderBody.style.transform = "";
 
     if (!state.booted) {
       state.booted = true;
       const snap = OsisNavbar.ambilSnap();
       if (snap && !snap.settled && snap.key && snap.key !== nextKey) {
-        const prevEl = navEl.querySelector(
-          `[data-nav-key="${CSS.escape ? CSS.escape(snap.key) : snap.key}"]`,
-        );
-        const startLeft =
-          prevEl && prevEl.offsetWidth ? prevEl.offsetLeft : Number(snap.left || 0);
-        const startWidth =
-          prevEl && prevEl.offsetWidth ? prevEl.offsetWidth : Number(snap.width || nextWidth);
+        let startLeft = Number(snap.left || 0);
+        let startWidth = Number(snap.width || nextWidth);
+        let startY = 0;
+
+        if (snap.key === "__menu__" && centerBtn && centerBtn.offsetWidth) {
+          const gTop = glider.offsetTop || 5;
+          const gH = glider.offsetHeight || 40;
+          startY = centerBtn.offsetTop + centerBtn.offsetHeight * 0.5 - (gTop + gH * 0.5);
+          startWidth = centerBtn.offsetWidth * 0.74;
+          startLeft = centerBtn.offsetLeft + (centerBtn.offsetWidth - startWidth) * 0.5;
+        } else {
+          const prevEl = navEl.querySelector(
+            `[data-nav-key="${CSS.escape ? CSS.escape(snap.key) : snap.key}"]`,
+          );
+          if (prevEl && prevEl.offsetWidth) {
+            startLeft = prevEl.offsetLeft;
+            startWidth = prevEl.offsetWidth;
+          }
+        }
+
         if (startWidth > 0) {
           glider.style.transition = "none";
           glider.style.width = startWidth + "px";
-          glider.style.transform = `translate3d(${startLeft}px, 0, 0)`;
-          glider.style.opacity = "1";
+          glider.style.transform = `translate3d(${startLeft.toFixed(1)}px, ${startY.toFixed(1)}px, 0)`;
+          glider.style.opacity = snap.key === "__menu__" ? "0.35" : "1";
           state.left = startLeft;
           state.width = startWidth;
           state.key = snap.key;

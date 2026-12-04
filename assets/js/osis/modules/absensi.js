@@ -21,6 +21,47 @@ const Absensi = {
     config: { loaded: false, tahunAktif: [], tahunDefault: null, draft: null, saving: false },
     _hydratingForm: false,
 
+    MODE_CFG: {
+        rutin: {
+            mode: "rutin",
+            cacheKey: "absensi",
+            focusKey: "absensi_tahun_fokus",
+            outboxModul: "absensi",
+            logAction: "simpan_absensi",
+            labelKosong: "Belum ada data ketidakhadiran",
+            subKosong: "Catat pengurus yang izin, sakit, atau alpha pada periode ini.",
+            getFn: () => getAbsensi(),
+            buatFn: (uid, f) => buatAbsensi(uid, f),
+            updateFn: (uid, id, f) => updateAbsensi(uid, id, f),
+            hapusFn: (uid, id) => hapusAbsensi(uid, id),
+        },
+        kegiatan: {
+            mode: "kegiatan",
+            cacheKey: "absensi_kegiatan",
+            focusKey: "absensi_kegiatan_tahun_fokus",
+            outboxModul: "absensi_kegiatan",
+            logAction: "simpan_absensi_kegiatan",
+            labelKosong: "Belum ada data absensi kegiatan",
+            subKosong: "Catat kehadiran dan ketidakhadiran pengurus pada kegiatan OSIS.",
+            getFn: () => getAbsensiKegiatan(),
+            buatFn: (uid, f) => buatAbsensiKegiatan(uid, f),
+            updateFn: (uid, id, f) => updateAbsensiKegiatan(uid, id, f),
+            hapusFn: (uid, id) => hapusAbsensiKegiatan(uid, id),
+        },
+    },
+    _mode: null,
+    belumMigrasi: false,
+    mode() {
+        if (!Absensi._mode) {
+            const raw = document.body?.dataset?.absMode || document.getElementById("qrDraftBanner")?.dataset?.qrTarget || "rutin";
+            Absensi._mode = raw === "kegiatan" ? "kegiatan" : "rutin";
+        }
+        return Absensi._mode;
+    },
+    cfg() {
+        return Absensi.MODE_CFG[Absensi.mode()] || Absensi.MODE_CFG.rutin;
+    },
+
     STATUS: ["izin", "sakit", "alpha"],
 
     async init() {
@@ -235,23 +276,32 @@ const Absensi = {
     },
 
     // ============ DATA ============
+    tampilMigrasiNotice(show) {
+        Absensi.belumMigrasi = !!show;
+        const el = document.getElementById("absMigrasiNotice");
+        if (el) el.style.display = show ? "flex" : "none";
+    },
+
     async muat() {
+        const C = Absensi.cfg();
         try {
-            const cached = Cache.get("absensi");
+            const cached = Cache.get(C.cacheKey);
             if (cached) {
                 Absensi.cache = cached;
                 Absensi.render();
-                getAbsensi().then(fresh => {
+                C.getFn().then(fresh => {
+                    Absensi.tampilMigrasiNotice(!!(fresh && fresh._belumMigrasi));
                     if (JSON.stringify(fresh) !== JSON.stringify(cached)) {
-                        Cache.set("absensi", fresh);
+                        Cache.set(C.cacheKey, fresh);
                         Absensi.cache = fresh || [];
                         Absensi.render();
                     }
                 }).catch(() => {});
                 return;
             }
-            const data = await getAbsensi();
-            Cache.set("absensi", data);
+            const data = await C.getFn();
+            Absensi.tampilMigrasiNotice(!!(data && data._belumMigrasi));
+            if (!(data && data._belumMigrasi)) Cache.set(C.cacheKey, data);
             Absensi.cache = data || [];
             Absensi.render();
         } catch (err) {
@@ -261,16 +311,18 @@ const Absensi = {
     },
 
     async segarkan() {
+        const C = Absensi.cfg();
         // Render cache dulu biar offline langsung tampil.
-        const cached = Cache.get("absensi");
+        const cached = Cache.get(C.cacheKey);
         if (cached) {
             Absensi.cache = cached || [];
             try { Absensi.render(); } catch {}
         }
         try {
-            const data = await getAbsensi();
+            const data = await C.getFn();
+            Absensi.tampilMigrasiNotice(!!(data && data._belumMigrasi));
             if (JSON.stringify(data) !== JSON.stringify(cached)) {
-                Cache.set("absensi", data);
+                if (!(data && data._belumMigrasi)) Cache.set(C.cacheKey, data);
                 Absensi.cache = data || [];
                 Absensi.render();
             }
@@ -329,7 +381,7 @@ const Absensi = {
 
     kunciTahunFokus() {
         const angId = (typeof DbScope !== "undefined" && DbScope.angkatanId) ? DbScope.angkatanId() : null;
-        return "absensi_tahun_fokus" + (angId ? "_ang_" + angId : "");
+        return Absensi.cfg().focusKey + (angId ? "_ang_" + angId : "");
     },
 
     tahunAngkatanIni() {
@@ -713,7 +765,8 @@ const Absensi = {
         const boleh = OsisAuth.bisa("absensi");
         if (!allTK.length) {
             Absensi.renderFilterBar(0, 0, false);
-            wrap.innerHTML = `<div class="rekap-card" style="text-align:center; padding:30px 16px"><div style="font-size:2rem; margin-bottom:8px"><i class="fa-solid fa-clipboard-user" style="color:var(--red)"></i></div><b>Belum ada data ketidakhadiran</b><p style="font-size:0.82rem; color:var(--gray); margin:6px 0 14px">Catat pengurus yang izin, sakit, atau alpha pada periode ini.</p>${boleh ? `<button class="btn btn-red btn-sm" onclick="Absensi.bukaForm()"><i class="fa-solid fa-plus"></i> Tambah Data</button>` : ""}</div>`;
+            const C = Absensi.cfg();
+            wrap.innerHTML = `<div class="rekap-card" style="text-align:center; padding:30px 16px"><div style="font-size:2rem; margin-bottom:8px"><i class="fa-solid fa-clipboard-user" style="color:var(--red)"></i></div><b>${escapeHtml(C.labelKosong)}</b><p style="font-size:0.82rem; color:var(--gray); margin:6px 0 14px">${escapeHtml(C.subKosong)}</p>${boleh ? `<button class="btn btn-red btn-sm" onclick="Absensi.bukaForm()"><i class="fa-solid fa-plus"></i> Tambah Data</button>` : ""}</div>`;
             return;
         }
         if (!data.length) {
@@ -1268,16 +1321,17 @@ const Absensi = {
             if (bentrok) { showToast(nama + " sudah tercatat pada tanggal ini.", "error"); return; }
             rows.push({ id: rid, nama, status, alasan });
         }
+        const C = Absensi.cfg();
         if (typeof Outbox !== "undefined" && Outbox.offline()) {
             if (basisTanggal || rows.some(r => r.id)) {
                 showToast("Ubah absensi butuh koneksi — data pembanding ada di server.", "error");
                 return;
             }
             try {
-                await Outbox.enqueue({ modul: "absensi", op: "create",
-                    label: "Absensi " + tanggal + " (" + rows.length + " orang)",
+                await Outbox.enqueue({ modul: C.outboxModul, op: "create",
+                    label: (C.mode === "kegiatan" ? "Absensi Kegiatan " : "Absensi ") + tanggal + " (" + rows.length + " orang)",
                     payload: { rows: rows.map(r => ({ tanggal, nama: r.nama, status: r.status, alasan: r.alasan, kegiatan, angkatan_id: Absensi.angkatanIdUntuk(r.nama) })) },
-                    files: [], cacheKeys: ["absensi"] });
+                    files: [], cacheKeys: [C.cacheKey] });
             } catch (e) { showToast(e.message, "error"); return; }
             Outbox.sesudahAntre(() => {
                 if (typeof FormPersist !== "undefined") FormPersist.clear("absensiForm");
@@ -1295,20 +1349,20 @@ const Absensi = {
                 const BATCH = 6;
                 for (let i = 0; i < hapusIds.length; i += BATCH) {
                     if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menghapus ${Math.min(i + BATCH, hapusIds.length)}/${hapusIds.length}...`;
-                    await Promise.all(hapusIds.slice(i, i + BATCH).map(hid => hapusAbsensi(u.id, hid)));
+                    await Promise.all(hapusIds.slice(i, i + BATCH).map(hid => C.hapusFn(u.id, hid)));
                 }
                 for (let i = 0; i < rows.length; i += BATCH) {
                     if (btn) btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan ${Math.min(i + BATCH, rows.length)}/${rows.length}...`;
                     await Promise.all(rows.slice(i, i + BATCH).map(r => {
-                        if (r.id) return updateAbsensi(u.id, r.id, { tanggal, nama: r.nama, status: r.status, alasan: r.alasan, kegiatan });
-                        return buatAbsensi(u.id, { tanggal, nama: r.nama, status: r.status, alasan: r.alasan, kegiatan, angkatan_id: Absensi.angkatanIdUntuk(r.nama) });
+                        if (r.id) return C.updateFn(u.id, r.id, { tanggal, nama: r.nama, status: r.status, alasan: r.alasan, kegiatan });
+                        return C.buatFn(u.id, { tanggal, nama: r.nama, status: r.status, alasan: r.alasan, kegiatan, angkatan_id: Absensi.angkatanIdUntuk(r.nama) });
                     }));
                 }
             } finally {
                 if (btn) { btn.disabled = false; btn.innerHTML = btnHtml || '<i class="fa-solid fa-floppy-disk"></i> Simpan'; }
             }
             showToast("Absensi tersimpan!", "success");
-            catatAksi("simpan_absensi", String(tanggal || "") + " (" + rows.length + " orang)");
+            catatAksi(C.logAction, String(tanggal || "") + " (" + rows.length + " orang)");
             if (typeof FormPersist !== "undefined") FormPersist.clear("absensiForm");
             Absensi.tutupForm();
             Absensi.segarkan();
@@ -1349,7 +1403,7 @@ const Absensi = {
             for (let i = 0; i < ids.length; i += BATCH) {
                 const potong = ids.slice(i, i + BATCH);
                 btns.forEach(b => { b.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> ${Math.min(i + BATCH, ids.length)}/${ids.length}...`; });
-                const hasil = await Promise.allSettled(potong.map(id => hapusAbsensi(u.id, id)));
+                const hasil = await Promise.allSettled(potong.map(id => Absensi.cfg().hapusFn(u.id, id)));
                 hasil.forEach(h => { if (h.status === "rejected") { console.error(h.reason); gagal++; } });
             }
             if (gagal) showToast(`Terhapus sebagian, ${gagal} gagal.`, "error");
@@ -1941,7 +1995,7 @@ const Absensi = {
         L.saving = true;
         try {
             const angIdTarget = Absensi.angkatanIdUntuk(nama);
-            const nid = await buatAbsensi(u.id, { tanggal, nama, status: "hadir", alasan: "", kegiatan, angkatan_id: angIdTarget });
+            const nid = await Absensi.cfg().buatFn(u.id, { tanggal, nama, status: "hadir", alasan: "", kegiatan, angkatan_id: angIdTarget });
             (Absensi.cache = Absensi.cache || []).push({ id: nid, tanggal, nama, status: "hadir", alasan: "", kegiatan, angkatan_id: angIdTarget });
         } catch (err) {
             console.error(err);
@@ -1985,7 +2039,7 @@ const Absensi = {
         if (!row) { showToast(nama + " tidak tercatat hadir di sesi ini.", "info"); return; }
         L.saving = true;
         try {
-            await hapusAbsensi(u.id, row.id);
+            await Absensi.cfg().hapusFn(u.id, row.id);
             Absensi.cache = (Absensi.cache || []).filter(r => String(r.id) !== String(row.id));
             showToast(nama + " dibatalkan hadirnya.", "success");
         } catch (err) {
@@ -2045,7 +2099,7 @@ const Absensi = {
                 const potong = antre.slice(i, i + BATCH);
                 const hasil = await Promise.allSettled(potong.map(nama => {
                     const angIdTarget = Absensi.angkatanIdUntuk(nama);
-                    return buatAbsensi(u.id, { tanggal, nama, status: "alpha", alasan: "", kegiatan, angkatan_id: angIdTarget })
+                    return Absensi.cfg().buatFn(u.id, { tanggal, nama, status: "alpha", alasan: "", kegiatan, angkatan_id: angIdTarget })
                         .then(nid => ({ nid, nama, angIdTarget }));
                 }));
                 hasil.forEach(h => {

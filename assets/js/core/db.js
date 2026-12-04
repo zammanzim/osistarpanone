@@ -3055,7 +3055,7 @@ async function setSaldoAwal(userId, periode, nominal, angkatanId) {
 // Nama diketik manual (hadir memakai nama dari tabel anggota). Tulis via RPC
 // (cek osis_users + UNIQUE tanggal+lower(nama) anti dobel/bentrok).
 // =========================================================================
-async function getAbsensi(angkatanId) {
+async function _getAbsensiTabel(tableName, cacheKey, errLabel, angkatanId, cekBelumMigrasi = false) {
   const tanpaFilter = angkatanId === undefined || angkatanId === null || !Number(angkatanId);
   const selects = [
     "id, tanggal, nama, status, alasan, kegiatan, created_by, pengunggah, created_at, updated_at",
@@ -3066,7 +3066,7 @@ async function getAbsensi(angkatanId) {
     for (const sel of selects) {
       const { data, error } = await DbScope.queryLintas((angId, skipAngCol) => {
         let q = supa
-          .from("osis_absensi")
+          .from(tableName)
           .select(sel + (skipAngCol ? "" : ", angkatan_id"))
           .order("tanggal", { ascending: false })
           .order("created_at", { ascending: false });
@@ -3078,21 +3078,29 @@ async function getAbsensi(angkatanId) {
           ...r,
           kegiatan: r.kegiatan ?? "",
         }));
-        if (tanpaFilter) Cache.set("absensi", rows);
-        else simpanListCache("absensi", rows, false);
+        if (tanpaFilter) Cache.set(cacheKey, rows);
+        else simpanListCache(cacheKey, rows, false);
         return rows;
+      }
+      if (cekBelumMigrasi && /does not exist|schema cache|42P01|PGRST205/i.test(String(error.message || "") + " " + String(error.code || ""))) {
+        const kosong = [];
+        kosong._belumMigrasi = true;
+        return kosong;
       }
       lastErr = error;
       if (!String(error.message || "").match(/column/i)) break;
     }
-    throw lastErr || new Error("Gagal memuat absensi.");
+    throw lastErr || new Error("Gagal memuat " + errLabel + ".");
   } catch (err) {
     if (adalahOfflineErr(err)) {
-      const fb = ambilLintasOffline("absensi", angkatanId);
+      const fb = ambilLintasOffline(cacheKey, angkatanId);
       if (fb) return fb;
     }
     throw err;
   }
+}
+async function getAbsensi(angkatanId) {
+  return _getAbsensiTabel("osis_absensi", "absensi", "absensi", angkatanId, false);
 }
 async function buatAbsensi(userId, f) {
   const payload = {
@@ -3163,6 +3171,53 @@ async function hapusAbsensi(userId, id) {
   if (error) throw error;
   cekOk(data);
   Cache.del("absensi");
+}
+
+// =========================================================================
+// ABSENSI KEGIATAN PENGURUS (osis/absensi-kegiatan)
+// Tabel & RPC identik osis_absensi rutin, terpisah agar riwayat tidak campur.
+// Lihat database/migrations/migrasi-absensi-kegiatan.sql.
+// =========================================================================
+async function getAbsensiKegiatan(angkatanId) {
+  return _getAbsensiTabel("osis_absensi_kegiatan", "absensi_kegiatan", "absensi kegiatan", angkatanId, true);
+}
+async function buatAbsensiKegiatan(userId, f) {
+  const { data, error } = await supa.rpc("buat_absensi_kegiatan", {
+    p_user_id: userId,
+    p_tanggal: f.tanggal,
+    p_nama: f.nama,
+    p_status: f.status,
+    p_alasan: f.alasan,
+    p_kegiatan: f.kegiatan || "",
+    p_angkatan_id: DbScope.angkatanId(f.angkatan_id),
+  });
+  if (error) throw error;
+  cekId(data);
+  Cache.del("absensi_kegiatan");
+  return data;
+}
+async function updateAbsensiKegiatan(userId, id, f) {
+  const { data, error } = await supa.rpc("update_absensi_kegiatan", {
+    p_user_id: userId,
+    p_id: id,
+    p_tanggal: f.tanggal,
+    p_nama: f.nama,
+    p_status: f.status,
+    p_alasan: f.alasan,
+    p_kegiatan: f.kegiatan || "",
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_kegiatan");
+}
+async function hapusAbsensiKegiatan(userId, id) {
+  const { data, error } = await supa.rpc("hapus_absensi_kegiatan", {
+    p_user_id: userId,
+    p_id: id,
+  });
+  if (error) throw error;
+  cekOk(data);
+  Cache.del("absensi_kegiatan");
 }
 async function getAbsensiConfig(angkatanId) {
   const angId = DbScope.angkatanId(angkatanId);
@@ -3372,6 +3427,7 @@ async function qrAbsenSesiList(userId, opts = {}) {
   if (data && Number(data.auto_published || 0) > 0) {
     Cache.del("absensi");
     Cache.del("absensi_panitia");
+    Cache.del("absensi_kegiatan");
   }
   return data || { status: "ERR_UNKNOWN", sesi: [] };
 }
@@ -3421,6 +3477,7 @@ async function qrAbsenSesiPublish(userId, sesiId) {
   if (error) throw error;
   Cache.del("absensi");
   Cache.del("absensi_panitia");
+  Cache.del("absensi_kegiatan");
   return data || { status: "ERR_UNKNOWN" };
 }
 

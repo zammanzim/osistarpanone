@@ -1038,3 +1038,37 @@ table.kas-tabel tbody tr:hover td {
   flex: 1;
   min-width: 150px;
 }
+
+.abs-migrasi-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: #fff3bf;
+  color: #1a1314;
+  border: 2.5px solid var(--bd, var(--ink));
+  border-radius: 16px;
+  padding: 12px 15px;
+  box-shadow: 3px 3px 0 var(--sh, var(--ink));
+  margin-bottom: 12px;
+}
+.abs-migrasi-box i {
+  font-size: 1.2rem;
+  color: #92400e;
+  margin-top: 2px;
+}
+.abs-migrasi-box b {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 900;
+}
+.abs-migrasi-box p {
+  margin: 3px 0 0;
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.abs-migrasi-box code {
+  background: rgba(0, 0, 0, 0.08);
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-weight: 800;
+}

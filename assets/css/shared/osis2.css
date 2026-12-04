@@ -1846,43 +1846,47 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
 
 .osis-navbar {
   position: fixed;
-  left: 12px;
-  right: 12px;
-  bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  max-width: 450px;
-  margin: 0 auto;
+  left: clamp(8px, 3vw, 16px);
+  right: clamp(8px, 3vw, 16px);
+  bottom: max(clamp(10px, 2.6vw, 14px), env(safe-area-inset-bottom, 0px));
   z-index: 72;
   background: var(--white);
   border: 3px solid var(--bd);
   border-radius: 999px;
-  padding: 5px 7px;
+  padding: clamp(4px, 1.3vw, 6px) clamp(5px, 1.6vw, 8px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: clamp(2px, 0.8vw, 6px);
   box-shadow:
     4px 4px 0 var(--sh),
     0 10px 26px rgba(26, 19, 20, 0.16);
   touch-action: none;
-  transform: translateZ(0);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 0.38s cubic-bezier(0.22, 1.42, 0.36, 1);
   view-transition-name: osis-navbar;
+}
+
+.osis-navbar.is-edge-tug {
+  transition: none !important;
 }
 
 .osis-nav-glider {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: clamp(4px, 1.3vw, 6px);
+  bottom: clamp(4px, 1.3vw, 6px);
   left: 0;
   width: 72px;
   opacity: 0;
   pointer-events: none;
   z-index: 0;
   transform: translate3d(0, 0, 0);
-  will-change: transform;
+  will-change: transform, opacity;
   transition:
-    transform 0.4s cubic-bezier(0.22, 1.18, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1.2, 0.36, 1),
     width 0.38s cubic-bezier(0.22, 1.18, 0.36, 1),
-    opacity 0.16s ease;
+    opacity 0.24s ease;
 }
 
 .osis-nav-glider.is-scrubbing {
@@ -1900,7 +1904,17 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   transform: scale3d(1, 1, 1);
   transform-origin: center center;
   will-change: transform;
-  transition: transform 0.24s cubic-bezier(0.22, 1.3, 0.36, 1);
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1.34, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.osis-nav-glider.is-scrubbing .osis-nav-glider-body {
+  transition: none !important;
+}
+
+.osis-nav-glider.is-into-center .osis-nav-glider-body {
+  box-shadow: none;
 }
 
 @keyframes osisNavStretch {
@@ -1931,17 +1945,17 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 6px 4px;
+  gap: clamp(1.5px, 0.6vw, 3px);
+  padding: clamp(5px, 1.6vw, 8px) clamp(2px, 1vw, 8px);
   border-radius: 999px;
   color: var(--gray);
   text-decoration: none;
-  font-size: 0.61rem;
+  font-size: clamp(0.54rem, 2.35vw, 0.68rem);
   font-weight: 800;
   line-height: 1.15;
   transition:
     color 0.16s ease,
-    transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
+    transform 0.18s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 .osis-nav-tab:hover {
@@ -1949,11 +1963,11 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
 }
 
 .osis-nav-tab i {
-  font-size: 0.98rem;
+  font-size: clamp(0.9rem, 3.9vw, 1.08rem);
   line-height: 1;
   transition:
     color 0.16s ease,
-    transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
+    transform 0.18s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 .osis-nav-tab span {
@@ -1984,16 +1998,16 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   box-shadow: inset 0 0 0 2px var(--bd);
 }
 
-/* Tombol tengah lebih besar ala index root */
+/* Tombol tengah lebih besar ala index root — ukuran fluid semua mobile */
 .osis-nav-center {
   appearance: none;
   font-family: inherit;
   flex: 0 0 auto;
   position: relative;
   z-index: 2;
-  width: 56px;
-  height: 56px;
-  margin: -22px 4px -2px;
+  width: clamp(50px, 13.8vw, 60px);
+  height: clamp(50px, 13.8vw, 60px);
+  margin: clamp(-22px, -5.2vw, -18px) clamp(2px, 1.2vw, 6px) -2px;
   border-radius: 50%;
   border: 3px solid var(--bd);
   background: var(--yellow);
@@ -2004,16 +2018,27 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   justify-content: center;
   cursor: pointer;
   box-shadow: 3px 3px 0 var(--sh);
+  will-change: transform;
   transition:
-    transform 0.16s cubic-bezier(0.34, 1.35, 0.64, 1),
-    box-shadow 0.16s ease,
-    background 0.16s ease,
-    color 0.16s ease;
+    transform 0.28s cubic-bezier(0.22, 1.38, 0.36, 1),
+    box-shadow 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
 }
 
-.osis-nav-center:hover,
-.osis-nav-center.scrub-focus {
+.osis-navbar.is-scrub-mode .osis-nav-center {
+  transition:
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.osis-nav-center:hover {
   transform: translate(-1.5px, -2px) scale(1.04);
+  box-shadow: 4.5px 4.5px 0 var(--sh);
+}
+
+.osis-nav-center.scrub-focus {
   box-shadow: 4.5px 4.5px 0 var(--sh);
 }
 
@@ -2023,18 +2048,19 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
 }
 
 .osis-nav-center i {
-  font-size: 1.28rem;
+  font-size: clamp(1.14rem, 4.6vw, 1.34rem);
   line-height: 1;
   transition: transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1);
 }
 
-.osis-nav-center.is-in-extra {
+.osis-nav-center.is-in-extra,
+.osis-nav-center.is-merging {
   background: var(--red);
   color: #ffffff;
 }
 
 .osis-nav-center.is-in-extra i {
-  font-size: 1.18rem;
+  font-size: clamp(1.06rem, 4.3vw, 1.22rem);
 }
 
 .osis-nav-center.is-open {
@@ -2052,41 +2078,21 @@ html.osis-shell .top-nav-extra #pwaInstallBtn {
   left: 50%;
   transform: translateX(-50%);
   display: block;
-  max-width: 72px;
+  max-width: clamp(64px, 18vw, 84px);
   overflow: hidden;
   text-overflow: ellipsis;
   background: var(--inv-bg);
   color: #ffffff;
   border: 1.5px solid var(--bd);
   border-radius: 999px;
-  padding: 1.5px 8px;
-  font-size: 0.54rem;
+  padding: 1.5px clamp(6px, 2vw, 9px);
+  font-size: clamp(0.5rem, 2vw, 0.58rem);
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.01em;
   white-space: nowrap;
   box-shadow: 1.5px 1.5px 0 var(--sh);
   pointer-events: none;
-}
-
-@media (max-width: 380px) {
-  .osis-navbar {
-    left: 8px;
-    right: 8px;
-    padding: 5px 5px;
-  }
-  .osis-nav-tab {
-    font-size: 0.56rem;
-    padding: 6px 2px;
-  }
-  .osis-nav-center {
-    width: 52px;
-    height: 52px;
-    margin: -20px 2px -2px;
-  }
-  .osis-nav-center i {
-    font-size: 1.18rem;
-  }
 }
 
 @media (max-width: 899px) {

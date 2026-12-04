@@ -1,5 +1,5 @@
 // =========================================================================
-// ABSENSI QR V2 — modul terpadu untuk osis/absensi & osis/absensi-panitia.
+// ABSENSI QR V2 — modul terpadu untuk osis/absensi, osis/absensi-kegiatan & osis/absensi-panitia.
 //
 // 2 Mode QR Dinamis (rotasi otomatis tiap 20 detik, anti-screenshot):
 //   - Mode 1 (Operator -> User): Operator tampilkan QR sesi, user scan via kamera.
@@ -8,11 +8,11 @@
 // Alur Draft -> Auto-Publish:
 //   - Semua hasil scan masuk ke Draft Sesi dulu (bukan langsung ke list absen).
 //   - Saat jam publish tiba (atau klik Publish Sekarang), draft otomatis masuk
-//     ke osis_absensi (rutin) / osis_absensi_panitia (panitia) + opsi Auto-Alpha.
+//     ke osis_absensi (rutin) / osis_absensi_kegiatan (kegiatan) / osis_absensi_panitia (panitia) + opsi Auto-Alpha.
 // =========================================================================
 
 const AbsensiQr = {
-    target: "rutin", // 'rutin' | 'panitia'
+    target: "rutin", // 'rutin' | 'kegiatan' | 'panitia'
     sesiList: [],
     isOperator: false,
     belumMigrasi: false,
@@ -63,7 +63,8 @@ const AbsensiQr = {
 
         const banner = document.getElementById("qrDraftBanner");
         if (banner && banner.dataset.qrTarget) {
-            AbsensiQr.target = banner.dataset.qrTarget === "panitia" ? "panitia" : "rutin";
+            const t = banner.dataset.qrTarget;
+            AbsensiQr.target = t === "panitia" ? "panitia" : (t === "kegiatan" ? "kegiatan" : "rutin");
         } else if (typeof AbsensiPanitia !== "undefined") {
             AbsensiQr.target = "panitia";
         } else {
@@ -200,9 +201,11 @@ const AbsensiQr = {
                       info: typeof r === "object" && r.tahun ? String(r.tahun) : "",
                   }))
                 : [];
+        const isKeg = AbsensiQr.target === "kegiatan";
+        const baseLbl = isKeg ? "Absensi Kegiatan" : "Absensi Rutin";
         return {
-            target: "rutin",
-            label: thFokus ? `Absensi Rutin · Periode ${thFokus}` : "Absensi Pengurus Rutin",
+            target: isKeg ? "kegiatan" : "rutin",
+            label: thFokus ? `${baseLbl} · Periode ${thFokus}` : (isKeg ? "Absensi Kegiatan Pengurus" : "Absensi Pengurus Rutin"),
             acara: null,
             acaraId: null,
             angkatanId: angId,
@@ -697,7 +700,7 @@ const AbsensiQr = {
         const isOp = AbsensiQr.bolehKelola();
         box.innerHTML = drafts.map((s) => {
             const sudahSaya = !!s.saya_status;
-            const judul = s.kegiatan || s.nama_acara || (s.target === "panitia" ? "Absen Panitia" : "Absensi Rutin");
+            const judul = s.kegiatan || s.nama_acara || (s.target === "panitia" ? "Absen Panitia" : (s.target === "kegiatan" ? "Absensi Kegiatan" : "Absensi Rutin"));
             const progressTxt = s.target === "panitia" && s.panitia_total
                 ? `${s.jumlah} / ${s.panitia_total} panitia di draft`
                 : `${s.jumlah} masuk draft`;
@@ -832,12 +835,13 @@ const AbsensiQr = {
             return;
         }
 
+        const isRosterTarget = AbsensiQr.target === "rutin" || AbsensiQr.target === "kegiatan";
         const thList =
-            AbsensiQr.target === "rutin" && typeof Absensi !== "undefined" && Absensi.tahunAktifList
+            isRosterTarget && typeof Absensi !== "undefined" && Absensi.tahunAktifList
                 ? Absensi.tahunAktifList()
                 : [];
         const selTahunHtml =
-            AbsensiQr.target === "rutin"
+            isRosterTarget
                 ? `<div class="field" style="margin-top:8px">
                     <label>Target Roster Periode</label>
                     <select id="qrInpTahun" class="admin-input">
@@ -859,10 +863,10 @@ const AbsensiQr = {
                 <div class="qr-sec-head">
                     <span><i class="fa-solid fa-plus"></i> Buat Sesi Draft QR Baru</span>
                 </div>
-                ${AbsensiQr.target === "rutin" ? `
+                ${isRosterTarget ? `
                     <div class="qr-grid2">
                         <div class="field"><label>Tanggal Absen</label><input type="date" id="qrInpTanggal" class="admin-input" value="${AbsensiQr.esc(ctx.tanggalDefault)}" /></div>
-                        <div class="field"><label>Nama Kegiatan</label><input type="text" id="qrInpKegiatan" class="admin-input" placeholder="cth: Kumpulan rutin" maxlength="120" value="${AbsensiQr.esc(ctx.kegiatanDefault)}" /></div>
+                        <div class="field"><label>Nama Kegiatan</label><input type="text" id="qrInpKegiatan" class="admin-input" placeholder="${AbsensiQr.target === "kegiatan" ? "cth: LDKS / Classmeeting" : "cth: Kumpulan rutin"}" maxlength="120" value="${AbsensiQr.esc(ctx.kegiatanDefault)}" /></div>
                     </div>
                 ` : ""}
                 ${selTahunHtml}
@@ -977,7 +981,7 @@ const AbsensiQr = {
         const el = document.getElementById("qrSesiMetaWrap");
         const s = AbsensiQr.sesiAktif();
         if (!el || !s) return;
-        const judul = s.kegiatan || s.nama_acara || (s.target === "panitia" ? "Absen Panitia" : "Absensi Rutin");
+        const judul = s.kegiatan || s.nama_acara || (s.target === "panitia" ? "Absen Panitia" : (s.target === "kegiatan" ? "Absensi Kegiatan" : "Absensi Rutin"));
         const countTxt = s.target === "panitia" && s.panitia_total
             ? `${s.jumlah} / ${s.panitia_total} panitia`
             : `${s.jumlah} di draft`;
@@ -1340,7 +1344,7 @@ const AbsensiQr = {
         let tanggal = ctx.tanggalDefault;
         let kegiatan = ctx.kegiatanDefault;
         let tahunRoster = ctx.tahunRoster;
-        if (AbsensiQr.target === "rutin") {
+        if (AbsensiQr.target === "rutin" || AbsensiQr.target === "kegiatan") {
             tanggal = (document.getElementById("qrInpTanggal")?.value || "").trim();
             kegiatan = (document.getElementById("qrInpKegiatan")?.value || "").trim().slice(0, 120);
             const rawTh = document.getElementById("qrInpTahun")?.value || "";
