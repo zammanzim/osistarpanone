@@ -1,5 +1,173 @@
+import type { OsisUser } from "@/types/auth";
+import { getDeviceId } from "./aktivitas";
 import { APP_CONFIG } from "./config";
 import { supabase } from "./supabase";
+
+export type PushSubState = "aktif" | "mati" | "diblokir" | "tak-dukung";
+
+const PUSH_CHANGE_EVENT = "osis-push-change";
+
+function emitPushChange() {
+  try {
+    window.dispatchEvent(new CustomEvent(PUSH_CHANGE_EVENT));
+  } catch {
+    // Abaikan
+  }
+}
+
+export function subscribePushStateChange(cb: () => void): () => void {
+  window.addEventListener(PUSH_CHANGE_EVENT, cb);
+  return () => window.removeEventListener(PUSH_CHANGE_EVENT, cb);
+}
+
+export function isPushSupported(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    "Notification" in window &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    typeof APP_CONFIG.VAPID_PUBLIC_KEY === "string" &&
+    APP_CONFIG.VAPID_PUBLIC_KEY.length > 20
+  );
+}
+
+function base64UrlToUint8Array(b64url: string): Uint8Array<ArrayBuffer> {
+  let b64 = String(b64url).replace(/-/g, "+").replace(/_/g, "/");
+  while (b64.length % 4) b64 += "=";
+  const bin = atob(b64);
+  const buf = new ArrayBuffer(bin.length);
+  const out = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function bufToBase64Url(buf: ArrayBuffer | null): string {
+  if (!buf) return "";
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function getActiveSwRegistration(): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing?.active) return existing;
+  // Tunggu maksimal 4 detik agar tidak hang di dev server tanpa SW
+  const ready = await Promise.race<ServiceWorkerRegistration | null>([
+    navigator.serviceWorker.ready,
+    new Promise((resolve) => window.setTimeout(() => resolve(null), 4000)),
+  ]);
+  if (!ready) {
+    throw new Error(
+      "Service Worker belum aktif. Buka lewat https://app.osistarpanone.my.id atau aplikasi APK.",
+    );
+  }
+  return ready;
+}
+
+function osisUserKey(user: OsisUser | null): string {
+  if (!user) return "";
+  const id = String(user.id ?? user.username ?? "")
+    .trim()
+    .toLowerCase();
+  return id ? `osis:${id}` : "";
+}
+
+async function persistPushSubToDb(
+  sub: PushSubscription,
+  user: OsisUser | null,
+): Promise<void> {
+  const p256dh = bufToBase64Url(sub.getKey("p256dh"));
+  const auth = bufToBase64Url(sub.getKey("auth"));
+  if (!p256dh || !auth) {
+    throw new Error("Kunci enkripsi push tidak lengkap dari browser.");
+  }
+  const { data, error } = await supabase.rpc("simpan_push_sub", {
+    p_endpoint: sub.endpoint,
+    p_p256dh: p256dh,
+    p_auth: auth,
+    p_audience: "osis",
+    p_user_key: osisUserKey(user),
+    p_device_id: getDeviceId(),
+  });
+  if (error) throw error;
+  if (data && data !== "OK") throw new Error(String(data));
+}
+
+export async function getPushSubscriptionState(): Promise<PushSubState> {
+  if (!isPushSupported()) return "tak-dukung";
+  try {
+    if (Notification.permission === "denied") return "diblokir";
+    const reg = await navigator.serviceWorker.getRegistration();
+    if (!reg) return "mati";
+    const sub = await reg.pushManager.getSubscription();
+    return sub ? "aktif" : "mati";
+  } catch {
+    return "mati";
+  }
+}
+
+export async function enablePushNotifications(
+  user: OsisUser | null,
+): Promise<void> {
+  if (!isPushSupported()) {
+    throw new Error(
+      "Perangkat/browser ini belum mendukung Web Push. Di iPhone, tambahkan ke Layar Utama dulu.",
+    );
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") {
+    emitPushChange();
+    throw new Error(
+      "Izin notifikasi ditolak. Aktifkan izin notifikasi di Pengaturan HP/browser.",
+    );
+  }
+  const reg = await getActiveSwRegistration();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: base64UrlToUint8Array(APP_CONFIG.VAPID_PUBLIC_KEY),
+    });
+  }
+  await persistPushSubToDb(sub, user);
+  emitPushChange();
+}
+
+export async function disablePushNotifications(): Promise<void> {
+  if (!isPushSupported()) return;
+  const reg = await navigator.serviceWorker.getRegistration();
+  const sub = reg ? await reg.pushManager.getSubscription() : null;
+  const ep = sub?.endpoint || "";
+  if (sub) {
+    await sub.unsubscribe().catch(() => {});
+  }
+  if (ep) {
+    try {
+      await supabase.rpc("hapus_push_sub", { p_endpoint: ep });
+    } catch {
+      // Abaikan jika sudah terhapus
+    }
+  }
+  emitPushChange();
+}
+
+/** Sinkronkan ulang subscription yang sudah aktif ke DB (mode OSIS + user_key terbaru). */
+export async function syncExistingPushSubscription(
+  user: OsisUser | null,
+): Promise<void> {
+  if (!user || !isPushSupported()) return;
+  if (Notification.permission !== "granted") return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (sub) {
+      await persistPushSubToDb(sub, user);
+    }
+  } catch {
+    // Silent background sync
+  }
+}
 
 export interface PushKirimPayload {
   judul: string;
@@ -16,7 +184,46 @@ export interface PushKirimResult {
   total?: number;
   gagal?: number;
   dibersihkan?: number;
+  rincian?: Record<string, number>;
   error?: string;
+}
+
+export interface PushStatusResult {
+  vapid_public_ok?: boolean;
+  vapid_private_ok?: boolean;
+  kunci_cocok_frontend?: boolean | null;
+  subscriber?: {
+    total?: number;
+    publik?: number;
+    osis?: number;
+    semua?: number;
+  };
+  error?: string;
+}
+
+export async function fetchPushStatus(): Promise<PushStatusResult> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token || "";
+  if (!token) throw new Error("Sesi habis — login ulang dulu.");
+
+  const base = String(APP_CONFIG.PUSH_KIRIM_URL || "").replace(
+    /\/push-kirim\/?$/,
+    "",
+  );
+  const url = `${base}/push-status?k=${encodeURIComponent(APP_CONFIG.VAPID_PUBLIC_KEY || "")}`;
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  let body: PushStatusResult | null = null;
+  try {
+    body = (await res.json()) as PushStatusResult;
+  } catch {
+    body = null;
+  }
+  if (!res.ok) {
+    throw new Error(body?.error || `Server balas ${res.status}`);
+  }
+  return body || {};
 }
 
 export async function kirimPushManual(

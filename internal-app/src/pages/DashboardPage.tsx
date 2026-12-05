@@ -156,7 +156,7 @@ export function DashboardPage() {
       { key: "anggota", to: "/anggota", label: "Anggota", icon: Users },
       { key: "notulensi", to: "/notulensi", label: "Notulensi", icon: ClipboardList },
       { key: "dokumen", to: "/dokumen", label: "Dokumen", icon: FolderOpen },
-      { key: "super", to: "/akses", label: "Atur Akses", icon: KeyRound },
+      { key: "super", to: "/users", label: "Akun & Akses", icon: KeyRound },
       { key: "super", to: "/notifikasi", label: "Push Notif", icon: Send },
     ];
 

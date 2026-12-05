@@ -50,6 +50,7 @@ import {
   OsisStatCard,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -1489,23 +1490,23 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="prog-mulai">Tanggal Mulai *</Label>
-                <Input
+                <OsisDatePicker
                   id="prog-mulai"
                   type="date"
                   value={form.tgl_mulai}
-                  onChange={(e) =>
-                    setForm((s) => ({ ...s, tgl_mulai: e.target.value }))
+                  onChange={(v) =>
+                    setForm((s) => ({ ...s, tgl_mulai: v }))
                   }
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="prog-selesai">Tanggal Selesai</Label>
-                <Input
+                <OsisDatePicker
                   id="prog-selesai"
                   type="date"
                   value={form.tgl_selesai}
-                  onChange={(e) =>
-                    setForm((s) => ({ ...s, tgl_selesai: e.target.value }))
+                  onChange={(v) =>
+                    setForm((s) => ({ ...s, tgl_selesai: v }))
                   }
                 />
               </div>

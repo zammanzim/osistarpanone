@@ -49,6 +49,7 @@ import {
   OsisPanel,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -646,6 +647,30 @@ export function KalenderPage() {
     navigate(`/agenda?from_kalender=${entry.rawId}`);
   }
 
+  const selectedDayPanelRef = React.useRef<HTMLElement>(null);
+  const [dayHighlight, setDayHighlight] = React.useState(false);
+
+  function handleSelectDate(ymd: string, scrollToPanel = true) {
+    setTglPilih(ymd);
+    setDayHighlight(true);
+    window.setTimeout(() => setDayHighlight(false), 550);
+
+    if (!scrollToPanel) return;
+    requestAnimationFrame(() => {
+      const el = selectedDayPanelRef.current;
+      if (!el) return;
+      if (window.innerWidth < 960) {
+        const nav = document.querySelector("header[data-osis-header]");
+        const navH = nav ? nav.getBoundingClientRect().height : 64;
+        const top =
+          window.scrollY + el.getBoundingClientRect().top - (navH + 14);
+        window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      } else {
+        el.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+  }
+
   function shiftMonth(delta: number) {
     const next = new Date(tahunAktif, bulanAktif + delta, 1, 12, 0, 0);
     setTahunAktif(next.getFullYear());
@@ -656,7 +681,7 @@ export function KalenderPage() {
     const now = new Date();
     setTahunAktif(now.getFullYear());
     setBulanAktif(now.getMonth());
-    setTglPilih(toYmd(now));
+    handleSelectDate(toYmd(now), false);
   }
 
   const entryPillColor = (sumber: UnifiedEntry["sumber"], selesai: boolean) => {
@@ -754,7 +779,7 @@ export function KalenderPage() {
       </OsisSearchBar>
 
       {/* Workspace 2-Kolom 70% Kiri (Papan Kalender/Daftar) / 30% Kanan (Panel Tanggal Terpilih) */}
-      <div className="osis-cols">
+      <div className="osis-cols osis-mobile-main-first">
         <section className="osis-main">
           {/* Lingkup Global vs Sekbid Bar + View Toggle */}
           <div className="flex flex-wrap items-center gap-2">
@@ -872,7 +897,7 @@ export function KalenderPage() {
                     <button
                       key={cell.ymd}
                       type="button"
-                      onClick={() => setTglPilih(cell.ymd)}
+                      onClick={() => handleSelectDate(cell.ymd)}
                       className={cn(
                         "flex min-h-[68px] sm:min-h-[84px] flex-col rounded-[14px] border-2 p-1.5 text-left transition-all cursor-pointer",
                         cell.inMonth
@@ -967,13 +992,18 @@ export function KalenderPage() {
           )}
         </section>
 
-        {/* Kanan 30%: Panel Jadwal Tanggal Terpilih */}
-        <aside className="osis-side">
+        {/* Kanan 30%: Panel Jadwal Tanggal Terpilih (di bawah kalender pada mobile) */}
+        <aside ref={selectedDayPanelRef} className="osis-side scroll-mt-24">
           <OsisPanel
             title={fmtTanggalPanjang(tglPilih)}
             subtitle="Jadwal tanggal terpilih"
             icon={Bell}
             iconTone="yellow"
+            className={cn(
+              "transition-all duration-300",
+              dayHighlight &&
+                "ring-4 ring-[var(--yellow)] ring-offset-2 ring-offset-[var(--paper)]",
+            )}
             contentClassName="space-y-2.5"
             action={
               bolehTambah ? (
@@ -1043,7 +1073,7 @@ export function KalenderPage() {
         open={Boolean(detailEntry)}
         onOpenChange={(o) => !o && setDetailUid(null)}
       >
-        <DialogContent className="max-w-xl max-h-[88vh] overflow-y-auto">
+        <DialogContent className="max-w-xl">
           {detailEntry && (
             <>
               <DialogHeader>
@@ -1376,25 +1406,25 @@ export function KalenderPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="kal-tgl">Tanggal Mulai *</Label>
-              <Input
+              <OsisDatePicker
                 id="kal-tgl"
                 type="date"
                 value={form.tanggal}
-                onChange={(e) =>
-                  setForm((s) => ({ ...s, tanggal: e.target.value }))
+                onChange={(v) =>
+                  setForm((s) => ({ ...s, tanggal: v }))
                 }
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="kal-tgl-end">Tanggal Selesai (opsional)</Label>
-              <Input
+              <OsisDatePicker
                 id="kal-tgl-end"
                 type="date"
                 value={form.tgl_selesai || ""}
-                onChange={(e) =>
+                onChange={(v) =>
                   setForm((s) => ({
                     ...s,
-                    tgl_selesai: e.target.value || null,
+                    tgl_selesai: v || null,
                   }))
                 }
               />
@@ -1404,23 +1434,23 @@ export function KalenderPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="kal-jam1">Jam Mulai</Label>
-              <Input
+              <OsisDatePicker
                 id="kal-jam1"
                 type="time"
                 value={form.jam_mulai}
-                onChange={(e) =>
-                  setForm((s) => ({ ...s, jam_mulai: e.target.value }))
+                onChange={(v) =>
+                  setForm((s) => ({ ...s, jam_mulai: v }))
                 }
               />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="kal-jam2">Jam Selesai</Label>
-              <Input
+              <OsisDatePicker
                 id="kal-jam2"
                 type="time"
                 value={form.jam_selesai}
-                onChange={(e) =>
-                  setForm((s) => ({ ...s, jam_selesai: e.target.value }))
+                onChange={(v) =>
+                  setForm((s) => ({ ...s, jam_selesai: v }))
                 }
               />
             </div>

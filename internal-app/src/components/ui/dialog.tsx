@@ -32,11 +32,27 @@ interface DialogContentProps
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, raw = false, ...props }, ref) => (
+>(({ className, children, raw = false, onPointerDownOutside, onInteractOutside, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onPointerDownOutside={(e) => {
+        const tgt = e.target as Element | null;
+        if (tgt?.closest?.("[data-osis-dp-portal], [data-osis-dd-portal]")) {
+          e.preventDefault();
+          return;
+        }
+        onPointerDownOutside?.(e);
+      }}
+      onInteractOutside={(e) => {
+        const tgt = e.target as Element | null;
+        if (tgt?.closest?.("[data-osis-dp-portal], [data-osis-dd-portal]")) {
+          e.preventDefault();
+          return;
+        }
+        onInteractOutside?.(e);
+      }}
       className={cn(
         "osis-dialog-content fixed left-1/2 top-1/2 z-[120] flex flex-col w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[6px_6px_0_var(--sh)]",
         "before:block before:shrink-0 before:h-[7px] before:w-full before:border-b-[2.5px] before:border-[var(--bd)] before:bg-[repeating-linear-gradient(-45deg,var(--red)_0_12px,var(--inv-bg)_12px_24px,var(--yellow)_24px_36px,var(--inv-bg)_36px_48px)]",

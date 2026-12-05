@@ -73,6 +73,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -2010,10 +2011,10 @@ export function AbsensiQrPanel({
                           </Button>
                         ))}
                       </div>
-                      <Input
+                      <OsisDatePicker
                         type="datetime-local"
                         value={editPublish}
-                        onChange={(e) => setEditPublish(e.target.value)}
+                        onChange={setEditPublish}
                       />
                     </div>
                     <div className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper-2)] p-3">
@@ -2164,11 +2165,11 @@ export function AbsensiQrPanel({
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="space-y-1">
                             <Label htmlFor="qr-tgl">Tanggal Absen</Label>
-                            <Input
+                            <OsisDatePicker
                               id="qr-tgl"
                               type="date"
                               value={formTanggal}
-                              onChange={(e) => setFormTanggal(e.target.value)}
+                              onChange={setFormTanggal}
                               required
                             />
                           </div>
@@ -2250,12 +2251,12 @@ export function AbsensiQrPanel({
                           </Button>
                         ))}
                       </div>
-                      <Input
+                      <OsisDatePicker
                         id="qr-pub"
                         type="datetime-local"
                         value={formPublish}
-                        onChange={(e) => {
-                          setFormPublish(e.target.value);
+                        onChange={(v) => {
+                          setFormPublish(v);
                           setFormPreset(null);
                         }}
                         required

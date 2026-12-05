@@ -3,7 +3,7 @@ import * as React from "react";
 const COLS_SEL = ".osis-cols";
 const PANE_SEL = ".osis-main, .osis-side";
 const IGNORE_SEL =
-  "[data-osis-sidebar], [data-osis-dd-portal], .osis-sheet, .osis-sb-panel, .osis-more-menu, [role='dialog'], [data-radix-popper-content-wrapper]";
+  "[data-osis-sidebar], [data-osis-dd-portal], [data-osis-dp-portal], .osis-sheet, .osis-sb-panel, .osis-more-menu, [role='dialog'], [data-radix-popper-content-wrapper]";
 
 /**
  * Split Scroll Desktop 1:1 (port langsung dari OsisSplitScroll di assets/js/osis/shell/osis-sidebar.js):

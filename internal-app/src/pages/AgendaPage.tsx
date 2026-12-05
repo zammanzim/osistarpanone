@@ -67,6 +67,7 @@ import { aktivitasCatat } from "@/lib/aktivitas";
 import { getFoto, getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisDetailHero, OsisHero, OsisKvTile } from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
@@ -1683,12 +1684,12 @@ export function AgendaPage() {
             <div className="osis-fgrid-2">
               <div className="space-y-1.5">
                 <Label htmlFor="agendaTanggal">Tanggal</Label>
-                <Input
+                <OsisDatePicker
                   id="agendaTanggal"
                   type="date"
                   value={form.tanggal}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, tanggal: e.target.value }))
+                  onChange={(v) =>
+                    setForm((f) => ({ ...f, tanggal: v }))
                   }
                 />
               </div>

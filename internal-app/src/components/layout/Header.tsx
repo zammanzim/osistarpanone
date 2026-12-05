@@ -2,6 +2,8 @@ import * as React from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Bell,
+  BellOff,
   Eye,
   FlaskConical,
   GraduationCap,
@@ -24,6 +26,14 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
 import { findModuleByPath } from "@/lib/menu";
+import {
+  disablePushNotifications,
+  enablePushNotifications,
+  getPushSubscriptionState,
+  subscribePushStateChange,
+  syncExistingPushSubscription,
+  type PushSubState,
+} from "@/lib/push-api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
@@ -69,7 +79,46 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const [visitorOpen, setVisitorOpen] = React.useState(false);
   const [simDialogOpen, setSimDialogOpen] = React.useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = React.useState(false);
+  const [pushState, setPushState] = React.useState<PushSubState>("mati");
+  const [pushBusy, setPushBusy] = React.useState(false);
   const moreWrapRef = React.useRef<HTMLDivElement>(null);
+
+  // Sinkron status Web Push perangkat + auto-sync subscription aktif ke DB (mode OSIS)
+  React.useEffect(() => {
+    let alive = true;
+    const refreshPush = () => {
+      void getPushSubscriptionState().then((st) => {
+        if (alive) setPushState(st);
+      });
+    };
+    refreshPush();
+    void syncExistingPushSubscription(user);
+    const unsub = subscribePushStateChange(refreshPush);
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, [user]);
+
+  async function handleTogglePush(checked: boolean) {
+    if (pushBusy) return;
+    setPushBusy(true);
+    try {
+      if (checked) {
+        await enablePushNotifications(user);
+        toast.success("Notifikasi HP aktif (mode OSIS — info internal)!");
+      } else {
+        await disablePushNotifications();
+        toast.info("Notifikasi HP dimatikan.");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal mengubah notifikasi.",
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   const currentMod = findModuleByPath(location.pathname);
   const PageIcon = currentMod?.icon || LayoutGrid;
@@ -282,11 +331,17 @@ export function Header({ onOpenMobile }: HeaderProps) {
               aria-label="Menu lainnya"
               aria-expanded={moreOpen}
               className={cn(
-                "osis-more-btn grid h-10 w-10 place-items-center rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer",
+                "osis-more-btn relative grid h-10 w-10 place-items-center rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer",
                 moreOpen && "active",
               )}
             >
               <MoreVertical className="h-[18px] w-[18px]" strokeWidth={2.5} />
+              {pushState === "mati" && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[var(--surface)] bg-[var(--red)]"
+                />
+              )}
             </button>
 
             <div
@@ -376,9 +431,44 @@ export function Header({ onOpenMobile }: HeaderProps) {
                 </b>
               </button>
 
+              {/* Notifikasi HP Toggle Switch */}
+              {pushState !== "tak-dukung" && (
+                <label
+                  style={staggerStyle(2)}
+                  title={
+                    pushState === "diblokir"
+                      ? "Izin notifikasi diblokir di Pengaturan HP/browser"
+                      : "Terima notifikasi push di perangkat ini"
+                  }
+                  className={cn("osis-more-item", pushBusy && "opacity-65")}
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {pushState === "diblokir" ? (
+                      <BellOff className="h-3.5 w-3.5 text-[var(--gray)]" />
+                    ) : (
+                      <Bell className="h-3.5 w-3.5 text-[var(--red)]" />
+                    )}
+                    <span>
+                      {pushState === "diblokir"
+                        ? "Notif Diblokir"
+                        : "Notifikasi HP"}
+                    </span>
+                  </span>
+                  <span className="osis-toggle-wrap">
+                    <input
+                      type="checkbox"
+                      checked={pushState === "aktif"}
+                      disabled={pushBusy || pushState === "diblokir"}
+                      onChange={(e) => void handleTogglePush(e.target.checked)}
+                    />
+                    <span className="osis-toggle-slider" />
+                  </span>
+                </label>
+              )}
+
               {/* Mode Gelap Toggle Switch */}
               <label
-                style={staggerStyle(2)}
+                style={staggerStyle(3)}
                 className="osis-more-item"
               >
                 <span className="inline-flex items-center gap-2">
@@ -400,7 +490,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
               {/* Super Admin: Mode Uji OSIS Toggle Switch */}
               {isSuperAsli && (
                 <label
-                  style={staggerStyle(3)}
+                  style={staggerStyle(4)}
                   title="Uji tampilan sebagai pengurus OSIS biasa"
                   className="osis-more-item"
                 >
@@ -434,7 +524,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
                   setMoreOpen(false);
                   setLogoutDialogOpen(true);
                 }}
-                style={staggerStyle(isSuperAsli ? 4 : 3)}
+                style={staggerStyle(isSuperAsli ? 5 : 4)}
                 className="osis-more-item danger"
               >
                 <span className="inline-flex items-center gap-2">

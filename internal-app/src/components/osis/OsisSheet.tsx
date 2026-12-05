@@ -116,7 +116,7 @@ export function OsisSheet({
         // Jangan tutup sheet kalau ada dropdown / Radix Dialog / ConfirmDialog di atasnya
         if (
           document.querySelector(
-            '[data-osis-dd-portal="open"], [data-radix-select-viewport], [role="dialog"][data-state="open"]',
+            '[data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport], [role="dialog"][data-state="open"]',
           )
         ) {
           return;
@@ -284,14 +284,18 @@ export function OsisSheet({
     };
 
     // --- A. Desktop Mouse Wheel / Trackpad Overscroll di Puncak ---
-    let lastBodyScrolledAt = 0;
+    // Lacak apakah sesi scroll (termasuk sisa momentum/inertia) dimulai saat isi form belum di puncak.
+    // Selama masih satu aliran scroll yang sama (jeda antar event wheel <= 280ms), mentok atas TIDAK boleh nutup form.
+    let gestureStartedBelowTop = false;
+    let lastWheelAt = 0;
     let wheelAccum = 0;
     let wheelSnapTimer = 0;
     let wheelClosing = false;
 
     const onBodyScroll = () => {
       if (body.scrollTop > 1) {
-        lastBodyScrolledAt = performance.now();
+        gestureStartedBelowTop = true;
+        lastWheelAt = performance.now();
         if (wheelAccum > 0) {
           wheelAccum = 0;
           if (wheelSnapTimer) {
@@ -312,8 +316,18 @@ export function OsisSheet({
       if (e.deltaMode === 1) dy *= 36;
       else if (e.deltaMode === 2) dy *= window.innerHeight;
 
-      // Scroll ke bawah -> batalkan tarikan overscroll kalau ada
+      const now = performance.now();
+      const gap = now - lastWheelAt;
+      lastWheelAt = now;
+
+      // Jeda > 280ms = gestur scroll baru (momentum flick sebelumnya sudah benar-benar berhenti)
+      if (gap > 280 && body.scrollTop <= 0.5) {
+        gestureStartedBelowTop = false;
+      }
+
+      // Scroll ke bawah -> kunci sesi ini biar pantulan balik ke atas gak nutup form, batalkan tarikan kalau ada
       if (dy > 0) {
+        gestureStartedBelowTop = true;
         if (wheelAccum > 0) {
           wheelAccum = 0;
           if (wheelSnapTimer) {
@@ -325,14 +339,14 @@ export function OsisSheet({
         return;
       }
 
-      // Hanya aktif saat body benar-benar mentok di paling atas (scrollTop <= 0)
+      // Masih bisa scroll ke atas di dalam body / elemen nested -> tandai berasal dari bawah
       if (body.scrollTop > 0.5 || hasNestedScrollUp(e.target)) {
-        lastBodyScrolledAt = performance.now();
+        gestureStartedBelowTop = true;
         return;
       }
 
-      // Jeda singkat 200ms setelah scroll dari bawah biar momentum gak bikin ketutup gak sengaja
-      if (performance.now() - lastBodyScrolledAt < 200) return;
+      // Abaikan seluruh sisa momentum/inertia dari scroll cepat bawah -> atas
+      if (gestureStartedBelowTop) return;
 
       e.preventDefault();
       if (wheelSnapTimer) {
@@ -340,13 +354,13 @@ export function OsisSheet({
         wheelSnapTimer = 0;
       }
 
-      wheelAccum += Math.min(85, Math.abs(dy));
-      const pullPx = Math.min(150, wheelAccum * 0.45);
+      wheelAccum += Math.min(70, Math.abs(dy));
+      const pullPx = Math.min(160, wheelAccum * 0.42);
       sheet.classList.add("is-dragging");
       applyVisualPull(pullPx);
 
-      // Mentok banget (tarikan melewati ambang ~112px / akumulasi >= 250) -> otomatis tutup!
-      if (pullPx >= 112) {
+      // Tarikan sengaja melewati ambang ~128px di puncak -> otomatis tutup!
+      if (pullPx >= 128) {
         wheelClosing = true;
         wheelAccum = 0;
         resetVisualPull(true);

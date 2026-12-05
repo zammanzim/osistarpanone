@@ -12,7 +12,6 @@ import {
   FileBarChart,
   FolderOpen,
   History,
-  KeyRound,
   LayoutGrid,
   Megaphone,
   MessagesSquare,
@@ -338,21 +337,11 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
 
   // Super Admin
   {
-    id: "akses",
-    path: "/akses",
-    label: "Akses",
-    description: "Matriks hak kendali user × halaman dan status super admin.",
-    icon: KeyRound,
-    group: "Super Admin",
-    superOnly: true,
-    phase: 5,
-    legacyFile: "osis/akses.html",
-  },
-  {
     id: "users",
     path: "/users",
-    label: "Akun OSIS",
-    description: "CRUD akun pengurus OSIS dan reset password awal.",
+    label: "Akun & Akses",
+    description:
+      "Kelola akun pengurus OSIS, matriks hak akses preset role, dan master angkatan.",
     icon: UserCog,
     group: "Super Admin",
     superOnly: true,
@@ -362,8 +351,9 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
   {
     id: "logs",
     path: "/logs",
-    label: "Logs",
-    description: "Monitoring aktivitas pengguna dan status online real-time.",
+    label: "Log Aktivitas",
+    description:
+      "Monitoring aktivitas pengguna dan radar online real-time.",
     icon: History,
     group: "Super Admin",
     superOnly: true,
@@ -374,7 +364,8 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     id: "notifikasi",
     path: "/notifikasi",
     label: "Kirim Notifikasi",
-    description: "Broadcast Web Push VAPID via Cloudflare Worker.",
+    description:
+      "Broadcast Web Push VAPID + pratinjau Android & diagnostik server.",
     icon: Send,
     group: "Super Admin",
     superOnly: true,

@@ -30,6 +30,9 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   "program-bulanan": <LazyPages.ProgramBulananPage />,
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
   poster: <LazyPages.PosterPage />,
+  users: <LazyPages.SuperAdminUsersPage />,
+  logs: <LazyPages.SuperAdminLogsPage />,
+  notifikasi: <LazyPages.SuperAdminNotifikasiPage />,
 };
 
 const queryClient = new QueryClient({
@@ -66,6 +69,14 @@ export function App() {
                 >
                   <Route index element={<LazyPages.DashboardPage />} />
                   <Route path="profil" element={<LazyPages.ProfilPage />} />
+                  <Route
+                    path="akses"
+                    element={
+                      <RequireSuper>
+                        <Navigate to="/users" replace />
+                      </RequireSuper>
+                    }
+                  />
 
                   {SIDEBAR_MODULES.map((mod) => {
                     const page = LIVE_PAGE_MAP[mod.id] || (

@@ -64,7 +64,7 @@ export function OsisSearchBar({
       const tgt = e.target as Element | null;
       if (
         tgt?.closest?.(
-          "[data-osis-dd-portal], [data-radix-popper-content-wrapper]",
+          "[data-osis-dd-portal], [data-osis-dp-portal], [data-radix-popper-content-wrapper]",
         )
       ) {
         return;
@@ -78,7 +78,7 @@ export function OsisSearchBar({
       if (e.key === "Escape") {
         if (
           document.querySelector(
-            '[data-osis-dd-portal="open"], [data-radix-select-viewport]',
+            '[data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport]',
           )
         ) {
           return;

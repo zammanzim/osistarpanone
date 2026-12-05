@@ -41,6 +41,18 @@ const loaders = {
     })),
   "/poster": () =>
     import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
+  "/users": () =>
+    import("@/pages/SuperAdminUsersPage").then((m) => ({
+      default: m.SuperAdminUsersPage,
+    })),
+  "/logs": () =>
+    import("@/pages/SuperAdminLogsPage").then((m) => ({
+      default: m.SuperAdminLogsPage,
+    })),
+  "/notifikasi": () =>
+    import("@/pages/SuperAdminNotifikasiPage").then((m) => ({
+      default: m.SuperAdminNotifikasiPage,
+    })),
 } satisfies Record<string, LazyLoader>;
 
 export type ActiveRoutePath = keyof typeof loaders;
@@ -61,6 +73,9 @@ export const LazyPages = {
   ProgramBulananPage: React.lazy(loaders["/program-bulanan"]),
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
+  SuperAdminUsersPage: React.lazy(loaders["/users"]),
+  SuperAdminLogsPage: React.lazy(loaders["/logs"]),
+  SuperAdminNotifikasiPage: React.lazy(loaders["/notifikasi"]),
 };
 
 const preloaded = new Set<string>();

@@ -64,6 +64,7 @@ import {
   OsisStatCard,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -2142,13 +2143,13 @@ export function UangKasPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ukSetorTanggal">Tanggal Setor *</Label>
-              <Input
+              <OsisDatePicker
                 id="ukSetorTanggal"
                 type="date"
                 required
                 value={setorForm.tanggal}
-                onChange={(e) =>
-                  setSetorForm((p) => ({ ...p, tanggal: e.target.value }))
+                onChange={(v) =>
+                  setSetorForm((p) => ({ ...p, tanggal: v }))
                 }
               />
             </div>
@@ -2328,12 +2329,12 @@ export function UangKasPage() {
 
             <div className="space-y-1.5">
               <Label htmlFor="ukCfgMulai">Tanggal Mulai Kas *</Label>
-              <Input
+              <OsisDatePicker
                 id="ukCfgMulai"
                 type="date"
                 required
                 value={settingMulai}
-                onChange={(e) => setSettingMulai(e.target.value)}
+                onChange={setSettingMulai}
               />
               {seninDari(settingMulai) && (
                 <p className="text-[11px] font-semibold text-[var(--gray)]">
@@ -2388,11 +2389,11 @@ export function UangKasPage() {
             </div>
 
             <div className="flex gap-2">
-              <Input
+              <OsisDatePicker
                 type="date"
+                size="sm"
                 value={customLiburDate}
-                onChange={(e) => setCustomLiburDate(e.target.value)}
-                className="h-9 text-xs"
+                onChange={setCustomLiburDate}
               />
               <Button
                 type="button"

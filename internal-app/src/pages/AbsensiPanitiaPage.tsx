@@ -73,6 +73,7 @@ import {
   OsisStatCard,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -1331,12 +1332,12 @@ export function AbsensiPanitiaPage() {
           >
             <div className="osis-sb-field grow">
               <label htmlFor="apFilterTgl">Tanggal Acara</label>
-              <input
+              <OsisDatePicker
                 id="apFilterTgl"
+                size="sm"
                 type="date"
-                className="osis-sb-date"
                 value={filterTanggal}
-                onChange={(e) => setFilterTanggal(e.target.value)}
+                onChange={setFilterTanggal}
               />
             </div>
             <div className="osis-sb-field grow">
@@ -1846,11 +1847,11 @@ export function AbsensiPanitiaPage() {
                     </div>
                     <div className="space-y-1">
                       <Label htmlFor="ap-tgl">Tanggal Acara</Label>
-                      <Input
+                      <OsisDatePicker
                         id="ap-tgl"
                         type="date"
                         value={formTanggal}
-                        onChange={(e) => setFormTanggal(e.target.value)}
+                        onChange={setFormTanggal}
                         required
                       />
                     </div>

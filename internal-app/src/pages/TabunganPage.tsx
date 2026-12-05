@@ -54,6 +54,7 @@ import {
   OsisStatCard,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -1823,13 +1824,13 @@ export function TabunganPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="tabTanggal">Tanggal *</Label>
-              <Input
+              <OsisDatePicker
                 id="tabTanggal"
                 type="date"
                 required
                 value={form.tanggal}
-                onChange={(e) =>
-                  setForm((p) => ({ ...p, tanggal: e.target.value }))
+                onChange={(v) =>
+                  setForm((p) => ({ ...p, tanggal: v }))
                 }
               />
             </div>

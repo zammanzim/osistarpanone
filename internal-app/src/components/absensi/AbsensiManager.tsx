@@ -75,6 +75,7 @@ import {
   OsisStatCard,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
+import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -2165,12 +2166,12 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             >
               <div className="osis-sb-field grow">
                 <label htmlFor="absFilterTgl">Tanggal</label>
-                <input
+                <OsisDatePicker
                   id="absFilterTgl"
+                  size="sm"
                   type="date"
-                  className="osis-sb-date"
                   value={filterTanggal}
-                  onChange={(e) => setFilterTanggal(e.target.value)}
+                  onChange={setFilterTanggal}
                 />
               </div>
               {viewTab === "tidak" && (
@@ -2879,12 +2880,11 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
               <div className="grid gap-2.5 sm:grid-cols-2 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] p-3">
                 <div className="space-y-1">
                   <Label htmlFor="abs-form-tgl">Tanggal</Label>
-                  <Input
+                  <OsisDatePicker
                     id="abs-form-tgl"
                     type="date"
                     value={formTanggal}
-                    onChange={(e) => {
-                      const next = e.target.value;
+                    onChange={(next) => {
                       setFormTanggal(next);
                       if (!editTanggal && formRows.length === 0 && next) {
                         preloadTanggalIntoForm(next);
@@ -3148,11 +3148,11 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
                 <div className="grid gap-2 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label htmlFor="lgs-tgl">Tanggal</Label>
-                    <Input
+                    <OsisDatePicker
                       id="lgs-tgl"
                       type="date"
                       value={langsungTanggal}
-                      onChange={(e) => setLangsungTanggal(e.target.value)}
+                      onChange={setLangsungTanggal}
                     />
                   </div>
                   <div className="space-y-1">
@@ -3626,13 +3626,13 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             <div className="grid gap-2.5 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label>Tanggal</Label>
-                <Input
+                <OsisDatePicker
                   type="date"
                   value={singleEditState.tanggal}
-                  onChange={(e) =>
+                  onChange={(v) =>
                     setSingleEditState((s) => ({
                       ...s,
-                      tanggal: e.target.value,
+                      tanggal: v,
                     }))
                   }
                   required
