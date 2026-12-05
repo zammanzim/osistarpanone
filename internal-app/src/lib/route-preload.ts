@@ -1,0 +1,130 @@
+import * as React from "react";
+
+type LazyLoader = () => Promise<{ default: React.ComponentType }>;
+
+const loaders = {
+  "/": () =>
+    import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+  "/profil": () =>
+    import("@/pages/ProfilPage").then((m) => ({ default: m.ProfilPage })),
+  "/anggota": () =>
+    import("@/pages/AnggotaPage").then((m) => ({ default: m.AnggotaPage })),
+  "/informasi": () =>
+    import("@/pages/InformasiPage").then((m) => ({ default: m.InformasiPage })),
+  "/kalender": () =>
+    import("@/pages/KalenderPage").then((m) => ({ default: m.KalenderPage })),
+  "/agenda": () =>
+    import("@/pages/AgendaPage").then((m) => ({ default: m.AgendaPage })),
+  "/keuangan": () =>
+    import("@/pages/KeuanganPage").then((m) => ({ default: m.KeuanganPage })),
+  "/uang-kas": () =>
+    import("@/pages/UangKasPage").then((m) => ({ default: m.UangKasPage })),
+  "/tabungan": () =>
+    import("@/pages/TabunganPage").then((m) => ({ default: m.TabunganPage })),
+  "/absensi": () =>
+    import("@/pages/AbsensiPage").then((m) => ({ default: m.AbsensiPage })),
+  "/absensi-kegiatan": () =>
+    import("@/pages/AbsensiKegiatanPage").then((m) => ({
+      default: m.AbsensiKegiatanPage,
+    })),
+  "/absensi-panitia": () =>
+    import("@/pages/AbsensiPanitiaPage").then((m) => ({
+      default: m.AbsensiPanitiaPage,
+    })),
+  "/program-bulanan": () =>
+    import("@/pages/ProgramBulananPage").then((m) => ({
+      default: m.ProgramBulananPage,
+    })),
+  "/program-tahunan": () =>
+    import("@/pages/ProgramTahunanPage").then((m) => ({
+      default: m.ProgramTahunanPage,
+    })),
+  "/poster": () =>
+    import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
+} satisfies Record<string, LazyLoader>;
+
+export type ActiveRoutePath = keyof typeof loaders;
+
+export const LazyPages = {
+  DashboardPage: React.lazy(loaders["/"]),
+  ProfilPage: React.lazy(loaders["/profil"]),
+  AnggotaPage: React.lazy(loaders["/anggota"]),
+  InformasiPage: React.lazy(loaders["/informasi"]),
+  KalenderPage: React.lazy(loaders["/kalender"]),
+  AgendaPage: React.lazy(loaders["/agenda"]),
+  KeuanganPage: React.lazy(loaders["/keuangan"]),
+  UangKasPage: React.lazy(loaders["/uang-kas"]),
+  TabunganPage: React.lazy(loaders["/tabungan"]),
+  AbsensiPage: React.lazy(loaders["/absensi"]),
+  AbsensiKegiatanPage: React.lazy(loaders["/absensi-kegiatan"]),
+  AbsensiPanitiaPage: React.lazy(loaders["/absensi-panitia"]),
+  ProgramBulananPage: React.lazy(loaders["/program-bulanan"]),
+  ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
+  PosterPage: React.lazy(loaders["/poster"]),
+};
+
+const preloaded = new Set<string>();
+
+/**
+ * Preload chunk JS untuk satu route (aman dipanggil berulang saat hover / focus / touchstart).
+ */
+export function preloadRoute(path: string): void {
+  const normalized = path.split("?")[0].split("#")[0] || "/";
+  if (preloaded.has(normalized)) return;
+  const loader = (loaders as Record<string, LazyLoader | undefined>)[normalized];
+  if (!loader) return;
+  preloaded.add(normalized);
+  void loader().catch(() => {
+    preloaded.delete(normalized);
+  });
+}
+
+let idleStarted = false;
+
+/**
+ * Diam-diam preload seluruh 15 halaman aktif saat browser idle (setelah login).
+ * Memastikan perpindahan antar modul terasa 0ms instan tanpa membebani render awal.
+ */
+export function preloadAllActiveRoutesIdle(): void {
+  if (idleStarted) return;
+  idleStarted = true;
+
+  // Urutan prioritas modul paling sering dibuka dulu
+  const queue: ActiveRoutePath[] = [
+    "/",
+    "/kalender",
+    "/absensi",
+    "/keuangan",
+    "/uang-kas",
+    "/tabungan",
+    "/agenda",
+    "/informasi",
+    "/anggota",
+    "/program-bulanan",
+    "/program-tahunan",
+    "/absensi-kegiatan",
+    "/absensi-panitia",
+    "/poster",
+    "/profil",
+  ];
+
+  const runNext = (idx: number) => {
+    if (idx >= queue.length) return;
+    const step = () => {
+      preloadRoute(queue[idx]);
+      window.setTimeout(() => runNext(idx + 1), 70);
+    };
+    const ric = (
+      window as Window & {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    if (typeof ric === "function") {
+      ric(step, { timeout: 1200 });
+    } else {
+      window.setTimeout(step, 90);
+    }
+  };
+
+  window.setTimeout(() => runNext(0), 650);
+}

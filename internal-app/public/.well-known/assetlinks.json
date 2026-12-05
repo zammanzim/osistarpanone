@@ -1,0 +1,9 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "id.my.osistarpanone.internal",
+        "sha256_cert_fingerprints": ["6D:2A:B6:63:71:AC:40:AF:F5:93:B4:35:76:FE:11:87:F9:D3:DA:36:3F:A2:F1:89:93:AB:1C:EC:A8:82:4D:D2"]
+      }
+    }]
+

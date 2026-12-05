@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.env
+.env.*
+!.env.example
+
+# Android TWA project, signing keys & build artifacts (jangan pernah di-commit)
+twa/
+twa-tools/

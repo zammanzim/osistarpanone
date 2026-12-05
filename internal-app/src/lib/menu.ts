@@ -1,0 +1,395 @@
+import {
+  Calendar,
+  CalendarCheck,
+  CalendarDays,
+  CalendarRange,
+  ClipboardCheck,
+  ClipboardList,
+  ClipboardPen,
+  Coins,
+  Compass,
+  Crown,
+  FileBarChart,
+  FolderOpen,
+  History,
+  KeyRound,
+  LayoutGrid,
+  Megaphone,
+  MessagesSquare,
+  Newspaper,
+  PiggyBank,
+  Rocket,
+  Send,
+  UserCheck,
+  UserCircle,
+  UserCog,
+  Users,
+  Wallet,
+  type LucideIcon,
+} from "lucide-react";
+
+export type MenuGroupName =
+  | "Utama"
+  | "Proker & Media"
+  | "Rekrutmen & Tes"
+  | "Sekretaris"
+  | "Bendahara"
+  | "Super Admin";
+
+export interface MenuItemDef {
+  id: string;
+  path: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  group?: MenuGroupName;
+  permission?: string;
+  superOnly?: boolean;
+  defaultPinned?: boolean;
+  phase: 1 | 2 | 3 | 4 | 5;
+  legacyFile: string;
+}
+
+export interface MenuGroupMeta {
+  name: MenuGroupName;
+  icon: LucideIcon;
+  accentColor: string;
+  badgeClass: string;
+}
+
+export const MENU_GROUPS: MenuGroupMeta[] = [
+  {
+    name: "Utama",
+    icon: Compass,
+    accentColor: "#e11d2e",
+    badgeClass:
+      "bg-[#ffe8ea] text-[#9f1239] dark:bg-[#34161e] dark:text-[#ff8c99]",
+  },
+  {
+    name: "Proker & Media",
+    icon: Rocket,
+    accentColor: "#ea580c",
+    badgeClass:
+      "bg-[#ffedd5] text-[#c2410c] dark:bg-[#331f12] dark:text-[#ffaf66]",
+  },
+  {
+    name: "Rekrutmen & Tes",
+    icon: ClipboardCheck,
+    accentColor: "#7c3aed",
+    badgeClass:
+      "bg-[#ede9fe] text-[#6d28d9] dark:bg-[#261a3b] dark:text-[#c4a5ff]",
+  },
+  {
+    name: "Sekretaris",
+    icon: FolderOpen,
+    accentColor: "#2563eb",
+    badgeClass:
+      "bg-[#dbeafe] text-[#1d4ed8] dark:bg-[#14243d] dark:text-[#8ab8ff]",
+  },
+  {
+    name: "Bendahara",
+    icon: Coins,
+    accentColor: "#1a7f37",
+    badgeClass:
+      "bg-[#dcfce7] text-[#166534] dark:bg-[#122d1f] dark:text-[#7ce8a8]",
+  },
+  {
+    name: "Super Admin",
+    icon: Crown,
+    accentColor: "#ffd11a",
+    badgeClass:
+      "bg-[#1a1314] text-[#ffd11a] dark:bg-[#2a2112] dark:text-[#ffd666]",
+  },
+];
+
+export const DASHBOARD_ITEM: MenuItemDef = {
+  id: "index",
+  path: "/",
+  label: "Dashboard",
+  description: "Command center ringkasan kas, absensi, agenda, dan aktivitas OSIS.",
+  icon: LayoutGrid,
+  phase: 1,
+  legacyFile: "osis/index.html",
+};
+
+export const PROFIL_ITEM: MenuItemDef = {
+  id: "profil",
+  path: "/profil",
+  label: "Profil Saya",
+  description: "Kelola nama tampilan, bio, foto profil, dan ganti password.",
+  icon: UserCircle,
+  phase: 1,
+  legacyFile: "osis/profil.html",
+};
+
+export const SIDEBAR_MODULES: MenuItemDef[] = [
+  // Utama
+  {
+    id: "kalender",
+    path: "/kalender",
+    label: "Kalender",
+    description: "Jadwal kegiatan OSIS dan pengingat otomatis.",
+    icon: CalendarCheck,
+    group: "Utama",
+    permission: "kalender",
+    defaultPinned: true,
+    phase: 1,
+    legacyFile: "osis/kalender.html",
+  },
+  {
+    id: "agenda",
+    path: "/agenda",
+    label: "Agenda",
+    description: "Timeline kegiatan per sekbid, filter pengunggah, dan dokumentasi.",
+    icon: CalendarDays,
+    group: "Utama",
+    permission: "agenda",
+    defaultPinned: true,
+    phase: 1,
+    legacyFile: "osis/agenda.html",
+  },
+  {
+    id: "informasi",
+    path: "/informasi",
+    label: "Informasi",
+    description: "Broadcast pengumuman internal pengurus OSIS.",
+    icon: Megaphone,
+    group: "Utama",
+    permission: "informasi",
+    phase: 1,
+    legacyFile: "osis/informasi.html",
+  },
+  {
+    id: "anggota",
+    path: "/anggota",
+    label: "Anggota",
+    description: "Roster daftar anggota OSIS per angkatan.",
+    icon: Users,
+    group: "Utama",
+    permission: "anggota",
+    phase: 1,
+    legacyFile: "osis/anggota.html",
+  },
+
+  // Proker & Media
+  {
+    id: "program-bulanan",
+    path: "/program-bulanan",
+    label: "Program Bulanan",
+    description: "Rencana & progres program kerja bulanan tiap sekbid.",
+    icon: CalendarRange,
+    group: "Proker & Media",
+    permission: "program",
+    defaultPinned: true,
+    phase: 4,
+    legacyFile: "osis/program-bulanan.html",
+  },
+  {
+    id: "program-tahunan",
+    path: "/program-tahunan",
+    label: "Program Tahunan",
+    description: "Rencana program kerja tahunan OSIS per sekbid.",
+    icon: Calendar,
+    group: "Proker & Media",
+    permission: "program",
+    phase: 4,
+    legacyFile: "osis/program-tahunan.html",
+  },
+  {
+    id: "poster",
+    path: "/poster",
+    label: "Poster",
+    description: "Feed poster peringatan dan dokumentasi publikasi.",
+    icon: Newspaper,
+    group: "Proker & Media",
+    permission: "poster",
+    phase: 4,
+    legacyFile: "osis/poster.html",
+  },
+
+  // Rekrutmen & Tes
+  {
+    id: "wawancara",
+    path: "/wawancara",
+    label: "Wawancara",
+    description: "Sesi wawancara calon OSIS, multi-pewawancara, dan dokumentasi.",
+    icon: MessagesSquare,
+    group: "Rekrutmen & Tes",
+    permission: "wawancara",
+    phase: 4,
+    legacyFile: "osis/wawancara.html",
+  },
+  {
+    id: "hasil-wawancara",
+    path: "/hasil-wawancara",
+    label: "Hasil Wawancara",
+    description: "Rekap hasil seleksi wawancara calon pengurus OSIS.",
+    icon: FileBarChart,
+    group: "Rekrutmen & Tes",
+    permission: "wawancara",
+    phase: 4,
+    legacyFile: "osis/hasil-wawancara.html",
+  },
+  {
+    id: "tes",
+    path: "/tes",
+    label: "Tes & Kuis",
+    description: "Manajemen soal, sesi tes, dan penilaian calon OSIS.",
+    icon: ClipboardPen,
+    group: "Rekrutmen & Tes",
+    permission: "tes",
+    phase: 4,
+    legacyFile: "osis/tes.html",
+  },
+
+  // Sekretaris
+  {
+    id: "absensi",
+    path: "/absensi",
+    label: "Absensi",
+    description: "Absensi pengurus (hadir/izin/sakit/alpha) + operator QR.",
+    icon: ClipboardCheck,
+    group: "Sekretaris",
+    permission: "absensi",
+    phase: 3,
+    legacyFile: "osis/absensi.html",
+  },
+  {
+    id: "absensi-kegiatan",
+    path: "/absensi-kegiatan",
+    label: "Absen Kegiatan",
+    description: "Pencatatan kehadiran peserta & pengurus pada kegiatan OSIS.",
+    icon: CalendarCheck,
+    group: "Sekretaris",
+    permission: "absensi",
+    phase: 3,
+    legacyFile: "osis/absensi-kegiatan.html",
+  },
+  {
+    id: "absensi-panitia",
+    path: "/absensi-panitia",
+    label: "Absen Panitia",
+    description: "Rekap presensi khusus panitia kegiatan.",
+    icon: UserCheck,
+    group: "Sekretaris",
+    permission: "absensi",
+    phase: 3,
+    legacyFile: "osis/absensi-panitia.html",
+  },
+  {
+    id: "notulensi",
+    path: "/notulensi",
+    label: "Notulensi",
+    description: "Catatan rapat OSIS, lampiran, dan mode cetak/PDF.",
+    icon: ClipboardList,
+    group: "Sekretaris",
+    permission: "notulensi",
+    phase: 3,
+    legacyFile: "osis/notulensi.html",
+  },
+  {
+    id: "dokumen",
+    path: "/dokumen",
+    label: "Dokumen",
+    description: "Arsip dokumen digital OSIS (upload R2, cari, preview PDF/gambar).",
+    icon: FolderOpen,
+    group: "Sekretaris",
+    permission: "dokumen",
+    phase: 3,
+    legacyFile: "osis/dokumen.html",
+  },
+
+  // Bendahara
+  {
+    id: "keuangan",
+    path: "/keuangan",
+    label: "Keuangan",
+    description: "Kas masuk/keluar OSIS, saldo akhir, bukti R2, dan laporan cetak.",
+    icon: Wallet,
+    group: "Bendahara",
+    permission: "keuangan",
+    phase: 2,
+    legacyFile: "osis/keuangan.html",
+  },
+  {
+    id: "tabungan",
+    path: "/tabungan",
+    label: "Tabungan",
+    description: "Setoran tabungan per anggota, running total, dan verifikasi.",
+    icon: PiggyBank,
+    group: "Bendahara",
+    permission: "tabungan",
+    defaultPinned: true,
+    phase: 2,
+    legacyFile: "osis/tabungan.html",
+  },
+  {
+    id: "uang-kas",
+    path: "/uang-kas",
+    label: "Uang Kas",
+    description: "Iuran kas mingguan FIFO per anggota, tarif fleksibel, dan minggu libur.",
+    icon: Coins,
+    group: "Bendahara",
+    permission: "uang-kas",
+    defaultPinned: true,
+    phase: 2,
+    legacyFile: "osis/uang-kas.html",
+  },
+
+  // Super Admin
+  {
+    id: "akses",
+    path: "/akses",
+    label: "Akses",
+    description: "Matriks hak kendali user × halaman dan status super admin.",
+    icon: KeyRound,
+    group: "Super Admin",
+    superOnly: true,
+    phase: 5,
+    legacyFile: "osis/akses.html",
+  },
+  {
+    id: "users",
+    path: "/users",
+    label: "Akun OSIS",
+    description: "CRUD akun pengurus OSIS dan reset password awal.",
+    icon: UserCog,
+    group: "Super Admin",
+    superOnly: true,
+    phase: 5,
+    legacyFile: "osis/users.html",
+  },
+  {
+    id: "logs",
+    path: "/logs",
+    label: "Logs",
+    description: "Monitoring aktivitas pengguna dan status online real-time.",
+    icon: History,
+    group: "Super Admin",
+    superOnly: true,
+    phase: 5,
+    legacyFile: "osis/logs.html",
+  },
+  {
+    id: "notifikasi",
+    path: "/notifikasi",
+    label: "Kirim Notifikasi",
+    description: "Broadcast Web Push VAPID via Cloudflare Worker.",
+    icon: Send,
+    group: "Super Admin",
+    superOnly: true,
+    phase: 5,
+    legacyFile: "osis/notifikasi.html",
+  },
+];
+
+export const ALL_MODULES: MenuItemDef[] = [
+  DASHBOARD_ITEM,
+  PROFIL_ITEM,
+  ...SIDEBAR_MODULES,
+];
+
+export function findModuleByPath(pathname: string): MenuItemDef | undefined {
+  const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
+  return ALL_MODULES.find((m) => m.path === clean);
+}
