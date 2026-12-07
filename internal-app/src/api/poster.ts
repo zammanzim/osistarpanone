@@ -27,6 +27,7 @@ export async function fetchPosterList(params?: {
     .from("poster")
     .select(POSTER_SELECT)
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (params?.angkatanId && params.angkatanId > 0) {

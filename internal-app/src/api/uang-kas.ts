@@ -454,27 +454,55 @@ export async function fetchUangKasSetoran(
   const ang = angkatanId && angkatanId > 0 ? angkatanId : null;
   const baseCols =
     "id, nama, tanggal, nominal, catatan, created_by, pengunggah, created_at, updated_at";
+  const batchSize = 1000;
+  let useAng = Boolean(ang);
+  const semua: UangKasSetoranRow[] = [];
+  const seen = new Set<number>();
 
-  let q = supabase
-    .from("osis_uang_kas_setoran")
-    .select(ang ? `${baseCols}, angkatan_id` : baseCols)
-    .order("tanggal", { ascending: false })
-    .order("id", { ascending: false });
-
-  if (ang) q = q.eq("angkatan_id", ang);
-
-  const { data, error } = await q;
-  if (error && ang && /angkatan_id|column/i.test(String(error.message || ""))) {
-    const fb = await supabase
+  for (let guard = 0; guard < 20; guard++) {
+    const offset = guard * batchSize;
+    let q = supabase
       .from("osis_uang_kas_setoran")
-      .select(baseCols)
+      .select(useAng ? `${baseCols}, angkatan_id` : baseCols)
       .order("tanggal", { ascending: false })
-      .order("id", { ascending: false });
-    if (fb.error) throw fb.error;
-    return (fb.data || []) as unknown as UangKasSetoranRow[];
+      .order("id", { ascending: false })
+      .range(offset, offset + batchSize - 1);
+
+    if (useAng && ang) q = q.eq("angkatan_id", ang);
+
+    const res = await q;
+    let part: UangKasSetoranRow[] = [];
+    let err = res.error;
+    if (
+      err &&
+      useAng &&
+      offset === 0 &&
+      /angkatan_id|column/i.test(String(err.message || ""))
+    ) {
+      useAng = false;
+      const fb = await supabase
+        .from("osis_uang_kas_setoran")
+        .select(baseCols)
+        .order("tanggal", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      err = fb.error;
+      part = (fb.data || []) as unknown as UangKasSetoranRow[];
+    } else {
+      part = (res.data || []) as unknown as UangKasSetoranRow[];
+    }
+
+    if (err) throw err;
+    for (const r of part) {
+      const id = Number(r.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      semua.push(r);
+    }
+    if (part.length < batchSize) break;
   }
-  if (error) throw error;
-  return (data || []) as unknown as UangKasSetoranRow[];
+
+  return semua;
 }
 
 export async function fetchNamaSayaIdentities(params: {

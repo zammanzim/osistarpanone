@@ -34,6 +34,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
+import { bindContextMenu } from "@/components/osis/OsisContextMenu";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
@@ -563,18 +564,6 @@ export function InformasiPage() {
             kicker="BROADCAST INTERNAL"
             title="Informasi & Pengumuman OSIS"
             subtitle="Pengumuman resmi pengurus — siap salin teks WA atau bagikan link kartu shareable."
-            meta={
-              <>
-                <Badge variant="outline">
-                  <Megaphone className="h-3 w-3 text-[var(--red)]" />
-                  {allItems.length} Broadcast
-                </Badge>
-                <Badge variant="yellow">
-                  <CalendarCheck className="h-3 w-3" />
-                  {allItems.filter(punyaJadwal).length} Berjadwal
-                </Badge>
-              </>
-            }
           />
 
           <OsisFab
@@ -671,7 +660,54 @@ export function InformasiPage() {
                   const scheduled = punyaJadwal(it);
                   const editable = canManageItem(it);
                   return (
-                    <Card key={it.id} className="overflow-hidden">
+                    <Card
+                      key={it.id}
+                      className="overflow-hidden"
+                      {...bindContextMenu(() => ({
+                        title: it.judul || "Informasi OSIS",
+                        subtitle: it.kepada || fmtTerbitPendek(it.created_at),
+                        badge: scheduled ? "Berjadwal" : "Info",
+                        items: [
+                          {
+                            label: "Buka Pengumuman",
+                            icon: BookOpen,
+                            tone: "blue",
+                            onSelect: () => setSearchParams({ id: String(it.id) }),
+                          },
+                          {
+                            label: "Salin Teks Broadcast WA",
+                            icon: Copy,
+                            tone: "green",
+                            onSelect: () =>
+                              void copyText(
+                                formatTeksWA(it),
+                                "Teks broadcast WA tersalin!",
+                              ),
+                          },
+                          {
+                            label: "Salin Link",
+                            icon: Link2,
+                            onSelect: () =>
+                              void copyText(linkUntuk(it.id), "Link tersalin!"),
+                          },
+                          { type: "separator" },
+                          {
+                            label: "Edit Informasi",
+                            icon: Pencil,
+                            tone: "yellow",
+                            hidden: !editable,
+                            onSelect: () => openEdit(it),
+                          },
+                          {
+                            label: "Hapus Informasi",
+                            icon: Trash2,
+                            danger: true,
+                            hidden: !editable,
+                            onSelect: () => setDeleteTarget(it),
+                          },
+                        ],
+                      }))}
+                    >
                       <CardContent className="p-4 sm:p-5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5">

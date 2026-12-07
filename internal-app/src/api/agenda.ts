@@ -51,6 +51,8 @@ export async function fetchAgendaList(params: {
   sekbidId?: number | null;
   nama?: string | null;
   angkatanId?: number | null;
+  tglMulai?: string | null;
+  tglSelesai?: string | null;
   limit?: number;
   offset?: number;
 }): Promise<AgendaRow[]> {
@@ -64,6 +66,7 @@ export async function fetchAgendaList(params: {
     )
     .order("tanggal", { ascending: false })
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
 
   if (params.sekbidId && params.sekbidId > 0) {
@@ -75,10 +78,47 @@ export async function fetchAgendaList(params: {
   if (params.nama) {
     q = q.eq("pengunggah", params.nama);
   }
+  if (params.tglMulai) {
+    q = q.gte("tanggal", params.tglMulai);
+  }
+  if (params.tglSelesai) {
+    q = q.lte("tanggal", params.tglSelesai);
+  }
 
   const { data, error } = await q;
   if (error) throw error;
   return (data || []) as AgendaRow[];
+}
+
+export async function fetchAgendaRange(params: {
+  angkatanId?: number | null;
+  sekbidId?: number | null;
+  tglMulai: string;
+  tglSelesai: string;
+}): Promise<AgendaRow[]> {
+  const batchSize = 1000;
+  const maxBatches = 10;
+  const all: AgendaRow[] = [];
+  const seen = new Set<number>();
+
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const part = await fetchAgendaList({
+      angkatanId: params.angkatanId,
+      sekbidId: params.sekbidId,
+      tglMulai: params.tglMulai,
+      tglSelesai: params.tglSelesai,
+      limit: batchSize,
+      offset: batch * batchSize,
+    });
+    for (const r of part) {
+      if (seen.has(r.id)) continue;
+      seen.add(r.id);
+      all.push(r);
+    }
+    if (part.length < batchSize) break;
+  }
+
+  return all;
 }
 
 export async function fetchAgendaRingkas(params: {
@@ -155,51 +195,60 @@ export async function saveAgendaWithFotos(params: {
 }): Promise<number> {
   const fotos: AgendaFoto[] = [...params.existingFotos];
   const validFiles = params.newFiles.filter((f) => f.type.startsWith("image/"));
+  const uploadedPaths: string[] = [];
 
-  for (let i = 0; i < validFiles.length; i++) {
-    const f = validFiles[i];
-    const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
-    const path = `agenda/agenda-${params.userId}-${Date.now()}-${i}.${ext}`;
-    await uploadMediaR2(f, path, {
-      onProgress: (pct) => params.onUploadProgress?.(i + 1, validFiles.length, pct),
-    });
-    fotos.push({ path, caption: "" });
-  }
+  try {
+    for (let i = 0; i < validFiles.length; i++) {
+      const f = validFiles[i];
+      const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `agenda/agenda-${params.userId}-${Date.now()}-${i}.${ext}`;
+      await uploadMediaR2(f, path, {
+        onProgress: (pct) => params.onUploadProgress?.(i + 1, validFiles.length, pct),
+      });
+      uploadedPaths.push(path);
+      fotos.push({ path, caption: "" });
+    }
 
-  if (params.id) {
-    const { data, error } = await supabase.rpc("update_agenda", {
+    if (params.id) {
+      const { data, error } = await supabase.rpc("update_agenda", {
+        p_user_id: params.userId,
+        p_id: params.id,
+        p_judul: params.judul.trim(),
+        p_deskripsi: params.deskripsi.trim(),
+        p_tanggal: params.tanggal || null,
+        p_lokasi: params.lokasi.trim(),
+        p_status: "selesai",
+        p_fotos: fotos,
+      });
+      if (error) throw error;
+      cekOk(data);
+
+      // Bersihkan foto lama yang dihapus user dari R2 (best-effort)
+      for (const p of params.removedPaths || []) {
+        await hapusMediaR2(p).catch(() => {});
+      }
+      return params.id;
+    }
+
+    const { data, error } = await supabase.rpc("buat_agenda", {
       p_user_id: params.userId,
-      p_id: params.id,
+      p_sekbid_id: params.sekbidId,
       p_judul: params.judul.trim(),
       p_deskripsi: params.deskripsi.trim(),
       p_tanggal: params.tanggal || null,
       p_lokasi: params.lokasi.trim(),
       p_status: "selesai",
       p_fotos: fotos,
+      p_angkatan_id: params.angkatanId,
     });
     if (error) throw error;
-    cekOk(data);
-
-    // Bersihkan foto lama yang dihapus user dari R2 (best-effort)
-    for (const p of params.removedPaths || []) {
-      await hapusMediaR2(p).catch(() => {});
+    return cekId(data);
+  } catch (err) {
+    if (uploadedPaths.length > 0) {
+      await Promise.all(uploadedPaths.map((p) => hapusMediaR2(p).catch(() => {})));
     }
-    return params.id;
+    throw err;
   }
-
-  const { data, error } = await supabase.rpc("buat_agenda", {
-    p_user_id: params.userId,
-    p_sekbid_id: params.sekbidId,
-    p_judul: params.judul.trim(),
-    p_deskripsi: params.deskripsi.trim(),
-    p_tanggal: params.tanggal || null,
-    p_lokasi: params.lokasi.trim(),
-    p_status: "selesai",
-    p_fotos: fotos,
-    p_angkatan_id: params.angkatanId,
-  });
-  if (error) throw error;
-  return cekId(data);
 }
 
 export async function deleteAgendaWithFotos(params: {

@@ -1,4 +1,6 @@
+import { getOsisUserById } from "@/lib/auth-api";
 import { cekOk, supabase } from "@/lib/supabase";
+import { resolveEffectiveHalaman, type SimulasiState } from "@/types/auth";
 
 export interface SuperAdminUserRow {
   id: number;
@@ -10,6 +12,7 @@ export interface SuperAdminUserRow {
   sekbid_id: number | null;
   sekbid_nama: string;
   is_super: boolean;
+  lintas_angkatan: boolean;
   tertaut: boolean;
   siap_klaim: boolean;
   halaman: string[];
@@ -258,6 +261,7 @@ export async function fetchSuperAdminUsers(
       sekbid_id: ak?.sekbid_id ?? null,
       sekbid_nama: String(rec.sekbid_nama || ak?.sekbid_nama || ""),
       is_super: Boolean(rec.is_super ?? ak?.is_super),
+      lintas_angkatan: Boolean(rec.lintas_angkatan),
       tertaut: Boolean(rec.tertaut),
       siap_klaim: Boolean(rec.siap_klaim),
       halaman: ak?.halaman || [],
@@ -433,10 +437,47 @@ export async function fetchAktivitasLogs(params: {
   return Array.isArray(data) ? (data as AktivitasRow[]) : [];
 }
 
+/** Bangun state simulasi "Lihat Sebagai User" (termasuk foto & bio bila tersedia). */
+export async function buildUserSimulasiState(
+  row: SuperAdminUserRow,
+): Promise<SimulasiState> {
+  const profil = await getOsisUserById(row.id).catch(() => null);
+  const mergedHalaman = resolveEffectiveHalaman(row.halaman, row.jabatan);
+
+  return {
+    aktif: true,
+    mode: "user",
+    halaman: mergedHalaman,
+    sekbid_id: row.sekbid_id,
+    sekbid_nama: row.sekbid_nama || null,
+    angkatan_id: row.angkatan_id,
+    angkatan: row.angkatan || "",
+    target: {
+      id: row.id,
+      username: row.username,
+      nama: row.nama || row.username,
+      jabatan: row.jabatan || "",
+      foto: profil?.foto ?? null,
+      bio: profil?.bio ?? null,
+      angkatan: row.angkatan || "",
+      angkatan_id: row.angkatan_id,
+      sekbid_id: row.sekbid_id,
+      sekbid_nama: row.sekbid_nama || null,
+      is_super: row.is_super,
+      lintas_angkatan: row.lintas_angkatan,
+      halaman: row.halaman,
+    },
+  };
+}
+
 export async function fetchVisitorOnline(): Promise<VisitorOnlineRow[]> {
+  // Buffer 4 menit di query DB untuk toleransi beda jam kecil antara klien & server
+  const cutoffIso = new Date(Date.now() - 4 * 60 * 1000).toISOString();
   const { data, error } = await supabase
     .from("visitor")
     .select("device_id, name, user_key, halaman, last_seen")
+    .gte("last_seen", cutoffIso)
+    .order("last_seen", { ascending: false })
     .limit(200);
   if (error) throw error;
   const now = Date.now();
@@ -444,7 +485,7 @@ export async function fetchVisitorOnline(): Promise<VisitorOnlineRow[]> {
     .filter((v) => {
       const t = new Date(v.last_seen).getTime();
       const diff = now - t;
-      return !Number.isNaN(diff) && diff >= 0 && diff < 3 * 60 * 1000;
+      return !Number.isNaN(diff) && diff >= -60_000 && diff < 3 * 60 * 1000;
     })
     .sort(
       (a, b) =>

@@ -3,7 +3,7 @@ import * as React from "react";
 const COLS_SEL = ".osis-cols";
 const PANE_SEL = ".osis-main, .osis-side";
 const IGNORE_SEL =
-  "[data-osis-sidebar], [data-osis-dd-portal], [data-osis-dp-portal], .osis-sheet, .osis-sb-panel, .osis-more-menu, [role='dialog'], [data-radix-popper-content-wrapper]";
+  "[data-osis-sidebar], [data-osis-dd-portal], [data-osis-dp-portal], [data-osis-ctx-menu], [data-osis-detail-dialog], .osis-sheet, .osis-sb-panel, .osis-more-menu, [role='dialog'], [data-radix-popper-content-wrapper]";
 
 /**
  * Split Scroll Desktop 1:1 (port langsung dari OsisSplitScroll di assets/js/osis/shell/osis-sidebar.js):
@@ -91,7 +91,14 @@ export function useOsisSplitScroll(routeKey: string) {
 
         if (Math.abs(diffY) > 0.6) {
           window.scrollTo({ top: curY + diffY * k, behavior: "instant" });
-          masihJalan = true;
+          const afterY =
+            window.scrollY || document.documentElement.scrollTop || 0;
+          // Jika browser sudah mentok batas scroll (mis. pembulatan DPI 125%/150%), jangan loop selamanya
+          if (Math.abs(afterY - curY) > 0.05) {
+            masihJalan = true;
+          } else {
+            targetWinY = afterY;
+          }
         } else if (Math.abs(diffY) > 0.05) {
           window.scrollTo({ top: targetWinY, behavior: "instant" });
         }
@@ -173,7 +180,10 @@ export function useOsisSplitScroll(routeKey: string) {
 
       const docEl = document.documentElement;
       const winY = window.scrollY || docEl.scrollTop || 0;
-      const maxWinY = Math.max(0, docEl.scrollHeight - window.innerHeight);
+      const maxWinY = Math.max(
+        0,
+        Math.floor(docEl.scrollHeight - window.innerHeight) - 2,
+      );
       const nav = document.querySelector("header[data-osis-header]");
       const navH = nav ? nav.getBoundingClientRect().height : 76.4;
       const colsDocTop = winY + cols.getBoundingClientRect().top;
@@ -182,7 +192,7 @@ export function useOsisSplitScroll(routeKey: string) {
       const paneBisaScroll = pane.scrollHeight > pane.clientHeight + 1;
 
       if (dy > 0) {
-        if (effWinY < dockY - 1) {
+        if (effWinY < dockY - 2) {
           e.preventDefault();
           const pakaiWin = Math.min(dy, dockY - effWinY);
           const sisaPane = dy - pakaiWin;
@@ -204,9 +214,9 @@ export function useOsisSplitScroll(routeKey: string) {
           }
           return;
         }
-        if (rafId && targetWinY >= dockY - 1) {
+        if (rafId && targetWinY >= dockY - 2) {
           hentiAnim();
-          if (Math.abs(winY - dockY) > 0.5) {
+          if (Math.abs(winY - dockY) > 1) {
             window.scrollTo({ top: dockY, behavior: "instant" });
           }
         }

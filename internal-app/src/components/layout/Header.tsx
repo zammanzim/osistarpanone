@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   BellOff,
+  ExternalLink,
   Eye,
   FlaskConical,
   GraduationCap,
@@ -11,10 +12,12 @@ import {
   IdCard,
   Layers,
   LayoutGrid,
+  Lock,
   LogOut,
   Menu,
   Moon,
   MoreVertical,
+  Sun,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -64,11 +67,13 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const { isDark, setTheme } = useTheme();
   const {
     user,
+    userAsli,
     angkatanList,
     angkatanAktif,
     angkatanAktifObj,
     isLintasAngkatan,
     isSuperAsli,
+    simulasi,
     isSimulasi,
     setAngkatanAktif,
     clearSimulasi,
@@ -83,7 +88,16 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const [pushBusy, setPushBusy] = React.useState(false);
   const moreWrapRef = React.useRef<HTMLDivElement>(null);
 
-  // Sinkron status Web Push perangkat + auto-sync subscription aktif ke DB (mode OSIS)
+  // Buka dialog Mode Uji dari banner di AppShell via custom event
+  React.useEffect(() => {
+    const onOpenSim = () => {
+      if (isSuperAsli) setSimDialogOpen(true);
+    };
+    window.addEventListener("osis:open-simulasi", onOpenSim);
+    return () => window.removeEventListener("osis:open-simulasi", onOpenSim);
+  }, [isSuperAsli]);
+
+  // Sinkron status Web Push perangkat + auto-sync subscription aktif ke DB (selalu pakai userAsli)
   React.useEffect(() => {
     let alive = true;
     const refreshPush = () => {
@@ -92,20 +106,20 @@ export function Header({ onOpenMobile }: HeaderProps) {
       });
     };
     refreshPush();
-    void syncExistingPushSubscription(user);
+    void syncExistingPushSubscription(userAsli);
     const unsub = subscribePushStateChange(refreshPush);
     return () => {
       alive = false;
       unsub();
     };
-  }, [user]);
+  }, [userAsli]);
 
   async function handleTogglePush(checked: boolean) {
     if (pushBusy) return;
     setPushBusy(true);
     try {
       if (checked) {
-        await enablePushNotifications(user);
+        await enablePushNotifications(userAsli);
         toast.success("Notifikasi HP aktif (mode OSIS — info internal)!");
       } else {
         await disablePushNotifications();
@@ -125,26 +139,26 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const pageTitle = currentMod?.label || "Dashboard";
   const pageSub = currentMod?.group || "Dashboard Khusus";
 
-  // Catat kunjungan & muat daftar pengunjung OSIS (paritas OsisVisitor)
+  // Catat kunjungan & muat daftar pengunjung OSIS (pakai userAsli; skip catat saat Mode Uji)
   const visitorQuery = useQuery({
-    queryKey: ["osis-visitor", user?.id, angkatanAktif],
-    queryFn: () => fetchOsisVisitorList(user!.id, angkatanAktif),
-    enabled: Boolean(user?.id),
+    queryKey: ["osis-visitor", userAsli?.id, angkatanAktif],
+    queryFn: () => fetchOsisVisitorList(userAsli!.id, angkatanAktif),
+    enabled: Boolean(userAsli?.id),
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
 
   React.useEffect(() => {
-    if (!user?.id) return;
+    if (!userAsli?.id || isSimulasi) return;
     const slug =
       location.pathname === "/"
         ? "osis/index"
         : `osis/${location.pathname.replace(/^\/+/, "")}`;
-    void catatOsisVisitor(user, slug).then(() => {
+    void catatOsisVisitor(userAsli, slug).then(() => {
       void visitorQuery.refetch();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname, user?.id]);
+  }, [location.pathname, userAsli?.id, isSimulasi]);
 
   const visitorHariIni = React.useMemo(() => {
     const rows = visitorQuery.data || [];
@@ -273,16 +287,20 @@ export function Header({ onOpenMobile }: HeaderProps) {
 
         {/* KANAN (.top-nav-extra): Visitor Pill + Beranda + User Chip Kuning + Titik-Tiga */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Simulasi indikator cepat saat aktif */}
+          {/* Simulasi indikator cepat saat aktif (tampil di mobile & desktop) */}
           {isSimulasi && (
             <button
               type="button"
-              onClick={clearSimulasi}
-              title="Mode Uji OSIS aktif — klik untuk matikan"
-              className="osis-top-ctrl hidden sm:inline-flex items-center gap-1.5 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--red)] px-2.5 py-1.5 text-[11px] font-black text-white shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer"
+              onClick={() => setSimDialogOpen(true)}
+              title="Mode Uji OSIS aktif — klik untuk ganti user atau matikan"
+              className="osis-top-ctrl inline-flex items-center gap-1.5 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--red)] px-2.5 py-1.5 text-[11px] font-black text-white shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer"
             >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>Uji Aktif</span>
+              <FlaskConical className="h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-[78px] truncate sm:max-w-[130px]">
+                {simulasi?.mode === "user" && simulasi.target
+                  ? simulasi.target.nama
+                  : "Uji Aktif"}
+              </span>
             </button>
           )}
 
@@ -349,17 +367,25 @@ export function Header({ onOpenMobile }: HeaderProps) {
               role="menu"
               aria-hidden={!moreOpen}
             >
-              {/* Angkatan Box (.ang-more-box) di paling atas */}
-              <div className="ang-more-box">
-                <div className="flex items-center gap-1.5 text-[0.65rem] font-black uppercase tracking-[0.08em] text-[var(--gray)]">
-                  {isLintasAngkatan ? (
-                    <Layers className="h-3 w-3 text-[var(--red)]" />
-                  ) : (
-                    <GraduationCap className="h-3 w-3 text-[var(--red)]" />
-                  )}
-                  <span>
-                    {isLintasAngkatan ? "Angkatan Aktif" : "Angkatan"}
+              {/* 1. Scope Angkatan */}
+              <div className="osis-more-head">
+                <div className="osis-more-sec-lbl">
+                  <span className="inline-flex items-center gap-1.5">
+                    {isLintasAngkatan ? (
+                      <Layers className="h-3 w-3 text-[var(--red)]" strokeWidth={2.6} />
+                    ) : (
+                      <GraduationCap className="h-3 w-3 text-[var(--red)]" strokeWidth={2.6} />
+                    )}
+                    <span>
+                      {isLintasAngkatan ? "Angkatan Aktif" : "Angkatan"}
+                    </span>
                   </span>
+                  {!isLintasAngkatan && (
+                    <span className="osis-more-lock-pill">
+                      <Lock className="h-2.5 w-2.5" strokeWidth={2.6} />
+                      Terkunci
+                    </span>
+                  )}
                 </div>
 
                 {isLintasAngkatan && angkatanList.length > 0 ? (
@@ -389,8 +415,12 @@ export function Header({ onOpenMobile }: HeaderProps) {
                 ) : (
                   <div
                     title="Angkatan terkunci ke akunmu"
-                    className="flex items-center gap-2 rounded-[10px] border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] px-2.5 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2px_2px_0_var(--sh)]"
+                    className="osis-more-ang-locked"
                   >
+                    <GraduationCap
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--red)]"
+                      strokeWidth={2.5}
+                    />
                     <span className="truncate">
                       {angkatanAktifObj?.nama || user?.angkatan || "OSIS"}
                     </span>
@@ -398,140 +428,220 @@ export function Header({ onOpenMobile }: HeaderProps) {
                 )}
               </div>
 
-              {/* Mobile-only: Beranda (<=700px) */}
-              <a
-                href={APP_CONFIG.PUBLIC_SITE_URL}
-                target="_blank"
-                rel="noreferrer"
-                onClick={() => setMoreOpen(false)}
-                style={staggerStyle(0)}
-                className="osis-more-item md:!hidden"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Home className="h-3.5 w-3.5" />
-                  <span>Beranda</span>
-                </span>
-              </a>
-
-              {/* Mobile-only: Visitor (<=700px) */}
-              <button
-                type="button"
-                onClick={openVisitorModal}
-                style={staggerStyle(1)}
-                className="osis-more-item md:!hidden"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Eye className="h-3.5 w-3.5 text-[var(--red)]" />
-                  <span>Visitor</span>
-                </span>
-                <b className="tabular font-black text-[var(--ink)]">
-                  {visitorQuery.isPending
-                    ? "-"
-                    : visitorHariIni.toLocaleString("id-ID")}
-                </b>
-              </button>
-
-              {/* Notifikasi HP Toggle Switch */}
-              {pushState !== "tak-dukung" && (
-                <label
-                  style={staggerStyle(2)}
-                  title={
-                    pushState === "diblokir"
-                      ? "Izin notifikasi diblokir di Pengaturan HP/browser"
-                      : "Terima notifikasi push di perangkat ini"
-                  }
-                  className={cn("osis-more-item", pushBusy && "opacity-65")}
+              {/* 2. Mobile Quick Tiles (<=768px): Beranda & Visitor */}
+              <div className="osis-more-quick md:!hidden">
+                <a
+                  href={APP_CONFIG.PUBLIC_SITE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMoreOpen(false)}
+                  style={staggerStyle(0)}
+                  className="osis-more-tile osis-more-item"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    {pushState === "diblokir" ? (
-                      <BellOff className="h-3.5 w-3.5 text-[var(--gray)]" />
-                    ) : (
-                      <Bell className="h-3.5 w-3.5 text-[var(--red)]" />
+                  <span className="osis-more-tile-top">
+                    <span className="osis-more-ico tone-blue">
+                      <Home className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    </span>
+                    <ExternalLink
+                      className="h-3 w-3 text-[var(--gray)]"
+                      strokeWidth={2.4}
+                    />
+                  </span>
+                  <span className="osis-more-tile-title">Beranda</span>
+                  <span className="osis-more-tile-sub">Web publik</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={openVisitorModal}
+                  style={staggerStyle(1)}
+                  className="osis-more-tile osis-more-item"
+                >
+                  <span className="osis-more-tile-top">
+                    <span className="osis-more-ico tone-red">
+                      <Eye className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    </span>
+                    <b className="osis-more-tile-num tabular">
+                      {visitorQuery.isPending
+                        ? "-"
+                        : visitorHariIni.toLocaleString("id-ID")}
+                    </b>
+                  </span>
+                  <span className="osis-more-tile-title">Visitor</span>
+                  <span className="osis-more-tile-sub">Hari ini</span>
+                </button>
+              </div>
+
+              {/* 3. Preferensi (Toggle bersih tanpa dibungkus) */}
+              <div className="osis-more-sec">
+                <div className="osis-more-sec-lbl px-1.5 pb-1">Preferensi</div>
+
+                {pushState !== "tak-dukung" && (
+                  <label
+                    style={staggerStyle(2)}
+                    title={
+                      pushState === "diblokir"
+                        ? "Izin notifikasi diblokir di Pengaturan HP/browser"
+                        : "Terima notifikasi push di perangkat ini"
+                    }
+                    className={cn(
+                      "osis-more-row osis-more-item",
+                      pushBusy && "opacity-65",
+                      pushState === "diblokir" && "is-disabled",
                     )}
-                    <span>
-                      {pushState === "diblokir"
-                        ? "Notif Diblokir"
-                        : "Notifikasi HP"}
+                  >
+                    <span
+                      className={cn(
+                        "osis-more-ico",
+                        pushState === "aktif"
+                          ? "tone-green"
+                          : pushState === "diblokir"
+                            ? "tone-muted"
+                            : "tone-red",
+                      )}
+                    >
+                      {pushState === "diblokir" ? (
+                        <BellOff className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      ) : (
+                        <Bell className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      )}
+                    </span>
+                    <span className="osis-more-copy">
+                      <span className="osis-more-title">
+                        {pushState === "diblokir"
+                          ? "Notif Diblokir"
+                          : "Notifikasi HP"}
+                      </span>
+                      <span
+                        className={cn(
+                          "osis-more-sub",
+                          pushState === "aktif" && "is-on",
+                        )}
+                      >
+                        {pushState === "aktif"
+                          ? "Aktif di perangkat ini"
+                          : pushState === "diblokir"
+                            ? "Izinkan di browser"
+                            : "Belum diaktifkan"}
+                      </span>
+                    </span>
+                    <span className="osis-switch">
+                      <input
+                        type="checkbox"
+                        checked={pushState === "aktif"}
+                        disabled={pushBusy || pushState === "diblokir"}
+                        onChange={(e) =>
+                          void handleTogglePush(e.target.checked)
+                        }
+                      />
+                      <span className="osis-switch-track" />
+                    </span>
+                  </label>
+                )}
+
+                <label
+                  style={staggerStyle(3)}
+                  className="osis-more-row osis-more-item"
+                >
+                  <span
+                    className={cn(
+                      "osis-more-ico",
+                      isDark ? "tone-purple" : "tone-amber",
+                    )}
+                  >
+                    {isDark ? (
+                      <Moon className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    ) : (
+                      <Sun className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    )}
+                  </span>
+                  <span className="osis-more-copy">
+                    <span className="osis-more-title">Mode Gelap</span>
+                    <span className="osis-more-sub">
+                      {isDark ? "Tema gelap aktif" : "Tema terang"}
                     </span>
                   </span>
-                  <span className="osis-toggle-wrap">
+                  <span className="osis-switch">
                     <input
                       type="checkbox"
-                      checked={pushState === "aktif"}
-                      disabled={pushBusy || pushState === "diblokir"}
-                      onChange={(e) => void handleTogglePush(e.target.checked)}
+                      checked={isDark}
+                      onChange={(e) =>
+                        setTheme(e.target.checked ? "dark" : "light")
+                      }
                     />
-                    <span className="osis-toggle-slider" />
+                    <span className="osis-switch-track" />
                   </span>
                 </label>
-              )}
 
-              {/* Mode Gelap Toggle Switch */}
-              <label
-                style={staggerStyle(3)}
-                className="osis-more-item"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Moon className="h-3.5 w-3.5" />
-                  <span>Mode Gelap</span>
-                </span>
-                <span className="osis-toggle-wrap">
-                  <input
-                    type="checkbox"
-                    checked={isDark}
-                    onChange={(e) =>
-                      setTheme(e.target.checked ? "dark" : "light")
-                    }
-                  />
-                  <span className="osis-toggle-slider" />
-                </span>
-              </label>
+                {isSuperAsli && (
+                  <label
+                    style={staggerStyle(4)}
+                    title="Uji tampilan sebagai pengurus OSIS biasa"
+                    className="osis-more-row osis-more-item"
+                  >
+                    <span
+                      className={cn(
+                        "osis-more-ico",
+                        isSimulasi ? "tone-red" : "tone-purple",
+                      )}
+                    >
+                      <FlaskConical className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    </span>
+                    <span className="osis-more-copy">
+                      <span className="osis-more-title">Mode Uji OSIS</span>
+                      <span
+                        className={cn(
+                          "osis-more-sub",
+                          isSimulasi && "is-alert",
+                        )}
+                      >
+                        {isSimulasi
+                          ? simulasi?.mode === "user" && simulasi.target
+                            ? `Sbg ${simulasi.target.nama}`
+                            : "Simulasi sedang aktif"
+                          : "Masuk sbg akun lain"}
+                      </span>
+                    </span>
+                    <span className="osis-switch">
+                      <input
+                        type="checkbox"
+                        checked={isSimulasi}
+                        onChange={(e) => {
+                          setMoreOpen(false);
+                          if (e.target.checked) {
+                            setSimDialogOpen(true);
+                          } else {
+                            clearSimulasi();
+                            toast.info("Mode Uji OSIS dimatikan.");
+                          }
+                        }}
+                      />
+                      <span className="osis-switch-track" />
+                    </span>
+                  </label>
+                )}
+              </div>
 
-              {/* Super Admin: Mode Uji OSIS Toggle Switch */}
-              {isSuperAsli && (
-                <label
-                  style={staggerStyle(4)}
-                  title="Uji tampilan sebagai pengurus OSIS biasa"
-                  className="osis-more-item"
+              {/* 4. Footer Keluar */}
+              <div className="osis-more-foot">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setLogoutDialogOpen(true);
+                  }}
+                  style={staggerStyle(isSuperAsli ? 5 : 4)}
+                  className="osis-more-logout osis-more-item"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <FlaskConical className="h-3.5 w-3.5 text-[var(--red)]" />
-                    <span>Mode Uji OSIS</span>
+                  <span className="osis-more-ico tone-red">
+                    <LogOut className="h-3.5 w-3.5" strokeWidth={2.5} />
                   </span>
-                  <span className="osis-toggle-wrap">
-                    <input
-                      type="checkbox"
-                      checked={isSimulasi}
-                      onChange={(e) => {
-                        setMoreOpen(false);
-                        if (e.target.checked) {
-                          setSimDialogOpen(true);
-                        } else {
-                          clearSimulasi();
-                          toast.info("Mode Uji OSIS dimatikan.");
-                        }
-                      }}
-                    />
-                    <span className="osis-toggle-slider" />
+                  <span className="osis-more-copy">
+                    <span className="osis-more-title">Keluar</span>
+                    <span className="osis-more-sub">Akhiri sesi di perangkat ini</span>
                   </span>
-                </label>
-              )}
-
-              {/* Keluar */}
-              <button
-                type="button"
-                onClick={() => {
-                  setMoreOpen(false);
-                  setLogoutDialogOpen(true);
-                }}
-                style={staggerStyle(isSuperAsli ? 5 : 4)}
-                className="osis-more-item danger"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <LogOut className="h-3.5 w-3.5" />
-                  <span>Keluar</span>
-                </span>
-              </button>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -554,8 +664,9 @@ export function Header({ onOpenMobile }: HeaderProps) {
           <DialogHeader>
             <DialogTitle>Keluar dari Portal Internal?</DialogTitle>
             <DialogDescription>
-              Sesi login akun <strong>{user?.nama || user?.username}</strong>{" "}
-              akan diakhiri di perangkat ini.
+              Sesi login akun{" "}
+              <strong>{userAsli?.nama || userAsli?.username}</strong> akan
+              diakhiri di perangkat ini.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

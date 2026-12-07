@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarPlus,
   CheckCircle2,
+  Copy,
+  Eye,
   LayoutGrid,
   Link2,
   Link2Off,
@@ -31,23 +33,20 @@ import {
   OsisHero,
   OsisKvTile,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { CardGridSkeleton, ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -80,6 +79,7 @@ export function AnggotaPage() {
   } = useAuth();
 
   const canManage = bisa("anggota");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
   const { data: rows = [], isLoading, error } = useQuery({
     queryKey: ["anggota", "all"],
@@ -98,7 +98,6 @@ export function AnggotaPage() {
     "nama" | "nama-desc" | "kelas" | "jabatan"
   >("nama");
   const [viewMode, setViewMode] = React.useState<"card" | "table">("card");
-  const [showAll, setShowAll] = React.useState(false);
 
   const [detailItem, setDetailItem] = React.useState<AnggotaRow | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
@@ -361,7 +360,6 @@ export function AnggotaPage() {
     }
     setExtraYears((prev) => (prev.includes(thn) ? prev : [...prev, thn]));
     setSelectedTahun(thn);
-    setShowAll(false);
     setPeriodeDialogOpen(false);
     toast.info(`Periode ${thn} siap — tambahkan anggota sekarang.`);
   }
@@ -382,8 +380,6 @@ export function AnggotaPage() {
       sortBy !== "nama",
   );
 
-  const visibleRows = showAll ? filteredRows : filteredRows.slice(0, 18);
-
   const activePanelFilterCount =
     (statusFilter !== "semua" ? 1 : 0) +
     (kelasFilter ? 1 : 0) +
@@ -395,10 +391,7 @@ export function AnggotaPage() {
       {/* Top-Nav Integrated Search & Filter Drawer */}
       <OsisSearchBar
         value={q}
-        onChange={(v) => {
-          setQ(v);
-          setShowAll(false);
-        }}
+        onChange={setQ}
         placeholder="Cari nama, jabatan, kelas, atau username..."
         filterTitle="Filter & Urutkan"
         activeFilterCount={activePanelFilterCount}
@@ -420,10 +413,7 @@ export function AnggotaPage() {
                 type="button"
                 className={cn("osis-sb-pill", statusFilter === val && "on")}
                 aria-pressed={statusFilter === val}
-                onClick={() => {
-                  setStatusFilter(val);
-                  setShowAll(false);
-                }}
+                onClick={() => setStatusFilter(val)}
               >
                 {lbl}
               </button>
@@ -436,10 +426,7 @@ export function AnggotaPage() {
             id="anggFilterKelas"
             size="sm"
             value={kelasFilter}
-            onChange={(val) => {
-              setKelasFilter(val);
-              setShowAll(false);
-            }}
+            onChange={setKelasFilter}
             options={[
               { value: "", label: "Semua kelas" },
               ...["XII", "XI", "X"].map((t) => ({
@@ -481,15 +468,6 @@ export function AnggotaPage() {
         kicker="DATA PENGURUS"
         title="Roster Anggota OSIS"
         subtitle="Daftar pengurus per periode — sumber roster absensi & penautan akun OSIS."
-        meta={
-          <>
-            <Badge variant="yellow">Periode {activeTahun}</Badge>
-            <Badge variant="green">{stats.tertaut} Tertaut</Badge>
-            {stats.belum > 0 && (
-              <Badge variant="default">{stats.belum} Belum Tertaut</Badge>
-            )}
-          </>
-        }
       />
 
       <OsisFab
@@ -515,7 +493,12 @@ export function AnggotaPage() {
       />
 
       {/* Workspace 2-Kolom 70% Kiri (Daftar Anggota) / 30% Kanan (Periode, Stat & Filter Cepat) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Daftar Anggota"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
           {/* Periode Switcher */}
           <div className="rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-3.5 shadow-[3.5px_3.5px_0_var(--sh)] space-y-2">
@@ -526,7 +509,7 @@ export function AnggotaPage() {
               value={String(activeTahun)}
               onValueChange={(v) => {
                 setSelectedTahun(Number(v));
-                setShowAll(false);
+                setMobileTab("main");
               }}
             >
               <SelectTrigger className="h-9 bg-[var(--yellow)] text-[var(--on-yellow)] text-xs font-black">
@@ -552,7 +535,10 @@ export function AnggotaPage() {
               tone="blue"
               className="min-[960px]:col-span-2"
               active={statusFilter === "semua"}
-              onClick={() => setStatusFilter("semua")}
+              onClick={() => {
+                setStatusFilter("semua");
+                setMobileTab("main");
+              }}
             />
             <OsisStatCard
               label="Akun Tertaut"
@@ -563,9 +549,10 @@ export function AnggotaPage() {
               surface="mint"
               valueClassName="text-[var(--green)]"
               active={statusFilter === "tertaut"}
-              onClick={() =>
-                setStatusFilter((s) => (s === "tertaut" ? "semua" : "tertaut"))
-              }
+              onClick={() => {
+                setStatusFilter((s) => (s === "tertaut" ? "semua" : "tertaut"));
+                setMobileTab("main");
+              }}
             />
             <OsisStatCard
               label="Belum Tertaut"
@@ -575,9 +562,10 @@ export function AnggotaPage() {
               tone="red"
               valueClassName="text-[var(--red)]"
               active={statusFilter === "belum"}
-              onClick={() =>
-                setStatusFilter((s) => (s === "belum" ? "semua" : "belum"))
-              }
+              onClick={() => {
+                setStatusFilter((s) => (s === "belum" ? "semua" : "belum"));
+                setMobileTab("main");
+              }}
             />
           </div>
 
@@ -605,7 +593,10 @@ export function AnggotaPage() {
                   <button
                     key={t}
                     type="button"
-                    onClick={() => setKelasFilter(active ? "" : `tingkat:${t}`)}
+                    onClick={() => {
+                      setKelasFilter(active ? "" : `tingkat:${t}`);
+                      setMobileTab("main");
+                    }}
                     className="cursor-pointer"
                   >
                     <Badge variant={active ? "yellow" : "outline"}>
@@ -620,7 +611,10 @@ export function AnggotaPage() {
                   <button
                     key={j.name}
                     type="button"
-                    onClick={() => setJabatanFilter(active ? "" : j.name)}
+                    onClick={() => {
+                      setJabatanFilter(active ? "" : j.name);
+                      setMobileTab("main");
+                    }}
                     className="cursor-pointer"
                   >
                     <Badge variant={active ? "default" : "secondary"}>
@@ -637,8 +631,9 @@ export function AnggotaPage() {
           {/* Toolbar Ringkas: Counter + Mode Tampilan */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--gray)]">
-              Menampilkan <b className="font-black text-[var(--ink)]">{visibleRows.length}</b>{" "}
-              dari <b className="font-black text-[var(--ink)]">{filteredRows.length}</b> anggota
+              Menampilkan{" "}
+              <b className="font-black text-[var(--ink)]">{filteredRows.length}</b>{" "}
+              anggota
             </span>
 
             <div className="agenda-view-toggle" role="group" aria-label="Mode tampilan">
@@ -690,7 +685,7 @@ export function AnggotaPage() {
         </Card>
       ) : viewMode === "card" ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {visibleRows.map((a) => {
+          {filteredRows.map((a) => {
             const linked = Boolean(String(a.username || "").trim());
             const isMe =
               linked &&
@@ -703,6 +698,47 @@ export function AnggotaPage() {
                 key={a.id}
                 interactive
                 onClick={() => setDetailItem(a)}
+                {...bindContextMenu(() => ({
+                  title: a.nama,
+                  subtitle: [a.jabatan, a.kelas].filter(Boolean).join(" · ") || "Pengurus OSIS",
+                  badge: linked ? `@${a.username}` : "Anggota",
+                  items: [
+                    {
+                      label: "Lihat Detail",
+                      icon: Eye,
+                      tone: "blue",
+                      onSelect: () => setDetailItem(a),
+                    },
+                    {
+                      label: "Salin Nama",
+                      icon: Copy,
+                      onSelect: () => copyToClipboard(a.nama, "Nama disalin!"),
+                    },
+                    {
+                      label: "Salin Username",
+                      icon: Link2,
+                      tone: "green",
+                      hidden: !linked,
+                      onSelect: () =>
+                        copyToClipboard(`@${a.username}`, "Username disalin!"),
+                    },
+                    { type: "separator" },
+                    {
+                      label: "Edit Anggota",
+                      icon: Pencil,
+                      tone: "yellow",
+                      hidden: !editable,
+                      onSelect: () => openEditForm(a),
+                    },
+                    {
+                      label: "Hapus Anggota",
+                      icon: Trash2,
+                      danger: true,
+                      hidden: !editable,
+                      onSelect: () => setDeleteTarget(a),
+                    },
+                  ],
+                }))}
                 className="overflow-hidden"
               >
                 <CardContent className="p-4 space-y-3">
@@ -790,13 +826,54 @@ export function AnggotaPage() {
                 </tr>
               </thead>
               <tbody className="divide-y-2 divide-[var(--line)]">
-                {visibleRows.map((a) => {
+                {filteredRows.map((a) => {
                   const linked = Boolean(String(a.username || "").trim());
                   const editable = canEditRow(a);
                   return (
                     <tr
                       key={a.id}
                       onClick={() => setDetailItem(a)}
+                      {...bindContextMenu(() => ({
+                        title: a.nama,
+                        subtitle: [a.jabatan, a.kelas].filter(Boolean).join(" · ") || "Pengurus OSIS",
+                        badge: linked ? `@${a.username}` : "Anggota",
+                        items: [
+                          {
+                            label: "Lihat Detail",
+                            icon: Eye,
+                            tone: "blue",
+                            onSelect: () => setDetailItem(a),
+                          },
+                          {
+                            label: "Salin Nama",
+                            icon: Copy,
+                            onSelect: () => copyToClipboard(a.nama, "Nama disalin!"),
+                          },
+                          {
+                            label: "Salin Username",
+                            icon: Link2,
+                            tone: "green",
+                            hidden: !linked,
+                            onSelect: () =>
+                              copyToClipboard(`@${a.username}`, "Username disalin!"),
+                          },
+                          { type: "separator" },
+                          {
+                            label: "Edit Anggota",
+                            icon: Pencil,
+                            tone: "yellow",
+                            hidden: !editable,
+                            onSelect: () => openEditForm(a),
+                          },
+                          {
+                            label: "Hapus Anggota",
+                            icon: Trash2,
+                            danger: true,
+                            hidden: !editable,
+                            onSelect: () => setDeleteTarget(a),
+                          },
+                        ],
+                      }))}
                       className="cursor-pointer transition-colors hover:bg-[var(--paper-2)]/60"
                     >
                       <td className="px-4 py-3 font-extrabold">{a.nama}</td>
@@ -845,36 +922,48 @@ export function AnggotaPage() {
           </div>
         </Card>
       )}
-
-      {/* Show More Toggle */}
-      {filteredRows.length > 18 && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            onClick={() => setShowAll((prev) => !prev)}
-          >
-            {showAll
-              ? "Tampilkan Lebih Sedikit"
-              : `Tampilkan Semua (${filteredRows.length} anggota)`}
-          </Button>
-        </div>
-      )}
         </section>
-      </div>
+      </OsisWorkspace>
 
-      {/* Detail Dialog */}
-      <Dialog
+      {/* Detail Dialog (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(detailItem)}
         onOpenChange={(o) => !o && setDetailItem(null)}
-      >
-        <DialogContent>
-          {detailItem && (
+        title="Detail Anggota"
+        subtitle={detailItem?.nama || undefined}
+        icon={UserCheck}
+        iconTone={detailItem?.username ? "green" : "yellow"}
+        size="md"
+        footer={
+          detailItem && canEditRow(detailItem) ? (
             <>
-              <DialogHeader>
-                <DialogTitle>Detail Anggota</DialogTitle>
-              </DialogHeader>
-
-              <OsisDetailHero
+              <Button
+                variant="yellow"
+                size="sm"
+                onClick={() => {
+                  const target = detailItem;
+                  setDetailItem(null);
+                  openEditForm(target);
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteTarget(detailItem)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {detailItem && (
+          <>
+            <OsisDetailHero
                 tone={detailItem.username ? "masuk" : "yellow"}
                 chips={
                   <>
@@ -945,33 +1034,9 @@ export function AnggotaPage() {
                   </>
                 )}
               </div>
-
-              {canEditRow(detailItem) && (
-                <DialogFooter>
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      const target = detailItem;
-                      setDetailItem(null);
-                      openEditForm(target);
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Edit
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    onClick={() => setDeleteTarget(detailItem)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    Hapus
-                  </Button>
-                </DialogFooter>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </OsisDetailDialog>
 
       {/* Add / Edit Bottom Sheet */}
       <OsisSheet

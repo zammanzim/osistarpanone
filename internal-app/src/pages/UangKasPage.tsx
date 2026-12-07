@@ -8,8 +8,9 @@ import {
   ChevronRight,
   Clock,
   Coins,
+  Copy,
+  Eye,
   FastForward,
-  Layers,
   Loader2,
   Palmtree,
   Pencil,
@@ -62,23 +63,20 @@ import {
   OsisKvTile,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -93,9 +91,6 @@ import { Textarea } from "@/components/ui/textarea";
 type StatusFilter = "semua" | StatusRingkas;
 type SortMode = "nama" | "tunggak" | "setor";
 
-const DEFAULT_LIMIT = 12;
-const STEP_LIMIT = 15;
-
 export function UangKasPage() {
   const queryClient = useQueryClient();
   const { user, angkatanAktif, angkatanAktifObj, bisa, butuh } = useAuth();
@@ -107,7 +102,7 @@ export function UangKasPage() {
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("semua");
   const [sortBy, setSortBy] = React.useState<SortMode>("nama");
   const [selectedTahun, setSelectedTahun] = React.useState<number | null>(null);
-  const [tampilLimit, setTampilLimit] = React.useState(DEFAULT_LIMIT);
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
   // Member Detail Modal & Skip Mode
   const [detailNama, setDetailNama] = React.useState<string | null>(null);
@@ -341,8 +336,6 @@ export function UangKasPage() {
       .slice(0, 12);
   }, [membersAll, stats.nunggakTotal]);
 
-  const visibleMembers = filteredMembers.slice(0, tampilLimit);
-  const remaining = Math.max(0, filteredMembers.length - visibleMembers.length);
   const hasFilters = Boolean(
     q.trim() || statusFilter !== "semua" || sortBy !== "nama",
   );
@@ -351,7 +344,6 @@ export function UangKasPage() {
     setQ("");
     setStatusFilter("semua");
     setSortBy("nama");
-    setTampilLimit(DEFAULT_LIMIT);
   }
 
   // ============ DETAIL MODAL & SKIP MODE ============
@@ -800,6 +792,63 @@ export function UangKasPage() {
   const loadError = configQuery.error || setoranQuery.error;
   const tabelBelumAda = Boolean(loadError && isTabelUangKasBelumAda(loadError));
 
+  const saldoCard = (
+    <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
+            <Coins className="h-3.5 w-3.5 text-[var(--yellow)]" />
+            Total Terkumpul
+          </span>
+          <span
+            className={cn(
+              "tabular rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
+              stats.pctLunas >= 80
+                ? "bg-[#7ee2a0] text-[#0b3b18]"
+                : stats.pctLunas >= 40
+                  ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
+                  : "bg-[#ff9d9d] text-[#5c0c13]",
+            )}
+          >
+            {stats.pctLunas}% Lunas
+          </span>
+        </div>
+
+        <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
+          {formatRupiah(stats.totalRp)}
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
+            <div
+              className="h-full bg-[#4cd97b] transition-all duration-300"
+              style={{ width: `${stats.pctLunas}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
+            <span>
+              {stats.lunasTotal} / {membersAll.length} anggota lunas
+            </span>
+            <span>{stats.mingguAktifKini} mgg aktif</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
+          <span className="tabular font-black text-[#7ee2a0]">
+            + {setoran.length} setoran
+          </span>
+          <span className="tabular font-black text-[#ff9d9d]">
+            {stats.totalTunggakRp > 0
+              ? `Tunggakan ${formatRupiah(stats.totalTunggakRp)}`
+              : "Nihil tunggakan"}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* Hero Banner */}
@@ -809,23 +858,6 @@ export function UangKasPage() {
         kicker="BENDAHARA OSIS"
         title="Uang Kas Mingguan"
         subtitle="Alokasi FIFO otomatis ke minggu aktif terlama & sinkron 1:1 ke Buku Kas Keuangan."
-        meta={
-          <>
-            <Badge variant="yellow" className="tabular">
-              <Coins className="h-3 w-3" />
-              {formatRupiah(cfg.nominal_mingguan)}/mgg
-            </Badge>
-            <Badge variant="outline">Mulai {fmtSlash(cfg.tanggal_mulai)}</Badge>
-            {cfg.minggu_libur.length > 0 && (
-              <Badge variant="secondary" className="tabular">
-                {cfg.minggu_libur.length} mgg libur
-              </Badge>
-            )}
-            {angkatanAktifObj?.nama && (
-              <Badge variant="dark">{angkatanAktifObj.nama}</Badge>
-            )}
-          </>
-        }
       />
 
       <OsisFab
@@ -858,10 +890,7 @@ export function UangKasPage() {
           <div className="w-36">
             <Select
               value={String(activeTahun)}
-              onValueChange={(v) => {
-                setSelectedTahun(Number(v));
-                setTampilLimit(DEFAULT_LIMIT);
-              }}
+              onValueChange={(v) => setSelectedTahun(Number(v))}
             >
               <SelectTrigger className="h-9 bg-[var(--yellow)] text-[var(--on-yellow)] text-xs font-black">
                 <SelectValue />
@@ -893,62 +922,14 @@ export function UangKasPage() {
       )}
 
       {/* Workspace 2-Kolom 70% Kiri (Progres Anggota) / 30% Kanan (Saldo, Stat & Aturan) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Progres Kas"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
-          <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
-                <Coins className="h-3.5 w-3.5 text-[var(--yellow)]" />
-                Total Terkumpul
-              </span>
-              <span
-                className={cn(
-                  "tabular rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
-                  stats.pctLunas >= 80
-                    ? "bg-[#7ee2a0] text-[#0b3b18]"
-                    : stats.pctLunas >= 40
-                      ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
-                      : "bg-[#ff9d9d] text-[#5c0c13]",
-                )}
-              >
-                {stats.pctLunas}% Lunas
-              </span>
-            </div>
-
-            <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
-              {formatRupiah(stats.totalRp)}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
-                <div
-                  className="h-full bg-[#4cd97b] transition-all duration-300"
-                  style={{ width: `${stats.pctLunas}%` }}
-                />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
-                <span>
-                  {stats.lunasTotal} / {membersAll.length} anggota lunas
-                </span>
-                <span>{stats.mingguAktifKini} mgg aktif</span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
-              <span className="tabular font-black text-[#7ee2a0]">
-                + {setoran.length} setoran
-              </span>
-              <span className="tabular font-black text-[#ff9d9d]">
-                {stats.totalTunggakRp > 0
-                  ? `Tunggakan ${formatRupiah(stats.totalTunggakRp)}`
-                  : "Nihil tunggakan"}
-              </span>
-            </div>
-          </div>
-        </div>
+          {saldoCard}
 
         <div className="osis-side-stats grid grid-cols-2 gap-2.5">
           <OsisStatCard
@@ -956,11 +937,12 @@ export function UangKasPage() {
             icon={AlertTriangle}
             tone="red"
             active={statusFilter === "nunggak"}
-            onClick={() =>
+            onClick={() => {
               setStatusFilter((prev) =>
                 prev === "nunggak" ? "semua" : "nunggak",
-              )
-            }
+              );
+              setMobileTab("main");
+            }}
             value={formatRupiah(stats.totalTunggakRp)}
             valueClassName="text-[var(--red)] text-lg sm:text-xl"
             sub={
@@ -976,9 +958,10 @@ export function UangKasPage() {
             tone="green"
             surface="mint"
             active={statusFilter === "lunas"}
-            onClick={() =>
-              setStatusFilter((prev) => (prev === "lunas" ? "semua" : "lunas"))
-            }
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "lunas" ? "semua" : "lunas"));
+              setMobileTab("main");
+            }}
             value={`${stats.lunasTotal} / ${membersAll.length}`}
             valueClassName="text-[var(--green)]"
             sub={
@@ -994,9 +977,10 @@ export function UangKasPage() {
             tone="yellow"
             surface="amber"
             active={statusFilter === "cicil"}
-            onClick={() =>
-              setStatusFilter((prev) => (prev === "cicil" ? "semua" : "cicil"))
-            }
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "cicil" ? "semua" : "cicil"));
+              setMobileTab("main");
+            }}
             value={`${stats.counts.nunggak} / ${stats.counts.cicil}`}
             valueClassName="text-[var(--tone-amber-fg)]"
             sub={`${stats.counts.nunggak} nunggak · ${stats.counts.cicil} cicil`}
@@ -1109,6 +1093,35 @@ export function UangKasPage() {
                     key={o.nama}
                     type="button"
                     onClick={() => openDetail(o.nama)}
+                    {...bindContextMenu(() => ({
+                      title: o.nama,
+                      subtitle: `${formatRupiah(p.totalSetor)} · ${p.persen}%`,
+                      badge: "Uang Kas",
+                      items: [
+                        {
+                          label: "Lihat Detail & Kalender",
+                          icon: Eye,
+                          tone: "blue",
+                          onSelect: () => openDetail(o.nama),
+                        },
+                        {
+                          label: "Catat Setoran",
+                          icon: Plus,
+                          tone: "green",
+                          hidden: !canManage,
+                          onSelect: () => openSetorModal(o.nama),
+                        },
+                        {
+                          label: "Salin Status Kas",
+                          icon: Copy,
+                          onSelect: () =>
+                            copyToClipboard(
+                              `${o.nama} — Setor ${formatRupiah(p.totalSetor)} (${p.persen}%${p.tunggakanRp > 0 ? `, kurang ${formatRupiah(p.tunggakanRp)}` : ", Lunas"})`,
+                              "Status kas disalin!",
+                            ),
+                        },
+                      ],
+                    }))}
                     className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-left transition-colors hover:border-[var(--bd)] hover:bg-[var(--paper-2)]/70 cursor-pointer"
                   >
                     <div className="min-w-0 flex-1">
@@ -1153,13 +1166,11 @@ export function UangKasPage() {
 
         {/* Kiri 70%: Daftar Progres Uang Kas Anggota */}
         <section className="osis-main">
+          <div className="min-[960px]:hidden">{saldoCard}</div>
           {/* Top-Nav Integrated Search & Filter Drawer */}
           <OsisSearchBar
             value={q}
-            onChange={(v) => {
-              setQ(v);
-              setTampilLimit(DEFAULT_LIMIT);
-            }}
+            onChange={setQ}
             placeholder="Cari nama anggota, kelas, atau jabatan..."
             filterTitle="Filter & Urutkan"
             activeFilterCount={
@@ -1185,10 +1196,7 @@ export function UangKasPage() {
                     type="button"
                     className={cn("osis-sb-pill", statusFilter === st.key && "on")}
                     aria-pressed={statusFilter === st.key}
-                    onClick={() => {
-                      setStatusFilter(st.key);
-                      setTampilLimit(DEFAULT_LIMIT);
-                    }}
+                    onClick={() => setStatusFilter(st.key)}
                   >
                     {st.label} ({stats.counts[st.key]})
                   </button>
@@ -1228,10 +1236,7 @@ export function UangKasPage() {
                   <button
                     key={st.key}
                     type="button"
-                    onClick={() => {
-                      setStatusFilter(st.key);
-                      setTampilLimit(DEFAULT_LIMIT);
-                    }}
+                    onClick={() => setStatusFilter(st.key)}
                     className="cursor-pointer"
                   >
                     <Badge
@@ -1269,7 +1274,7 @@ export function UangKasPage() {
             </div>
 
             <span className="tabular text-xs font-extrabold text-[var(--gray)]">
-              {visibleMembers.length} / {filteredMembers.length} anggota
+              {filteredMembers.length} anggota
             </span>
           </div>
 
@@ -1319,7 +1324,7 @@ export function UangKasPage() {
               </div>
             ) : (
               <>
-                {visibleMembers.map((o) => {
+                {filteredMembers.map((o) => {
                   const p = o.prog;
                   const meta = [o.jabatan, o.kelas].filter(Boolean).join(" · ");
                   const progTxt =
@@ -1352,6 +1357,35 @@ export function UangKasPage() {
                       role="button"
                       tabIndex={0}
                       onClick={() => openDetail(o.nama)}
+                      {...bindContextMenu(() => ({
+                        title: o.nama,
+                        subtitle: `${formatRupiah(p.totalSetor)} · ${badgeLabel}`,
+                        badge: `${p.persen}%`,
+                        items: [
+                          {
+                            label: "Lihat Detail & Kalender",
+                            icon: Eye,
+                            tone: "blue",
+                            onSelect: () => openDetail(o.nama),
+                          },
+                          {
+                            label: "Catat Setoran",
+                            icon: Plus,
+                            tone: "green",
+                            hidden: !canManage,
+                            onSelect: () => openSetorModal(o.nama),
+                          },
+                          {
+                            label: "Salin Status Kas",
+                            icon: Copy,
+                            onSelect: () =>
+                              copyToClipboard(
+                                `${o.nama} — Setor ${formatRupiah(p.totalSetor)} (${badgeLabel})`,
+                                "Status kas disalin!",
+                              ),
+                          },
+                        ],
+                      }))}
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -1459,46 +1493,14 @@ export function UangKasPage() {
                     </div>
                   );
                 })}
-
-                {(remaining > 0 || visibleMembers.length > DEFAULT_LIMIT) && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                    {remaining > 0 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setTampilLimit((n) => n + STEP_LIMIT)}
-                      >
-                        Tampilkan Lebih Banyak (+{Math.min(remaining, STEP_LIMIT)})
-                      </Button>
-                    )}
-                    {remaining > STEP_LIMIT && (
-                      <Button
-                        size="sm"
-                        onClick={() => setTampilLimit(filteredMembers.length)}
-                      >
-                        <Layers className="h-3.5 w-3.5" />
-                        Lihat Semua ({filteredMembers.length})
-                      </Button>
-                    )}
-                    {visibleMembers.length > DEFAULT_LIMIT && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setTampilLimit(DEFAULT_LIMIT)}
-                      >
-                        Ringkas ({DEFAULT_LIMIT})
-                      </Button>
-                    )}
-                  </div>
-                )}
               </>
             )}
           </OsisPanel>
         </section>
-      </div>
+      </OsisWorkspace>
 
-      {/* Member Detail Modal */}
-      <Dialog
+      {/* Member Detail Modal (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(detailNama)}
         onOpenChange={(o) => {
           if (!o) {
@@ -1506,41 +1508,37 @@ export function UangKasPage() {
             setSkipMode(false);
           }
         }}
+        title="Detail Uang Kas"
+        subtitle={detailMember?.nama || detailNama || undefined}
+        icon={Coins}
+        iconTone="yellow"
+        size="xl"
       >
-        <DialogContent className="max-w-3xl">
-          {detailNama && detailProg && (() => {
-            const detailStatusBadge =
-              detailProg.statusRingkas === "dimuka"
+        {detailNama && detailProg && (() => {
+          const detailStatusBadge =
+            detailProg.statusRingkas === "dimuka"
+              ? {
+                  variant: "dark" as const,
+                  label: `+${detailProg.dimukaCount} mgg di muka`,
+                }
+              : detailProg.statusRingkas === "cicil"
                 ? {
-                    variant: "dark" as const,
-                    label: `+${detailProg.dimukaCount} mgg di muka`,
+                    variant: "outline" as const,
+                    label: `Cicil · kurang ${formatRupiah(detailProg.tunggakanRp)}`,
                   }
-                : detailProg.statusRingkas === "cicil"
+                : detailProg.statusRingkas === "nunggak"
                   ? {
-                      variant: "outline" as const,
-                      label: `Cicil · kurang ${formatRupiah(detailProg.tunggakanRp)}`,
+                      variant: "default" as const,
+                      label: `Nunggak ${detailProg.tunggakanMinggu} mgg`,
                     }
-                  : detailProg.statusRingkas === "nunggak"
-                    ? {
-                        variant: "default" as const,
-                        label: `Nunggak ${detailProg.tunggakanMinggu} mgg`,
-                      }
-                    : { variant: "green" as const, label: "Lunas ✓" };
+                  : { variant: "green" as const, label: "Lunas ✓" };
 
-            return (
-              <>
-                <DialogHeader className="sr-only">
-                  <DialogTitle>{detailMember?.nama || detailNama}</DialogTitle>
-                  <DialogDescription>
-                    Detail uang kas dan kalender ceklis mingguan{" "}
-                    {detailMember?.nama || detailNama}
-                  </DialogDescription>
-                </DialogHeader>
-
-                <OsisDetailHero
-                  tone="yellow"
-                  chips={
-                    <div className="flex flex-wrap items-center gap-1.5 pr-9">
+          return (
+            <>
+              <OsisDetailHero
+                tone="yellow"
+                chips={
+                  <div className="flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant={detailStatusBadge.variant}
                         className="tabular"
@@ -1972,10 +1970,9 @@ export function UangKasPage() {
                 )}
               </div>
             </>
-            );
-          })()}
-        </DialogContent>
-      </Dialog>
+          );
+        })()}
+      </OsisDetailDialog>
 
       {/* Deposit Bottom Sheet (with searchable picker + quick chips + live FIFO preview) */}
       <OsisSheet

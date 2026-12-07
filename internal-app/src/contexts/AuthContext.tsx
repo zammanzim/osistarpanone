@@ -10,11 +10,12 @@ import {
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { clearQueryCacheStorage } from "@/lib/query-cache";
 import { isNetworkError, supabase } from "@/lib/supabase";
-import type {
-  AngkatanItem,
-  OsisAkses,
-  OsisUser,
-  SimulasiState,
+import {
+  resolveEffectiveHalaman,
+  type AngkatanItem,
+  type OsisAkses,
+  type OsisUser,
+  type SimulasiState,
 } from "@/types/auth";
 
 const KEYS = {
@@ -45,6 +46,7 @@ function writeJson(storage: Storage, key: string, value: unknown) {
 
 export interface AuthContextValue {
   user: OsisUser | null;
+  userAsli: OsisUser | null;
   akses: OsisAkses | null;
   aksesAsli: OsisAkses | null;
   angkatanList: AngkatanItem[];
@@ -72,7 +74,7 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
-  const [user, setUser] = React.useState<OsisUser | null>(() =>
+  const [userAsli, setUserAsli] = React.useState<OsisUser | null>(() =>
     readJson<OsisUser>(localStorage, KEYS.USER),
   );
   const [aksesAsli, setAksesAsli] = React.useState<OsisAkses | null>(() =>
@@ -97,7 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const clearLocal = React.useCallback(() => {
-    setUser(null);
+    setUserAsli(null);
     setAksesAsli(null);
     setSimulasiState(null);
     setSavedAngkatanId(null);
@@ -108,17 +110,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     clearQueryCacheStorage();
   }, []);
 
-  const isSuperAsli = Boolean(user && user.mode === "osis" && aksesAsli?.super);
+  const isSuperAsli = Boolean(
+    userAsli && userAsli.mode === "osis" && aksesAsli?.super,
+  );
 
   const activeSimulasi = React.useMemo(() => {
     if (!simulasi?.aktif || !isSuperAsli) return null;
+    if (simulasi.mode === "user" && !simulasi.target?.id) return null;
     return simulasi;
   }, [simulasi, isSuperAsli]);
+
+  // Profil user efektif (saat mode "user", berganti ke profil target tanpa ganti sesi auth)
+  const user = React.useMemo<OsisUser | null>(() => {
+    if (!userAsli) return null;
+    if (activeSimulasi?.mode === "user" && activeSimulasi.target) {
+      const t = activeSimulasi.target;
+      return {
+        id: t.id,
+        username: t.username,
+        nama: t.nama || t.username,
+        jabatan: t.jabatan || null,
+        foto: t.foto ?? null,
+        bio: t.bio ?? null,
+        angkatan: t.angkatan || null,
+        angkatan_id: t.angkatan_id ?? null,
+        lintas_angkatan: Boolean(t.lintas_angkatan),
+        auth_id: userAsli.auth_id ?? null,
+        auth_email: `osis-${t.id}@osistarpanone.my.id`,
+        mode: "osis",
+      };
+    }
+    return userAsli;
+  }, [userAsli, activeSimulasi]);
 
   // Akses efektif (mempertimbangkan mode simulasi super admin)
   const akses = React.useMemo<OsisAkses | null>(() => {
     if (!aksesAsli) return null;
     if (!activeSimulasi) return aksesAsli;
+
+    if (activeSimulasi.mode === "user" && activeSimulasi.target) {
+      const t = activeSimulasi.target;
+      const mergedHal = resolveEffectiveHalaman(t.halaman || [], t.jabatan);
+      return {
+        halaman: mergedHal,
+        sekbid_id: t.sekbid_id ? Number(t.sekbid_id) : null,
+        sekbid_nama: t.sekbid_nama || null,
+        super: Boolean(t.is_super),
+        angkatan_id: t.angkatan_id ? Number(t.angkatan_id) : null,
+        angkatan: t.angkatan || "",
+        lintas_angkatan: Boolean(t.lintas_angkatan || t.is_super),
+      };
+    }
+
     const isCustom = activeSimulasi.mode === "custom";
     const sbId =
       isCustom && activeSimulasi.sekbid_id
@@ -228,7 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         lintas_angkatan: freshAkses.lintas_angkatan,
       };
 
-      setUser(merged);
+      setUserAsli(merged);
       setAksesAsli(freshAkses);
       writeJson(localStorage, KEYS.USER, merged);
       writeJson(localStorage, KEYS.AKSES, freshAkses);
@@ -279,7 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         queryClient.clear();
       }
 
-      setUser(nextUser);
+      setUserAsli(nextUser);
       setAksesAsli(nextAkses);
       writeJson(localStorage, KEYS.USER, nextUser);
       writeJson(localStorage, KEYS.AKSES, nextAkses);
@@ -299,14 +342,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = React.useCallback(async () => {
-    const currentUser = user;
+    const currentUser = userAsli;
     if (currentUser) {
       void aktivitasCatat("logout", "Internal OSIS", "", currentUser);
     }
     clearLocal();
     queryClient.clear();
     await supabase.auth.signOut().catch(() => {});
-  }, [user, clearLocal, queryClient]);
+  }, [userAsli, clearLocal, queryClient]);
 
   const setAngkatanAktif = React.useCallback(
     (id: number | null) => {
@@ -331,18 +374,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!sim || !sim.aktif) {
         setSimulasiState(null);
         writeJson(sessionStorage, KEYS.SIMULASI, null);
+        void queryClient.invalidateQueries();
         return;
       }
       setSimulasiState(sim);
       writeJson(sessionStorage, KEYS.SIMULASI, sim);
+      void queryClient.invalidateQueries();
     },
-    [isSuperAsli],
+    [isSuperAsli, queryClient],
   );
 
   const clearSimulasi = React.useCallback(() => {
     setSimulasiState(null);
     writeJson(sessionStorage, KEYS.SIMULASI, null);
-  }, []);
+    void queryClient.invalidateQueries();
+  }, [queryClient]);
 
   const bisa = React.useCallback(
     (halaman: string): boolean => {
@@ -365,6 +411,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const value = React.useMemo<AuthContextValue>(
     () => ({
       user,
+      userAsli,
       akses,
       aksesAsli,
       angkatanList,
@@ -388,6 +435,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }),
     [
       user,
+      userAsli,
       akses,
       aksesAsli,
       angkatanList,

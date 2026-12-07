@@ -439,17 +439,31 @@ const UangKas = {
   },
 
   async fetchSetoranLive() {
-    const { data, error } = await DbScope.queryAngkatan((angId) => {
-      let q = supa
-        .from("osis_uang_kas_setoran")
-        .select("id, nama, tanggal, nominal, catatan, created_by, pengunggah, created_at, updated_at" + (angId ? ", angkatan_id" : ""))
-        .order("tanggal", { ascending: false })
-        .order("id", { ascending: false });
-      if (angId) q = q.eq("angkatan_id", angId);
-      return q;
-    });
-    if (error) throw error;
-    return data || [];
+    const batchSize = 1000;
+    const semua = [];
+    const seen = new Set();
+    for (let guard = 0; guard < 20; guard++) {
+      const off = guard * batchSize;
+      const { data, error } = await DbScope.queryAngkatan((angId) => {
+        let q = supa
+          .from("osis_uang_kas_setoran")
+          .select("id, nama, tanggal, nominal, catatan, created_by, pengunggah, created_at, updated_at" + (angId ? ", angkatan_id" : ""))
+          .order("tanggal", { ascending: false })
+          .order("id", { ascending: false })
+          .range(off, off + batchSize - 1);
+        if (angId) q = q.eq("angkatan_id", angId);
+        return q;
+      });
+      if (error) throw error;
+      const part = data || [];
+      for (const r of part) {
+        if (seen.has(r.id)) continue;
+        seen.add(r.id);
+        semua.push(r);
+      }
+      if (part.length < batchSize) break;
+    }
+    return semua;
   },
 
   async muat() {
@@ -1531,6 +1545,7 @@ const UangKas = {
       }
       Cache.del(UangKas.angKey("set"));
       Cache.del("kas");
+      Cache.del("kas_ringkas");
       UangKas.tutupSetor();
       await UangKas.muat();
     } catch (err) {
@@ -1558,6 +1573,7 @@ const UangKas = {
       cekOk(data);
       Cache.del(UangKas.angKey("set"));
       Cache.del("kas");
+      Cache.del("kas_ringkas");
       showToast("Setoran dihapus dari Uang Kas & Keuangan.", "success");
       try { catatAksi("hapus_uang_kas", (item.nama || "") + " " + UangKas.rp(item.nominal)); } catch {}
       await UangKas.muat();

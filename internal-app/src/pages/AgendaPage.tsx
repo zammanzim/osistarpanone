@@ -1,6 +1,11 @@
 import * as React from "react";
 import { useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   AlignLeft,
   Calendar,
@@ -13,8 +18,10 @@ import {
   ChevronsDown,
   Clock,
   CloudUpload,
+  Copy,
   Crown,
   Eraser,
+  Eye,
   FileSignature,
   FilterX,
   Flag,
@@ -63,30 +70,33 @@ import {
 } from "@/api/agenda";
 import { fetchSekbidList, tautkanKalenderAgenda } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { getFoto, getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
-import { OsisDetailHero, OsisHero, OsisKvTile } from "@/components/osis/OsisKit";
+import {
+  OsisDetailHero,
+  OsisHero,
+  OsisKvTile,
+  OsisWorkspace,
+  type OsisMobileTab,
+} from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 const VIEW_STORAGE_KEY = "agenda_view_mode";
+const AGENDA_PAGE_SIZE = 24;
 
 function localTodayYmd(): string {
   const t = new Date();
@@ -165,6 +175,7 @@ export function AgendaPage() {
   const bolehTambah = bisaGlobal || Boolean(sekbidSaya);
 
   const [filterSekbid, setFilterSekbid] = React.useState<number | null>(null);
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [filterNama, setFilterNama] = React.useState<string>("");
   const [filterQ, setFilterQ] = React.useState("");
   const [filterFoto, setFilterFoto] = React.useState(false);
@@ -175,7 +186,6 @@ export function AgendaPage() {
       return "grid";
     }
   });
-  const [limit, setLimit] = React.useState(24);
   const [openKebabId, setOpenKebabId] = React.useState<number | null>(null);
 
   const [detailItem, setDetailItem] = React.useState<AgendaRow | null>(null);
@@ -239,23 +249,21 @@ export function AgendaPage() {
     queryFn: () => fetchNamaPengurusList(angkatanAktif),
   });
 
-  const agendaQuery = useQuery({
-    queryKey: [
-      "agenda",
-      "list",
-      angkatanAktif,
-      filterSekbid,
-      filterNama,
-      limit,
-    ],
-    queryFn: () =>
+  const agendaQuery = useInfiniteQuery({
+    queryKey: ["agenda", "list", angkatanAktif, filterSekbid, filterNama],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchAgendaList({
         sekbidId: filterSekbid,
         nama: filterNama || null,
         angkatanId: angkatanAktif,
-        limit,
-        offset: 0,
+        limit: AGENDA_PAGE_SIZE,
+        offset: pageParam,
       }),
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.length < AGENDA_PAGE_SIZE) return undefined;
+      return allPages.reduce((sum, page) => sum + page.length, 0);
+    },
   });
 
   const ringkasQuery = useQuery({
@@ -279,7 +287,20 @@ export function AgendaPage() {
 
   const sekbidList = sekbidQuery.data || [];
   const namaList = namaQuery.data || [];
-  const rows = agendaQuery.data || [];
+  const rows = React.useMemo(() => {
+    const pages = agendaQuery.data?.pages;
+    if (!pages || pages.length === 0) return [];
+    const seen = new Set<number>();
+    const out: AgendaRow[] = [];
+    for (const page of pages) {
+      for (const item of page) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        out.push(item);
+      }
+    }
+    return out;
+  }, [agendaQuery.data]);
   const ringkas = ringkasQuery.data || null;
 
   // Grup daftar pengunggah per angkatan, urut angkatan terbaru di atas (paritas agenda.js)
@@ -503,7 +524,6 @@ export function AgendaPage() {
 
   function handleSelectSekbid(sid: number | null) {
     setFilterSekbid(sid);
-    setLimit(24);
     if (sid && filterNama) {
       const hit = namaList.find((x) => x.nama === filterNama);
       if (hit?.sekbid_id && hit.sekbid_id !== sid) {
@@ -514,7 +534,6 @@ export function AgendaPage() {
 
   function handleSelectNama(nama: string) {
     setFilterNama(nama);
-    setLimit(24);
     if (!nama) {
       return;
     }
@@ -529,7 +548,6 @@ export function AgendaPage() {
     setFilterNama("");
     setFilterQ("");
     setFilterFoto(false);
-    setLimit(24);
   }
 
   function resetLocalFilters() {
@@ -689,7 +707,23 @@ export function AgendaPage() {
   const activePanelFilterCount =
     (filterSekbid ? 1 : 0) + (filterNama ? 1 : 0) + (filterFoto ? 1 : 0);
   const adaFilterAktif = activePanelFilterCount > 0 || Boolean(qNorm);
-  const habis = rows.length < limit;
+  const hasLocalFilter = Boolean(qNorm || filterFoto);
+  const habis = !agendaQuery.hasNextPage;
+
+  const loadMoreSentinelRef = useAutoLoadMore({
+    enabled:
+      Boolean(agendaQuery.hasNextPage) &&
+      !agendaQuery.isPending &&
+      !agendaQuery.isFetchingNextPage &&
+      !agendaQuery.isFetchNextPageError &&
+      visibleRows.length > 0,
+    requireScrolled: hasLocalFilter,
+    onLoadMore: () => {
+      if (agendaQuery.hasNextPage && !agendaQuery.isFetchingNextPage) {
+        void agendaQuery.fetchNextPage();
+      }
+    },
+  });
   const blnLbl = React.useMemo(
     () =>
       new Date().toLocaleDateString("id-ID", {
@@ -799,7 +833,12 @@ export function AgendaPage() {
       />
 
       {/* Workspace 2-Kolom 70% Kiri (Data) / 30% Kanan (Stat + Rail Sekbid) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Timeline"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         {/* SIDEBAR KANAN (di mobile muncul paling atas) */}
         <aside className="osis-side">
           {/* 4 Stat Card dari RPC sekbid_agenda_ringkas */}
@@ -866,7 +905,10 @@ export function AgendaPage() {
             <div className="sekbid-rail">
               <button
                 type="button"
-                onClick={() => handleSelectSekbid(null)}
+                onClick={() => {
+                  handleSelectSekbid(null);
+                  setMobileTab("main");
+                }}
                 className={cn("sekbid-rail-btn", filterSekbid === null && "active")}
               >
                 <span className="sekbid-rail-ico">
@@ -887,7 +929,10 @@ export function AgendaPage() {
                     key={s.id}
                     type="button"
                     title={s.nama}
-                    onClick={() => handleSelectSekbid(active ? null : s.id)}
+                    onClick={() => {
+                      handleSelectSekbid(active ? null : s.id);
+                      setMobileTab("main");
+                    }}
                     className={cn("sekbid-rail-btn", active && "active")}
                   >
                     <span className="sekbid-rail-ico">
@@ -1003,7 +1048,7 @@ export function AgendaPage() {
               viewMode === "list" ? "agenda-list-compact" : "agenda-list-grid",
             )}
           >
-            {agendaQuery.isLoading ? (
+            {agendaQuery.isPending ? (
               <div className="space-y-4">
                 {[0, 1].map((g) => (
                   <div key={g} className="agenda-hari">
@@ -1030,6 +1075,23 @@ export function AgendaPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            ) : agendaQuery.isError && rows.length === 0 ? (
+              <div className="agenda-empty-card">
+                <CalendarX className="h-7 w-7 text-[var(--red)]" strokeWidth={2.3} />
+                <b className="text-[0.95rem] font-black">Gagal memuat agenda</b>
+                <p className="max-w-[420px] text-[0.8rem] font-semibold text-[var(--gray)]">
+                  Cek koneksi internetmu lalu coba muat ulang.
+                </p>
+                <div className="mt-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void agendaQuery.refetch()}
+                  >
+                    Coba Lagi
+                  </Button>
+                </div>
               </div>
             ) : dayGroups.length === 0 ? (
               isEditingOpen ? (
@@ -1133,6 +1195,40 @@ export function AgendaPage() {
                           <article
                             key={a.id}
                             onClick={() => openDetail(a, 0)}
+                            {...bindContextMenu(() => ({
+                              title: a.judul || "Agenda OSIS",
+                              subtitle: `${sbNama}${lok ? ` · ${lok}` : ""}`,
+                              badge: "Agenda",
+                              items: [
+                                {
+                                  label: "Lihat Detail",
+                                  icon: Eye,
+                                  tone: "blue",
+                                  onSelect: () => openDetail(a, 0),
+                                },
+                                {
+                                  label: "Salin Judul",
+                                  icon: Copy,
+                                  onSelect: () =>
+                                    copyToClipboard(a.judul || "", "Judul agenda disalin!"),
+                                },
+                                { type: "separator" },
+                                {
+                                  label: "Edit Agenda",
+                                  icon: Pencil,
+                                  tone: "yellow",
+                                  hidden: !kendali,
+                                  onSelect: () => openEdit(a),
+                                },
+                                {
+                                  label: "Hapus Agenda",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !kendali,
+                                  onSelect: () => setDeleteTarget(a),
+                                },
+                              ],
+                            }))}
                             title="Klik untuk lihat detail"
                             className={cn(
                               "agenda-card",
@@ -1282,12 +1378,38 @@ export function AgendaPage() {
               })
             )}
 
-            {/* Footer Paging */}
-            {!agendaQuery.isLoading &&
+            {/* Footer Paging + Auto-Load Sentinel */}
+            {!agendaQuery.isPending &&
               (visibleRows.length > 0 ||
-                ((qNorm || filterFoto) && !habis && rows.length > 0)) && (
-                <div className="flex flex-col items-center gap-2 pt-2 pb-1">
-                  {habis ? (
+                (hasLocalFilter && !habis && rows.length > 0)) && (
+                <div
+                  ref={loadMoreSentinelRef}
+                  className="flex flex-col items-center gap-2 pt-3 pb-2"
+                >
+                  {agendaQuery.isFetchingNextPage ? (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2px_2px_0_var(--sh)]"
+                    >
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--red)]" />
+                      <span>Memuat agenda berikutnya...</span>
+                    </div>
+                  ) : agendaQuery.isFetchNextPageError ? (
+                    <div className="flex flex-col items-center gap-1.5">
+                      <small className="text-xs font-bold text-[var(--red)]">
+                        Gagal memuat batch berikutnya.
+                      </small>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void agendaQuery.fetchNextPage()}
+                      >
+                        <ChevronsDown className="h-3.5 w-3.5" />
+                        Coba muat lagi
+                      </Button>
+                    </div>
+                  ) : habis ? (
                     <small className="text-xs font-bold text-[var(--gray)]">
                       — Semua agenda sudah dimuat —
                     </small>
@@ -1295,14 +1417,9 @@ export function AgendaPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={agendaQuery.isFetching}
-                      onClick={() => setLimit((n) => n + 24)}
+                      onClick={() => void agendaQuery.fetchNextPage()}
                     >
-                      {agendaQuery.isFetching ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <ChevronsDown className="h-3.5 w-3.5" />
-                      )}
+                      <ChevronsDown className="h-3.5 w-3.5" />
                       Muat lagi
                     </Button>
                   )}
@@ -1310,42 +1427,44 @@ export function AgendaPage() {
               )}
           </div>
         </section>
-      </div>
+      </OsisWorkspace>
 
-      {/* Modal Detail Agenda 1:1 (osis-det-* + agenda-detail-stage) */}
-      <Dialog
+      {/* Modal Detail Agenda (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(detailItem)}
         onOpenChange={(o) => !o && setDetailItem(null)}
-      >
-        <DialogContent className="max-w-[580px]" raw>
-          {detailItem && (
+        title="Detail Agenda"
+        subtitle={detailItem?.judul || undefined}
+        icon={Calendar}
+        iconTone="red"
+        size="md"
+        footer={
+          detailItem && bisaKendali(detailItem.sekbid_id) ? (
             <>
-              {/* Pinned Header Modal Detail */}
-              <div className="shrink-0 flex items-center justify-between gap-3 border-b-2 border-dashed border-[var(--line)] px-4 pt-4 pb-3 sm:px-5 sm:pt-5">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--tone-red-bg)] text-[var(--tone-red-fg)] shadow-[2px_2px_0_var(--sh)]">
-                    <Calendar className="h-4 w-4" strokeWidth={2.5} />
-                  </span>
-                  <DialogTitle className="truncate text-base font-black tracking-tight">
-                    Detail Agenda
-                  </DialogTitle>
-                  <DialogDescription className="sr-only">
-                    Rincian kegiatan, lokasi, pengunggah, dan dokumentasi foto agenda OSIS.
-                  </DialogDescription>
-                </div>
-                <DialogClose
-                  aria-label="Tutup"
-                  title="Tutup"
-                  className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--red)] hover:text-white active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer"
-                >
-                  <X className="h-4 w-4" strokeWidth={2.5} />
-                </DialogClose>
-              </div>
-
-              {/* Scrollable Body Detail */}
-              <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-3.5 sm:px-5 sm:py-4 space-y-3.5">
-                {/* Detail Hero */}
-                <OsisDetailHero
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => openEdit(detailItem)}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setDeleteTarget(detailItem)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Hapus
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        {detailItem && (
+          <>
+            {/* Detail Hero */}
+            <OsisDetailHero
                   chips={
                     <>
                       {(() => {
@@ -1544,44 +1663,9 @@ export function AgendaPage() {
                     )}
                   </div>
                 )}
-              </div>
-
-              {/* Pinned Footer Modal Detail */}
-              <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[var(--line)] bg-[var(--surface)] px-4 py-3 sm:px-5">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setDetailItem(null)}
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Tutup
-                </Button>
-
-                {bisaKendali(detailItem.sekbid_id) && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEdit(detailItem)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeleteTarget(detailItem)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      Hapus
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </OsisDetailDialog>
 
       {/* Form Bottom Sheet 1:1 (2-Kolom .osis-fcols + .osis-fsec) */}
       <OsisSheet

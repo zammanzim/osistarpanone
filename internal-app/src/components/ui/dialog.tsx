@@ -39,7 +39,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       onPointerDownOutside={(e) => {
         const tgt = e.target as Element | null;
-        if (tgt?.closest?.("[data-osis-dp-portal], [data-osis-dd-portal]")) {
+        if (tgt?.closest?.("[data-osis-ctx-menu], [data-osis-dp-portal], [data-osis-dd-portal]")) {
           e.preventDefault();
           return;
         }
@@ -47,7 +47,7 @@ const DialogContent = React.forwardRef<
       }}
       onInteractOutside={(e) => {
         const tgt = e.target as Element | null;
-        if (tgt?.closest?.("[data-osis-dp-portal], [data-osis-dd-portal]")) {
+        if (tgt?.closest?.("[data-osis-ctx-menu], [data-osis-dp-portal], [data-osis-dd-portal]")) {
           e.preventDefault();
           return;
         }

@@ -361,34 +361,6 @@ export function SuperAdminNotifikasiPage() {
         kicker="SUPER ADMIN · WEB PUSH VAPID"
         title="Kirim Notifikasi Broadcast"
         subtitle="Kirim pemberitahuan langsung ke HP pengurus atau publik lewat Cloudflare Worker Web Push — muncul walau aplikasi ditutup."
-        meta={
-          <>
-            <Badge
-              variant={
-                statusQuery.isLoading
-                  ? "outline"
-                  : serverHealthy
-                    ? "green"
-                    : "default"
-              }
-            >
-              <Activity className="h-3 w-3" />
-              <span>
-                {statusQuery.isLoading
-                  ? "Cek Server..."
-                  : serverHealthy
-                    ? "Server Push Siap"
-                    : "Perlu Cek VAPID"}
-              </span>
-            </Badge>
-            {typeof sub.total === "number" && (
-              <Badge variant="yellow" className="tabular">
-                <Smartphone className="h-3 w-3" />
-                <span>{sub.total} HP Terdaftar</span>
-              </Badge>
-            )}
-          </>
-        }
       />
 
       {/* Split Workspace 70/30 */}

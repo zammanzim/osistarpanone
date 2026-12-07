@@ -14,13 +14,7 @@ import {
   type OsisVisitorRow,
 } from "@/api/visitor";
 import { cn } from "@/lib/utils";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 
 interface VisitorPopupProps {
   open: boolean;
@@ -84,17 +78,16 @@ export function VisitorPopup({
   const list = tab === "total" ? rowsSemua : rowsHari;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[440px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base font-black uppercase tracking-tight">
-            <Eye className="h-4 w-4 text-[var(--red)]" />
-            <span>Pengunjung</span>
-          </DialogTitle>
-          <DialogDescription className="sr-only">
-            Statistik perangkat pengurus yang mengakses dashboard OSIS.
-          </DialogDescription>
-        </DialogHeader>
+    <OsisDetailDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Pengunjung"
+      subtitle="Statistik perangkat pengurus"
+      icon={Eye}
+      iconTone="red"
+      size="sm"
+      hideFooter
+    >
 
         {/* 2 Kartu Stat: Hari Ini (Kuning) + Total (Putih) */}
         <div className="grid grid-cols-2 gap-2.5">
@@ -214,7 +207,6 @@ export function VisitorPopup({
           <Info className="h-3.5 w-3.5 text-[var(--red)]" />
           <span>Satu perangkat dihitung 1x per hari.</span>
         </p>
-      </DialogContent>
-    </Dialog>
+    </OsisDetailDialog>
   );
 }

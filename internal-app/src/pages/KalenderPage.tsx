@@ -10,12 +10,15 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   ExternalLink,
+  Eye,
   Flag,
   Hourglass,
   Images,
   List,
   Loader2,
+  LocateFixed,
   MapPin,
   Pencil,
   Plus,
@@ -26,7 +29,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { fetchAgendaList, normalizeAgendaFotos } from "@/api/agenda";
+import { fetchAgendaRange, normalizeAgendaFotos } from "@/api/agenda";
 import {
   createKalender,
   deleteKalender,
@@ -52,19 +55,14 @@ import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { CalendarGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -162,6 +160,7 @@ export function KalenderPage() {
     useAuth();
 
   const today = React.useMemo(() => toYmd(new Date()), []);
+  const todayMs = React.useMemo(() => fromYmd(today).getTime(), [today]);
   const initialDate = React.useMemo(() => {
     const pTgl = searchParams.get("tgl");
     if (pTgl && /^\d{4}-\d{2}-\d{2}$/.test(pTgl)) return fromYmd(pTgl);
@@ -222,9 +221,43 @@ export function KalenderPage() {
     queryFn: () => fetchProgramList(angkatanAktif),
   });
 
+  // Build Month Calendar cells (42 cells / 6 weeks) — dipakai grid & rentang fetch agenda
+  const monthCells = React.useMemo(() => {
+    const first = new Date(tahunAktif, bulanAktif, 1, 12, 0, 0);
+    const startWeekday = first.getDay();
+    const start = new Date(tahunAktif, bulanAktif, 1 - startWeekday, 12, 0, 0);
+    const cells: Array<{ ymd: string; day: number; inMonth: boolean }> = [];
+    for (let i = 0; i < 42; i++) {
+      const cur = new Date(start);
+      cur.setDate(start.getDate() + i);
+      cells.push({
+        ymd: toYmd(cur),
+        day: cur.getDate(),
+        inMonth: cur.getMonth() === bulanAktif,
+      });
+    }
+    return cells;
+  }, [tahunAktif, bulanAktif]);
+
+  const agendaStart = monthCells[0]?.ymd || "";
+  const agendaEnd = monthCells[monthCells.length - 1]?.ymd || "";
+
   const agendaQuery = useQuery({
-    queryKey: ["agenda", "kalender-feed", angkatanAktif],
-    queryFn: () => fetchAgendaList({ angkatanId: angkatanAktif, limit: 120 }),
+    queryKey: [
+      "agenda",
+      "kalender-feed",
+      angkatanAktif,
+      agendaStart,
+      agendaEnd,
+    ],
+    queryFn: () =>
+      fetchAgendaRange({
+        angkatanId: angkatanAktif,
+        tglMulai: agendaStart,
+        tglSelesai: agendaEnd,
+      }),
+    enabled: Boolean(agendaStart && agendaEnd),
+    placeholderData: (prev) => prev,
   });
 
   const sekbidList = sekbidQuery.data || [];
@@ -432,28 +465,31 @@ export function KalenderPage() {
     [filteredEntries],
   );
 
-  // Build Month Calendar cells (42 cells / 6 weeks)
-  const monthCells = React.useMemo(() => {
-    const first = new Date(tahunAktif, bulanAktif, 1, 12, 0, 0);
-    const startWeekday = first.getDay();
-    const start = new Date(tahunAktif, bulanAktif, 1 - startWeekday, 12, 0, 0);
-    const cells: Array<{ ymd: string; day: number; inMonth: boolean }> = [];
-    for (let i = 0; i < 42; i++) {
-      const cur = new Date(start);
-      cur.setDate(start.getDate() + i);
-      cells.push({
-        ymd: toYmd(cur),
-        day: cur.getDate(),
-        inMonth: cur.getMonth() === bulanAktif,
-      });
-    }
-    return cells;
-  }, [tahunAktif, bulanAktif]);
-
   const selectedDayEntries = React.useMemo(
     () => entriesForDate(tglPilih),
     [entriesForDate, tglPilih],
   );
+
+  // Jumlah entri khusus per sekbid (bulan aktif saat mode bulan, atau total saat mode daftar)
+  const sekbidCountMap = React.useMemo(() => {
+    const map = new Map<number, number>();
+    const lastDay = new Date(tahunAktif, bulanAktif + 1, 0).getDate();
+    const ym = `${tahunAktif}-${String(bulanAktif + 1).padStart(2, "0")}`;
+    const mStart = `${ym}-01`;
+    const mEnd = `${ym}-${String(lastDay).padStart(2, "0")}`;
+
+    for (const it of allEntries) {
+      if (!it.sekbidId) continue;
+      if (sumberFilter && it.sumber !== sumberFilter) continue;
+      if (kategoriFilter && it.kategori !== kategoriFilter) continue;
+      if (viewMode === "month" && (it.mulai > mEnd || it.selesaiTgl < mStart)) {
+        continue;
+      }
+      const sid = Number(it.sekbidId);
+      map.set(sid, (map.get(sid) || 0) + 1);
+    }
+    return map;
+  }, [allEntries, tahunAktif, bulanAktif, viewMode, sumberFilter, kategoriFilter]);
 
   const monthLabel = React.useMemo(
     () =>
@@ -671,7 +707,33 @@ export function KalenderPage() {
     });
   }
 
+  const [monthSlide, setMonthSlide] = React.useState<"next" | "prev" | null>(
+    null,
+  );
+  const [swipeX, setSwipeX] = React.useState(0);
+  const [isSwiping, setIsSwiping] = React.useState(false);
+
+  const calSwipeRef = React.useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    startTs: number;
+    axis: "none" | "x" | "y";
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    startTs: 0,
+    axis: "none",
+  });
+  const suppressCalClickRef = React.useRef(false);
+
   function shiftMonth(delta: number) {
+    setMonthSlide(delta > 0 ? "next" : "prev");
     const next = new Date(tahunAktif, bulanAktif + delta, 1, 12, 0, 0);
     setTahunAktif(next.getFullYear());
     setBulanAktif(next.getMonth());
@@ -679,9 +741,103 @@ export function KalenderPage() {
 
   function goToday() {
     const now = new Date();
+    const curVal = tahunAktif * 12 + bulanAktif;
+    const nowVal = now.getFullYear() * 12 + now.getMonth();
+    if (nowVal !== curVal) {
+      setMonthSlide(nowVal > curVal ? "next" : "prev");
+    }
     setTahunAktif(now.getFullYear());
     setBulanAktif(now.getMonth());
     handleSelectDate(toYmd(now), false);
+  }
+
+  function onCalPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    calSwipeRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      startTs: performance.now(),
+      axis: "none",
+    };
+  }
+
+  function onCalPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const st = calSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    st.lastX = e.clientX;
+
+    if (st.axis === "none") {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        st.axis = "x";
+        suppressCalClickRef.current = true;
+        setIsSwiping(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Abaikan jika browser menolak pointer capture
+        }
+      } else {
+        st.axis = "y";
+        st.active = false;
+        return;
+      }
+    }
+
+    if (st.axis === "x") {
+      const clamped = Math.max(-110, Math.min(110, dx * 0.72));
+      setSwipeX(clamped);
+    }
+  }
+
+  function finishCalSwipe(
+    e: React.PointerEvent<HTMLDivElement>,
+    cancelled = false,
+  ) {
+    const st = calSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const wasX = st.axis === "x";
+    const dx = (e.clientX || st.lastX) - st.startX;
+    const dt = Math.max(1, performance.now() - st.startTs);
+    const vx = Math.abs(dx) / dt;
+
+    st.active = false;
+    st.axis = "none";
+
+    if (wasX) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Abaikan
+      }
+      setIsSwiping(false);
+      setSwipeX(0);
+
+      if (
+        !cancelled &&
+        (Math.abs(dx) >= 48 || (Math.abs(dx) >= 24 && vx >= 0.35))
+      ) {
+        shiftMonth(dx < 0 ? 1 : -1);
+      }
+
+      window.setTimeout(() => {
+        suppressCalClickRef.current = false;
+      }, 90);
+    }
+  }
+
+  function onCalClickCapture(e: React.MouseEvent<HTMLDivElement>) {
+    if (suppressCalClickRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }
 
   const entryPillColor = (sumber: UnifiedEntry["sumber"], selesai: boolean) => {
@@ -697,6 +853,73 @@ export function KalenderPage() {
     return "bg-[var(--green-bg)] text-[var(--green)] border-[var(--green)]";
   };
 
+  const entryDotColor = (it: UnifiedEntry, diffDays: number) => {
+    if (it.selesai && it.sumber === "kalender") return "bg-[var(--green)]";
+    if (
+      (it.sumber === "bulanan" || it.sumber === "tahunan") &&
+      !it.selesai &&
+      diffDays >= 0 &&
+      diffDays <= 7
+    ) {
+      return "bg-[var(--red)]";
+    }
+    if (it.sumber === "kalender" && !it.selesai) {
+      if (
+        it.kategori === "rapat" ||
+        it.kategori === "deadline" ||
+        (diffDays >= 0 && diffDays <= 3)
+      ) {
+        return "bg-[var(--red)]";
+      }
+      return "bg-[var(--tone-amber-fg)]";
+    }
+    if (it.sumber === "bulanan" || it.sumber === "tahunan") {
+      return "bg-[var(--tone-blue-fg)]";
+    }
+    return "bg-[var(--green)]";
+  };
+
+  type DayTone = "none" | "urgent" | "proker" | "jadwal" | "done";
+
+  const getDayVisual = (
+    ymd: string,
+    items: UnifiedEntry[],
+  ): { tone: DayTone; pulse: boolean; diffDays: number } => {
+    const diffDays = Math.round((fromYmd(ymd).getTime() - todayMs) / 86_400_000);
+    if (items.length === 0) return { tone: "none", pulse: false, diffDays };
+
+    const isNearWeek = diffDays >= 0 && diffDays <= 7;
+    const isNear3 = diffDays >= 0 && diffDays <= 3;
+
+    const hasUrgent = items.some(
+      (it) =>
+        (!it.selesai &&
+          it.sumber === "kalender" &&
+          (it.kategori === "rapat" || it.kategori === "deadline" || isNear3)) ||
+        (!it.selesai &&
+          (it.sumber === "bulanan" || it.sumber === "tahunan") &&
+          isNearWeek),
+    );
+    if (hasUrgent) {
+      return { tone: "urgent", pulse: diffDays >= 0 && diffDays <= 7, diffDays };
+    }
+
+    if (
+      items.some(
+        (it) =>
+          (it.sumber === "bulanan" || it.sumber === "tahunan") && !it.selesai,
+      )
+    ) {
+      return { tone: "proker", pulse: false, diffDays };
+    }
+
+    if (items.some((it) => it.sumber === "kalender" && !it.selesai)) {
+      return { tone: "jadwal", pulse: false, diffDays };
+    }
+
+    return { tone: "done", pulse: false, diffDays };
+  };
+
   const isLoading = kalenderQuery.isLoading || sekbidQuery.isLoading;
 
   return (
@@ -708,13 +931,6 @@ export function KalenderPage() {
         kicker="JADWAL & PENGINGAT"
         title="Kalender Internal OSIS"
         subtitle="Gabungan jadwal & pengingat internal, program kerja bulanan/tahunan, dan dokumentasi agenda sekbid."
-        meta={
-          <>
-            <Badge variant="default">{jadwalList.length} Jadwal</Badge>
-            <Badge variant="secondary">{programList.length} Program</Badge>
-            <Badge variant="green">{agendaList.length} Agenda</Badge>
-          </>
-        }
       />
 
       <OsisFab
@@ -781,83 +997,126 @@ export function KalenderPage() {
       {/* Workspace 2-Kolom 70% Kiri (Papan Kalender/Daftar) / 30% Kanan (Panel Tanggal Terpilih) */}
       <div className="osis-cols osis-mobile-main-first">
         <section className="osis-main">
-          {/* Lingkup Global vs Sekbid Bar + View Toggle */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-0.5 shadow-[2.5px_2.5px_0_var(--sh)]">
-              <button
-                type="button"
-                onClick={() => setModeManual("global")}
-                className={cn(
-                  "rounded-full px-3.5 py-1 text-xs font-black transition-all cursor-pointer",
-                  modeLingkup === "global"
-                    ? "bg-[var(--yellow)] text-[var(--on-yellow)] outline-2 outline-[var(--bd)]"
-                    : "text-[var(--gray)] hover:text-[var(--ink)]",
-                )}
-              >
-                Global OSIS
-              </button>
-              {(isBphAtauSuper || sekbidSaya) && (
+          {/* Lingkup Global vs Sekbid Bar (Baris 1 dikunci) + Strip Chip Sekbid (Baris 2) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex min-w-0 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-0.5 shadow-[2.5px_2.5px_0_var(--sh)]">
                 <button
                   type="button"
-                  onClick={() => setModeManual("sekbid")}
+                  onClick={() => setModeManual("global")}
                   className={cn(
-                    "rounded-full px-3.5 py-1 text-xs font-black transition-all cursor-pointer",
-                    modeLingkup === "sekbid"
+                    "whitespace-nowrap rounded-full px-3.5 py-1 text-xs font-black transition-all cursor-pointer",
+                    modeLingkup === "global"
                       ? "bg-[var(--yellow)] text-[var(--on-yellow)] outline-2 outline-[var(--bd)]"
                       : "text-[var(--gray)] hover:text-[var(--ink)]",
                   )}
                 >
-                  {isBphAtauSuper ? "Per Sekbid" : namaSekbid(sekbidSaya)}
+                  Global OSIS
                 </button>
-              )}
-            </div>
-
-            {isBphAtauSuper && modeLingkup === "sekbid" && sekbidList.length > 0 && (
-              <div className="w-48">
-                <Select
-                  value={activeSekbidTarget ? String(activeSekbidTarget) : ""}
-                  onValueChange={(v) => setSekbidPickId(Number(v))}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder="Pilih Sekbid" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sekbidList.map((s) => (
-                      <SelectItem key={s.id} value={String(s.id)}>
-                        {s.nama}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {(isBphAtauSuper || sekbidSaya) && (
+                  <button
+                    type="button"
+                    onClick={() => setModeManual("sekbid")}
+                    className={cn(
+                      "truncate max-w-[155px] sm:max-w-none rounded-full px-3.5 py-1 text-xs font-black transition-all cursor-pointer",
+                      modeLingkup === "sekbid"
+                        ? "bg-[var(--yellow)] text-[var(--on-yellow)] outline-2 outline-[var(--bd)]"
+                        : "text-[var(--gray)] hover:text-[var(--ink)]",
+                    )}
+                  >
+                    {isBphAtauSuper ? "Per Sekbid" : namaSekbid(sekbidSaya)}
+                  </button>
+                )}
               </div>
-            )}
 
-            <div className="agenda-view-toggle ml-auto" role="group" aria-label="Mode tampilan kalender">
-              <button
-                type="button"
-                className={cn("agenda-view-btn", viewMode === "month" && "active")}
-                onClick={() => setViewMode("month")}
-                title="Tampilan Bulan"
+              <div
+                className="agenda-view-toggle shrink-0"
+                role="group"
+                aria-label="Mode tampilan kalender"
               >
-                <CalendarIcon className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                className={cn("agenda-view-btn", viewMode === "list" && "active")}
-                onClick={() => setViewMode("list")}
-                title="Tampilan Daftar"
-              >
-                <List className="h-4 w-4" />
-              </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "agenda-view-btn",
+                    viewMode === "month" && "active",
+                  )}
+                  onClick={() => setViewMode("month")}
+                  title="Tampilan Bulan"
+                >
+                  <CalendarIcon className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  className={cn(
+                    "agenda-view-btn",
+                    viewMode === "list" && "active",
+                  )}
+                  onClick={() => setViewMode("list")}
+                  title="Tampilan Daftar"
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
             </div>
+
+            {isBphAtauSuper &&
+              modeLingkup === "sekbid" &&
+              sekbidList.length > 0 && (
+                <div
+                  role="tablist"
+                  aria-label="Pilih Sekbid"
+                  className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pt-0.5 pb-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible"
+                >
+                  {sekbidList.map((s) => {
+                    const active = Number(activeSekbidTarget) === Number(s.id);
+                    const count = sekbidCountMap.get(Number(s.id)) || 0;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={(e) => {
+                          setSekbidPickId(s.id);
+                          e.currentTarget.scrollIntoView({
+                            behavior: "smooth",
+                            inline: "center",
+                            block: "nearest",
+                          });
+                        }}
+                        className={cn(
+                          "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[var(--bd)] px-3 py-1.5 text-xs font-extrabold transition-all cursor-pointer active:translate-x-[1px] active:translate-y-[1px] active:shadow-none",
+                          active
+                            ? "bg-[var(--inv-bg)] text-[var(--inv-fg)] shadow-[3px_3px_0_var(--red)]"
+                            : "bg-[var(--surface)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] hover:bg-[var(--paper-2)]",
+                        )}
+                      >
+                        <span>{s.nama}</span>
+                        {count > 0 && (
+                          <span
+                            className={cn(
+                              "inline-flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-black leading-none",
+                              active
+                                ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
+                                : "bg-[var(--paper-2)] text-[var(--ink)] border border-[var(--bd)]/30",
+                            )}
+                          >
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
           </div>
 
           {isLoading ? (
             <CalendarGridSkeleton />
           ) : viewMode === "month" ? (
             <Card className="overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b-2 border-[var(--line)] pb-4">
-              <div className="flex items-center gap-2">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 border-b-2 border-[var(--line)] px-3.5 py-3.5 sm:px-6 sm:pb-4">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <Button
                   variant="outline"
                   size="icon-sm"
@@ -865,7 +1124,7 @@ export function KalenderPage() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <CardTitle className="min-w-[140px] text-center capitalize text-base sm:text-lg">
+                <CardTitle className="min-w-[128px] sm:min-w-[172px] text-center capitalize text-[17px] sm:text-xl font-black tracking-tight whitespace-nowrap">
                   {monthLabel}
                 </CardTitle>
                 <Button
@@ -876,49 +1135,155 @@ export function KalenderPage() {
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
-              <Button variant="yellow" size="sm" onClick={goToday}>
-                Hari Ini
+              <Button
+                variant="yellow"
+                size="sm"
+                onClick={goToday}
+                className="shrink-0 gap-1.5 px-2.5 sm:px-3"
+                title="Kembali ke hari ini"
+              >
+                <LocateFixed className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+                <span>Hari Ini</span>
               </Button>
             </CardHeader>
 
-            <CardContent className="p-3 sm:p-4">
+            <CardContent
+              className="p-3 sm:p-4 touch-pan-y select-none"
+              onPointerDown={onCalPointerDown}
+              onPointerMove={onCalPointerMove}
+              onPointerUp={(e) => finishCalSwipe(e, false)}
+              onPointerCancel={(e) => finishCalSwipe(e, true)}
+              onClickCapture={onCalClickCapture}
+            >
               <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-black uppercase tracking-wider text-[var(--gray)] pb-2">
                 {HARI_LABEL.map((h) => (
                   <div key={h}>{h}</div>
                 ))}
               </div>
 
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+              <div
+                className={cn(
+                  !isSwiping && "transition-[transform,opacity] duration-200",
+                )}
+                style={
+                  swipeX !== 0
+                    ? {
+                        transform: `translate3d(${swipeX}px, 0, 0)`,
+                        opacity: 1 - Math.min(0.28, Math.abs(swipeX) / 280),
+                      }
+                    : undefined
+                }
+              >
+                <div
+                  key={`${tahunAktif}-${bulanAktif}`}
+                  className={cn(
+                    "grid grid-cols-7 gap-1.5",
+                    monthSlide === "next" && "osis-cal-slide-next",
+                    monthSlide === "prev" && "osis-cal-slide-prev",
+                  )}
+                >
                 {monthCells.map((cell) => {
                   const items = entriesForDate(cell.ymd);
                   const isToday = cell.ymd === today;
                   const isSelected = cell.ymd === tglPilih;
+                  const { tone, pulse, diffDays } = getDayVisual(
+                    cell.ymd,
+                    items,
+                  );
+
+                  const toneCellClass = !cell.inMonth
+                    ? "bg-[var(--paper-2)]/45 border-transparent opacity-45"
+                    : tone === "urgent"
+                      ? "border-[2.5px] border-[var(--red)] bg-[var(--tone-red-bg)] shadow-[2px_2px_0_var(--red)] sm:bg-[var(--tone-red-bg)]/55"
+                      : tone === "proker"
+                        ? "border-[2.5px] border-[var(--tone-blue-fg)] bg-[var(--tone-blue-bg)] shadow-[2px_2px_0_var(--tone-blue-fg)] sm:border-2 sm:bg-[var(--tone-blue-bg)]/45 sm:shadow-none"
+                        : tone === "jadwal"
+                          ? "border-[2.5px] border-[var(--tone-amber-fg)] bg-[var(--tone-amber-bg)] shadow-[2px_2px_0_var(--tone-amber-fg)] sm:border-2 sm:bg-[var(--tone-amber-bg)]/45 sm:shadow-none"
+                          : tone === "done"
+                            ? "border-2 border-[var(--green)] bg-[var(--green-bg)] sm:bg-[var(--green-bg)]/40"
+                            : "bg-[var(--surface)] border-[var(--line)] hover:border-[var(--bd)]";
+
+                  const badgeToneClass =
+                    tone === "urgent"
+                      ? "bg-[var(--red)] text-white"
+                      : tone === "proker"
+                        ? "bg-[var(--tone-blue-fg)] text-white"
+                        : tone === "jadwal"
+                          ? "bg-[var(--tone-amber-fg)] text-white"
+                          : "bg-[var(--green)] text-white";
+
                   return (
                     <button
                       key={cell.ymd}
                       type="button"
                       onClick={() => handleSelectDate(cell.ymd)}
                       className={cn(
-                        "flex min-h-[68px] sm:min-h-[84px] flex-col rounded-[14px] border-2 p-1.5 text-left transition-all cursor-pointer",
-                        cell.inMonth
-                          ? "bg-[var(--surface)] border-[var(--line)] hover:border-[var(--bd)]"
-                          : "bg-[var(--paper-2)]/50 border-transparent opacity-50",
+                        "relative flex min-h-[58px] flex-col items-center justify-between rounded-[13px] border-2 px-1 py-1.5 text-center transition-all cursor-pointer sm:min-h-[86px] sm:items-stretch sm:justify-start sm:rounded-[14px] sm:p-1.5 sm:text-left",
+                        toneCellClass,
                         isSelected &&
-                          "border-[var(--bd)] bg-[var(--yellow)]/20 shadow-[2px_2px_0_var(--sh)]",
+                          "z-10 -translate-y-[1px] border-[2.5px] border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[3px_3px_0_var(--sh)] sm:bg-[var(--yellow)]/25 sm:text-[var(--ink)]",
                       )}
                     >
+                      {/* Mobile badge jumlah (>= 2 acara) atau beacon denyut (urgent dekat) */}
+                      {cell.inMonth && items.length >= 2 && (
+                        <span
+                          className={cn(
+                            "absolute -top-1.5 -right-1 z-10 flex h-4 min-w-[16px] items-center justify-center rounded-full border-[1.5px] border-[var(--bd)] px-1 text-[9px] font-black leading-none shadow-[1px_1px_0_var(--sh)] sm:hidden",
+                            badgeToneClass,
+                          )}
+                        >
+                          {items.length}
+                        </span>
+                      )}
+                      {cell.inMonth && items.length === 1 && pulse && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute top-1 right-1 flex h-2 w-2 sm:hidden"
+                        >
+                          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--red)] opacity-75" />
+                          <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--red)]" />
+                        </span>
+                      )}
+
                       <span
                         className={cn(
-                          "inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-black",
+                          "inline-flex h-7 w-7 items-center justify-center rounded-full text-[13px] font-black sm:h-6 sm:w-6 sm:text-xs",
                           isToday
-                            ? "bg-[var(--red)] text-white"
-                            : "text-[var(--ink)]",
+                            ? "bg-[var(--red)] text-white ring-2 ring-[var(--bd)]"
+                            : isSelected
+                              ? "text-[var(--on-yellow)] sm:text-[var(--ink)]"
+                              : tone === "urgent" && cell.inMonth
+                                ? "text-[var(--tone-red-fg)]"
+                                : "text-[var(--ink)]",
                         )}
                       >
                         {cell.day}
                       </span>
 
-                      <div className="mt-1 space-y-0.5 w-full overflow-hidden">
+                      {/* Mobile: bar tebal (1 acara) atau dot besar ber-outline (>= 2 acara) */}
+                      <div className="mt-1 flex min-h-[8px] items-center justify-center gap-1 sm:hidden">
+                        {items.length === 1 ? (
+                          <span
+                            className={cn(
+                              "h-[6px] w-6 rounded-full border border-[var(--bd)]/35",
+                              entryDotColor(items[0], diffDays),
+                            )}
+                          />
+                        ) : (
+                          items.slice(0, 3).map((it) => (
+                            <span
+                              key={it.uid}
+                              className={cn(
+                                "h-2 w-2 rounded-full border border-[var(--bd)]/35",
+                                entryDotColor(it, diffDays),
+                              )}
+                            />
+                          ))
+                        )}
+                      </div>
+
+                      {/* Desktop: pill judul acara */}
+                      <div className="mt-1 hidden w-full space-y-0.5 overflow-hidden sm:block">
                         {items.slice(0, 2).map((it) => (
                           <div
                             key={it.uid}
@@ -939,6 +1304,27 @@ export function KalenderPage() {
                     </button>
                   );
                 })}
+                </div>
+              </div>
+
+              {/* Legend arti outline & warna */}
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t-2 border-dashed border-[var(--line)] pt-2.5 text-[10px] font-extrabold text-[var(--gray)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-[4px] border-2 border-[var(--red)] bg-[var(--tone-red-bg)] shadow-[1px_1px_0_var(--red)]" />
+                  Rapat / Deadline / Proker Dekat
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-[4px] border-2 border-[var(--tone-blue-fg)] bg-[var(--tone-blue-bg)]" />
+                  Proker
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-[4px] border-2 border-[var(--tone-amber-fg)] bg-[var(--tone-amber-bg)]" />
+                  Jadwal
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded-[4px] border-2 border-[var(--green)] bg-[var(--green-bg)]" />
+                  Selesai / Agenda
+                </span>
               </div>
             </CardContent>
           </Card>
@@ -959,6 +1345,59 @@ export function KalenderPage() {
                       key={it.uid}
                       interactive
                       onClick={() => setDetailUid(it.uid)}
+                      {...bindContextMenu(() => {
+                        const rawKal =
+                          it.sumber === "kalender"
+                            ? jadwalList.find((j) => j.id === it.rawId) || null
+                            : null;
+                        const canEdit = Boolean(rawKal && bisaKendali(it.sekbidId));
+                        return {
+                          title: it.judul,
+                          subtitle: `${fmtTanggalPendek(it.mulai)} · ${fmtJam(it.jamMulai, it.jamSelesai)}`,
+                          badge: it.kategoriLabel,
+                          items: [
+                            {
+                              label: "Lihat Detail",
+                              icon: Eye,
+                              tone: "blue",
+                              onSelect: () => setDetailUid(it.uid),
+                            },
+                            {
+                              label: it.selesai ? "Batal Selesai" : "Tandai Selesai",
+                              icon: it.selesai ? RotateCcw : Check,
+                              tone: "green",
+                              hidden: !canEdit,
+                              disabled: toggleSelesaiMutation.isPending,
+                              onSelect: () => toggleSelesaiMutation.mutate(it),
+                            },
+                            {
+                              label: "Salin Judul",
+                              icon: Copy,
+                              onSelect: () =>
+                                copyToClipboard(it.judul, "Judul jadwal disalin!"),
+                            },
+                            { type: "separator" },
+                            {
+                              label: "Edit Jadwal",
+                              icon: Pencil,
+                              tone: "yellow",
+                              hidden: !canEdit,
+                              onSelect: () => {
+                                if (rawKal) openEditForm(rawKal);
+                              },
+                            },
+                            {
+                              label: "Hapus Jadwal",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !canEdit,
+                              onSelect: () => {
+                                if (rawKal) setDeleteTarget(rawKal);
+                              },
+                            },
+                          ],
+                        };
+                      })}
                     >
                       <CardContent className="p-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="space-y-1 min-w-0">
@@ -1039,6 +1478,59 @@ export function KalenderPage() {
                   key={it.uid}
                   type="button"
                   onClick={() => setDetailUid(it.uid)}
+                  {...bindContextMenu(() => {
+                    const rawKal =
+                      it.sumber === "kalender"
+                        ? jadwalList.find((j) => j.id === it.rawId) || null
+                        : null;
+                    const canEdit = Boolean(rawKal && bisaKendali(it.sekbidId));
+                    return {
+                      title: it.judul,
+                      subtitle: `${fmtTanggalPendek(it.mulai)} · ${fmtJam(it.jamMulai, it.jamSelesai)}`,
+                      badge: it.kategoriLabel,
+                      items: [
+                        {
+                          label: "Lihat Detail",
+                          icon: Eye,
+                          tone: "blue",
+                          onSelect: () => setDetailUid(it.uid),
+                        },
+                        {
+                          label: it.selesai ? "Batal Selesai" : "Tandai Selesai",
+                          icon: it.selesai ? RotateCcw : Check,
+                          tone: "green",
+                          hidden: !canEdit,
+                          disabled: toggleSelesaiMutation.isPending,
+                          onSelect: () => toggleSelesaiMutation.mutate(it),
+                        },
+                        {
+                          label: "Salin Judul",
+                          icon: Copy,
+                          onSelect: () =>
+                            copyToClipboard(it.judul, "Judul jadwal disalin!"),
+                        },
+                        { type: "separator" },
+                        {
+                          label: "Edit Jadwal",
+                          icon: Pencil,
+                          tone: "yellow",
+                          hidden: !canEdit,
+                          onSelect: () => {
+                            if (rawKal) openEditForm(rawKal);
+                          },
+                        },
+                        {
+                          label: "Hapus Jadwal",
+                          icon: Trash2,
+                          danger: true,
+                          hidden: !canEdit,
+                          onSelect: () => {
+                            if (rawKal) setDeleteTarget(rawKal);
+                          },
+                        },
+                      ],
+                    };
+                  })}
                   className="w-full rounded-[16px] border-2 border-[var(--bd)] bg-[var(--paper)] p-3 text-left shadow-[2px_2px_0_var(--sh)] transition-colors hover:bg-[var(--paper-2)] cursor-pointer space-y-1.5"
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1068,19 +1560,122 @@ export function KalenderPage() {
         </aside>
       </div>
 
-      {/* Detail Modal */}
-      <Dialog
+      {/* Detail Modal (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(detailEntry)}
         onOpenChange={(o) => !o && setDetailUid(null)}
+        title="Detail Jadwal Kalender"
+        subtitle={detailEntry?.judul || undefined}
+        icon={CalendarIcon}
+        iconTone={
+          detailEntry?.sumber === "kalender"
+            ? detailEntry.selesai
+              ? "green"
+              : "yellow"
+            : detailEntry?.sumber === "agenda"
+              ? "green"
+              : "blue"
+        }
+        size="md"
+        footer={
+          detailEntry ? (
+            detailEntry.sumber === "kalender" &&
+            bisaKendali(detailEntry.sekbidId) ? (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={toggleSelesaiMutation.isPending}
+                  onClick={() => toggleSelesaiMutation.mutate(detailEntry)}
+                >
+                  {detailEntry.selesai ? (
+                    <>
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>Batal Selesai</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      <span>Tandai Selesai</span>
+                    </>
+                  )}
+                </Button>
+                <Button
+                  variant="yellow"
+                  size="sm"
+                  onClick={() => {
+                    const raw = jadwalList.find(
+                      (j) => j.id === detailEntry.rawId,
+                    );
+                    if (raw) openEditForm(raw);
+                  }}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>Edit</span>
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    const raw = jadwalList.find(
+                      (j) => j.id === detailEntry.rawId,
+                    );
+                    if (raw) setDeleteTarget(raw);
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Hapus</span>
+                </Button>
+              </>
+            ) : detailEntry.sumber === "bulanan" ||
+              detailEntry.sumber === "tahunan" ? (
+              <>
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    to={
+                      detailEntry.sumber === "bulanan"
+                        ? "/program-bulanan"
+                        : "/program-tahunan"
+                    }
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Halaman Program</span>
+                  </Link>
+                </Button>
+                {bisaKendali(detailEntry.sekbidId) && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setDetailUid(null);
+                      openCreateForm({
+                        tanggal: detailEntry.mulai,
+                        sekbid_id: detailEntry.sekbidId,
+                        program_id: detailEntry.rawId,
+                        lokasi: detailEntry.lokasi,
+                        kategori: "rapat",
+                        judul: `Persiapan: ${detailEntry.judul}`,
+                      });
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Buat Pengingat</span>
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Button size="sm" asChild>
+                <Link to="/agenda">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Buka di Halaman Agenda</span>
+                </Link>
+              </Button>
+            )
+          ) : undefined
+        }
       >
-        <DialogContent className="max-w-xl">
-          {detailEntry && (
-            <>
-              <DialogHeader>
-                <DialogTitle>Detail Jadwal Kalender</DialogTitle>
-              </DialogHeader>
-
-              <OsisDetailHero
+        {detailEntry && (
+          <>
+            <OsisDetailHero
                 tone={
                   detailEntry.sumber === "kalender"
                     ? detailEntry.selesai
@@ -1190,106 +1785,9 @@ export function KalenderPage() {
                     </div>
                   </div>
                 )}
-
-              <DialogFooter className="flex-wrap justify-between gap-2">
-                {detailEntry.sumber === "kalender" &&
-                bisaKendali(detailEntry.sekbidId) ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={toggleSelesaiMutation.isPending}
-                      onClick={() => toggleSelesaiMutation.mutate(detailEntry)}
-                    >
-                      {detailEntry.selesai ? (
-                        <>
-                          <RotateCcw className="h-3.5 w-3.5" />
-                          <span>Batal Selesai</span>
-                        </>
-                      ) : (
-                        <>
-                          <Check className="h-3.5 w-3.5" />
-                          <span>Tandai Selesai</span>
-                        </>
-                      )}
-                    </Button>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const raw = jadwalList.find(
-                            (j) => j.id === detailEntry.rawId,
-                          );
-                          if (raw) openEditForm(raw);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </Button>
-                      <Button
-                        variant="destructive"
-                        size="sm"
-                        onClick={() => {
-                          const raw = jadwalList.find(
-                            (j) => j.id === detailEntry.rawId,
-                          );
-                          if (raw) setDeleteTarget(raw);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        <span>Hapus</span>
-                      </Button>
-                    </div>
-                  </>
-                ) : detailEntry.sumber === "bulanan" ||
-                  detailEntry.sumber === "tahunan" ? (
-                  <>
-                    <Button variant="outline" size="sm" asChild>
-                      <Link
-                        to={
-                          detailEntry.sumber === "bulanan"
-                            ? "/program-bulanan"
-                            : "/program-tahunan"
-                        }
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                        <span>Halaman Program</span>
-                      </Link>
-                    </Button>
-                    {bisaKendali(detailEntry.sekbidId) && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setDetailUid(null);
-                          openCreateForm({
-                            tanggal: detailEntry.mulai,
-                            sekbid_id: detailEntry.sekbidId,
-                            program_id: detailEntry.rawId,
-                            lokasi: detailEntry.lokasi,
-                            kategori: "rapat",
-                            judul: `Persiapan: ${detailEntry.judul}`,
-                          });
-                        }}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        <span>Buat Pengingat Program</span>
-                      </Button>
-                    )}
-                  </>
-                ) : (
-                  <Button size="sm" asChild>
-                    <Link to="/agenda">
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Buka di Halaman Agenda</span>
-                    </Link>
-                  </Button>
-                )}
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </OsisDetailDialog>
 
       {/* Create / Edit Kalender Form Bottom Sheet */}
       <OsisSheet

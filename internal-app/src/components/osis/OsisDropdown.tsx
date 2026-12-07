@@ -57,6 +57,8 @@ export function OsisDropdown({
   className,
 }: OsisDropdownProps) {
   const [open, setOpen] = React.useState(false);
+  const [rendered, setRendered] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const [highlightIdx, setHighlightIdx] = React.useState(-1);
   const [pos, setPos] = React.useState<{
@@ -64,6 +66,7 @@ export function OsisDropdown({
     width: number;
     top?: number;
     bottom?: number;
+    maxHeight?: number;
     flipped: boolean;
   } | null>(null);
 
@@ -104,14 +107,16 @@ export function OsisDropdown({
     const left = Math.max(8, Math.min(rect.left, vw - width - 8));
     const spaceBelow = vh - rect.bottom - 10;
     const spaceAbove = rect.top - 10;
-    const estHeight = Math.min(276, Math.max(120, options.length * 40 + (showSearch ? 46 : 16)));
-    const flipped = spaceBelow < Math.min(220, estHeight) && spaceAbove > spaceBelow;
+    const maxCap = vw <= 480 ? 224 : 268;
+    const estHeight = Math.min(maxCap, Math.max(120, options.length * 40 + (showSearch ? 46 : 16)));
+    const flipped = spaceBelow < estHeight + 8 && spaceAbove > spaceBelow;
 
     if (flipped) {
       setPos({
         left,
         width,
         bottom: vh - rect.top + 6,
+        maxHeight: Math.min(maxCap, Math.max(120, spaceAbove - 10)),
         flipped: true,
       });
     } else {
@@ -119,6 +124,7 @@ export function OsisDropdown({
         left,
         width,
         top: rect.bottom + 6,
+        maxHeight: Math.min(maxCap, Math.max(120, spaceBelow - 10)),
         flipped: false,
       });
     }
@@ -141,12 +147,33 @@ export function OsisDropdown({
     setQuery("");
     const curIdx = options.findIndex((o) => o.value === value && !o.disabled);
     setHighlightIdx(curIdx >= 0 ? curIdx : 0);
+    setRendered(true);
     setOpen(true);
   }, [disabled, computePosition, options, value]);
 
+  // Tahan DOM saat fade-out, lalu unmount setelah selesai
+  React.useEffect(() => {
+    if (open) return;
+    setShown(false);
+    const t = window.setTimeout(() => {
+      setRendered(false);
+    }, 140);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  // Trigger fade-in langsung di frame pertama setelah mount (tanpa jeda double rAF)
+  React.useLayoutEffect(() => {
+    if (!rendered || !open) return;
+    if (menuRef.current) void menuRef.current.getBoundingClientRect();
+    const raf = requestAnimationFrame(() => {
+      setShown(true);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [rendered, open]);
+
   // Reposisi saat scroll/resize & fokus search + scroll opsi terpilih ke view
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !rendered) return;
     computePosition();
 
     const raf = requestAnimationFrame(() => {
@@ -234,7 +261,7 @@ export function OsisDropdown({
       document.removeEventListener("mousedown", onMouseDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
-  }, [open, computePosition, closeMenu, filteredOptions, highlightIdx, onChange, showSearch]);
+  }, [open, rendered, computePosition, closeMenu, filteredOptions, highlightIdx, onChange, showSearch]);
 
   // Reset sorotan saat filter cari berubah
   React.useEffect(() => {
@@ -292,22 +319,27 @@ export function OsisDropdown({
         <ChevronDown className="dd-chev h-4 w-4" strokeWidth={2.5} />
       </button>
 
-      {open &&
+      {rendered &&
         pos &&
         createPortal(
           <div
             ref={menuRef}
             role="listbox"
-            data-osis-dd-portal="open"
+            data-osis-dd-portal={open ? "open" : "closing"}
             style={{
               position: "fixed",
               left: `${pos.left}px`,
               width: `${pos.width}px`,
               top: pos.top !== undefined ? `${pos.top}px` : undefined,
               bottom: pos.bottom !== undefined ? `${pos.bottom}px` : undefined,
+              maxHeight: pos.maxHeight ? `${pos.maxHeight}px` : undefined,
               transformOrigin: pos.flipped ? "bottom center" : "top center",
             }}
-            className={cn("dd-portal-list", pos.flipped && "is-flipped")}
+            className={cn(
+              "dd-portal-list",
+              pos.flipped && "is-flipped",
+              shown && "is-shown",
+            )}
             onMouseDown={(e) => e.stopPropagation()}
           >
             {showSearch && (

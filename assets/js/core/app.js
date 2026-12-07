@@ -496,6 +496,7 @@ onReady(() => {
         if (btn) btn.setAttribute("aria-expanded", "false");
         try {
             if (typeof Dropdown !== "undefined" && Dropdown.tutup) Dropdown.tutup();
+            if (typeof DatePicker !== "undefined" && DatePicker.tutup) DatePicker.tutup();
         } catch (e) {}
     }
 
@@ -573,7 +574,7 @@ onReady(() => {
         const pills = panel.querySelectorAll('.on, .active, [aria-pressed="true"]');
         for (let p = 0; p < pills.length; p++) {
             const pl = pills[p];
-            if (pl.closest(".dd")) continue;
+            if (pl.closest(".dd, .dp")) continue;
             if (pl.getAttribute("data-default") === "1" || pl.getAttribute("data-auto-skip") === "1") continue;
             n++;
         }
@@ -623,6 +624,7 @@ onReady(() => {
                 }
             }
             try { window.Dropdown && window.Dropdown.segarkanSemua && window.Dropdown.segarkanSemua(); } catch (e) {}
+            try { window.DatePicker && window.DatePicker.segarkanSemua && window.DatePicker.segarkanSemua(); } catch (e) {}
         }
         syncAuto(root);
     }
@@ -719,12 +721,13 @@ onReady(() => {
             }
             if (!root.classList.contains("open") && !root.classList.contains("mob-open")) return;
             if (root.contains(e.target)) return;
+            if (e.target && e.target.closest && e.target.closest(".dp-pop, .dp-backdrop")) return;
             if (root.classList.contains("mob-open")) mobClose(root);
             else searchClose(root);
         });
         document.addEventListener("keydown", (e) => {
             if (e.key !== "Escape") return;
-            if (root.querySelector(".dd.buka")) return;
+            if (root.querySelector(".dd.buka") || (window.DatePicker && window.DatePicker.isOpen && window.DatePicker.isOpen())) return;
             if (root.classList.contains("open")) {
                 searchClose(root);
                 return;

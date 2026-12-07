@@ -12,22 +12,31 @@ export async function updateOsisProfil(params: {
   pendingFile: File | null;
 }): Promise<{ nama: string; bio: string; foto: string }> {
   let fotoBaru = params.fotoDihapus ? "" : params.fotoLama;
+  let uploadedPath = "";
 
   if (params.pendingFile) {
     const ext = (params.pendingFile.name.split(".").pop() || "jpg").toLowerCase();
     const path = `profil/profil-${params.userId}-${Date.now()}.${ext}`;
     await uploadMediaR2(params.pendingFile, path);
+    uploadedPath = path;
     fotoBaru = path;
   }
 
-  const { data, error } = await supabase.rpc("update_osis_profil", {
-    p_user_id: params.userId,
-    p_nama: params.nama.trim(),
-    p_bio: params.bio.trim(),
-    p_foto: fotoBaru,
-  });
-  if (error) throw error;
-  cekOk(data);
+  try {
+    const { data, error } = await supabase.rpc("update_osis_profil", {
+      p_user_id: params.userId,
+      p_nama: params.nama.trim(),
+      p_bio: params.bio.trim(),
+      p_foto: fotoBaru,
+    });
+    if (error) throw error;
+    cekOk(data);
+  } catch (err) {
+    if (uploadedPath) {
+      await hapusMediaR2(uploadedPath).catch(() => {});
+    }
+    throw err;
+  }
 
   if (params.fotoLama && params.fotoLama !== fotoBaru) {
     await hapusMediaR2(params.fotoLama).catch(() => {});

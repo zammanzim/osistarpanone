@@ -28,10 +28,6 @@ export function PageRouteSkeleton() {
             <Skel className="h-3 w-24 rounded-full" />
             <Skel className="h-6 w-52 max-w-[75%]" />
             <Skel className="h-3.5 w-80 max-w-[92%]" />
-            <div className="flex gap-2 pt-1">
-              <Skel className="h-5 w-20 rounded-full" />
-              <Skel className="h-5 w-24 rounded-full" />
-            </div>
           </div>
         </div>
       </div>

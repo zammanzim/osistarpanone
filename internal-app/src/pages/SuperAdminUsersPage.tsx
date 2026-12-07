@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -33,6 +34,7 @@ import { fetchSekbidList } from "@/api/kalender";
 import {
   PERMISSION_DEFS,
   ROLE_PRESETS,
+  buildUserSimulasiState,
   deleteMasterAngkatan,
   deleteOsisUser,
   fetchMasterAngkatan,
@@ -51,11 +53,15 @@ import { aktivitasCatat } from "@/lib/aktivitas";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
-import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
+import {
+  OsisHero,
+  OsisPanel,
+  OsisWorkspace,
+  type OsisMobileTab,
+} from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Skel } from "@/components/osis/OsisSkeleton";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -104,10 +110,15 @@ function angkatanRank(label: string): number | null {
 }
 
 export function SuperAdminUsersPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user, angkatanAktif, refreshAuth } = useAuth();
+  const { user, userAsli, angkatanAktif, refreshAuth, setSimulasi } = useAuth();
+  const [impersonatingId, setImpersonatingId] = React.useState<number | null>(
+    null,
+  );
 
   const [filterQ, setFilterQ] = React.useState("");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [filterAng, setFilterAng] = React.useState<string>("");
   const [filterRole, setFilterRole] = React.useState<RoleFilter>("semua");
   const [filterStatus, setFilterStatus] = React.useState<StatusFilter>("semua");
@@ -145,6 +156,27 @@ export function SuperAdminUsersPage() {
     React.useState<SuperAdminUserRow | null>(null);
   const [deleteAngTarget, setDeleteAngTarget] =
     React.useState<MasterAngkatanRow | null>(null);
+
+  async function handleImpersonate(item: SuperAdminUserRow) {
+    if (impersonatingId !== null) return;
+    if (item.id === (userAsli?.id ?? user?.id)) {
+      toast.info("Itu akun Super Admin kamu sendiri.");
+      return;
+    }
+    setImpersonatingId(item.id);
+    try {
+      const nextSim = await buildUserSimulasiState(item);
+      setSimulasi(nextSim);
+      toast.success(`Masuk Mode Uji sebagai ${item.nama || item.username}.`);
+      navigate("/", { replace: true });
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Gagal masuk Mode Uji.",
+      );
+    } finally {
+      setImpersonatingId(null);
+    }
+  }
 
   const usersQuery = useQuery({
     queryKey: ["superadmin", "users", user?.id],
@@ -690,22 +722,6 @@ export function SuperAdminUsersPage() {
         kicker="SUPER ADMIN · KENDALI PENGGUNA"
         title="Akun & Akses Pengurus"
         subtitle="Satu tempat untuk kelola akun login pengurus, atur hak akses per halaman dengan preset role cepat, dan kelola master angkatan."
-        meta={
-          <>
-            <Badge variant="dark" className="tabular">
-              <Users className="h-3 w-3" />
-              <span>{stats.total} Akun</span>
-            </Badge>
-            <Badge variant="yellow" className="tabular">
-              <Crown className="h-3 w-3" />
-              <span>{stats.superCount} Super Admin</span>
-            </Badge>
-            <Badge variant="green" className="tabular">
-              <UserCheck className="h-3 w-3" />
-              <span>{stats.linkedCount} Aktif Login</span>
-            </Badge>
-          </>
-        }
       />
 
       {/* Smart FAB Speed-Dial: Tambah Akun & Tambah Angkatan */}
@@ -728,7 +744,12 @@ export function SuperAdminUsersPage() {
       />
 
       {/* Split Workspace 70/30 */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Daftar Akun"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         {/* SIDEBAR KANAN 30% (di atas pada mobile) */}
         <aside className="osis-side">
           {/* 4 Stat Ringkas */}
@@ -794,7 +815,10 @@ export function SuperAdminUsersPage() {
             <div className="sekbid-rail">
               <button
                 type="button"
-                onClick={() => setFilterAng("")}
+                onClick={() => {
+                  setFilterAng("");
+                  setMobileTab("main");
+                }}
                 className={cn("sekbid-rail-btn", filterAng === "" && "active")}
               >
                 <span className="sekbid-rail-ico">
@@ -815,7 +839,10 @@ export function SuperAdminUsersPage() {
                   <button
                     key={a.id}
                     type="button"
-                    onClick={() => setFilterAng(active ? "" : key)}
+                    onClick={() => {
+                      setFilterAng(active ? "" : key);
+                      setMobileTab("main");
+                    }}
                     className={cn("sekbid-rail-btn", active && "active")}
                   >
                     <span className="sekbid-rail-ico font-black text-[11px]">
@@ -834,7 +861,10 @@ export function SuperAdminUsersPage() {
 
               <button
                 type="button"
-                onClick={() => setFilterAng(filterAng === "-1" ? "" : "-1")}
+                onClick={() => {
+                  setFilterAng(filterAng === "-1" ? "" : "-1");
+                  setMobileTab("main");
+                }}
                 className={cn("sekbid-rail-btn", filterAng === "-1" && "active")}
               >
                 <span className="sekbid-rail-ico">
@@ -1206,6 +1236,24 @@ export function SuperAdminUsersPage() {
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={isSelf || impersonatingId !== null}
+                              title={
+                                isSelf
+                                  ? "Akun kamu sendiri"
+                                  : `Lihat tampilan & akses sebagai ${item.nama || item.username}`
+                              }
+                              onClick={() => void handleImpersonate(item)}
+                            >
+                              {impersonatingId === item.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
                               title="Edit data akun"
                               onClick={() => openUserEdit(item)}
                             >
@@ -1235,7 +1283,7 @@ export function SuperAdminUsersPage() {
             </div>
           )}
         </section>
-      </div>
+      </OsisWorkspace>
 
       {/* SHEET 1: SMART MATRIX ATUR AKSES */}
       <OsisSheet

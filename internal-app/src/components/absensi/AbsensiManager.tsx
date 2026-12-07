@@ -73,6 +73,8 @@ import {
   OsisHero,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
@@ -158,6 +160,7 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
     useAuth();
 
   const canManage = bisa("absensi");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const isKegiatan = mode === "kegiatan";
   const pageTitle = isKegiatan ? "Absensi Kegiatan" : "Absensi Pengurus";
   const pageSub = isKegiatan
@@ -1673,24 +1676,6 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         kicker="SEKRETARIS OSIS"
         title={pageTitle}
         subtitle={pageSub}
-        meta={
-          <>
-            <Badge variant="yellow">
-              <GraduationCap className="h-3 w-3" />
-              <span>
-                {tahunFokus ? `Periode ${tahunFokus}` : "Semua Periode"}
-              </span>
-            </Badge>
-            <Badge variant="outline" className="tabular">
-              <CalendarDays className="h-3 w-3" />
-              <span>{dateRail.length} Hari / Sesi</span>
-            </Badge>
-            <Badge variant="secondary" className="tabular">
-              <Users className="h-3 w-3" />
-              <span>{rosterFokus.length} Pengurus</span>
-            </Badge>
-          </>
-        }
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">
@@ -1773,7 +1758,12 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
       )}
 
       {/* Workspace 2-Kolom 70% Kiri (Daftar Absensi) / 30% Kanan (Stat, Periode & Riwayat Tanggal) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Daftar Absen"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         {/* KANAN 30% (HP: paling atas): KPI, Periode, Riwayat Tanggal, Top Stats */}
         <aside className="osis-side">
           {viewTab === "tidak" ? (
@@ -1797,9 +1787,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             surface="amber"
             valueClassName="text-[var(--tone-amber-fg)]"
             active={filterStatus === "izin"}
-            onClick={() =>
-              setFilterStatus((cur) => (cur === "izin" ? "" : "izin"))
-            }
+            onClick={() => {
+              setFilterStatus((cur) => (cur === "izin" ? "" : "izin"));
+              setMobileTab("main");
+            }}
           />
 
           <OsisStatCard
@@ -1810,9 +1801,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             tone="blue"
             valueClassName="text-[var(--tone-blue-fg)]"
             active={filterStatus === "sakit"}
-            onClick={() =>
-              setFilterStatus((cur) => (cur === "sakit" ? "" : "sakit"))
-            }
+            onClick={() => {
+              setFilterStatus((cur) => (cur === "sakit" ? "" : "sakit"));
+              setMobileTab("main");
+            }}
           />
 
           <OsisStatCard
@@ -1823,9 +1815,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             tone="red"
             valueClassName="text-[var(--red)]"
             active={filterStatus === "alpha"}
-            onClick={() =>
-              setFilterStatus((cur) => (cur === "alpha" ? "" : "alpha"))
-            }
+            onClick={() => {
+              setFilterStatus((cur) => (cur === "alpha" ? "" : "alpha"));
+              setMobileTab("main");
+            }}
           />
         </div>
           ) : (
@@ -1940,7 +1933,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
               <button
                 type="button"
-                onClick={() => setFilterTanggal("")}
+                onClick={() => {
+                  setFilterTanggal("");
+                  setMobileTab("main");
+                }}
                 className={cn(
                   "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-left transition-all cursor-pointer",
                   !filterTanggal
@@ -1968,9 +1964,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
                   <button
                     key={item.tanggal}
                     type="button"
-                    onClick={() =>
-                      setFilterTanggal(active ? "" : item.tanggal)
-                    }
+                    onClick={() => {
+                      setFilterTanggal(active ? "" : item.tanggal);
+                      setMobileTab("main");
+                    }}
                     title={fmtTanggalPanjang(item.tanggal)}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-left transition-all cursor-pointer",
@@ -2024,7 +2021,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
                     <button
                       key={o.nama}
                       type="button"
-                      onClick={() => setQ(isFiltered ? "" : o.nama)}
+                      onClick={() => {
+                        setQ(isFiltered ? "" : o.nama);
+                        setMobileTab("main");
+                      }}
                       className={cn(
                         "flex w-full items-center gap-2.5 rounded-[12px] border-2 px-2.5 py-2 text-left transition-all cursor-pointer",
                         isFiltered
@@ -2836,7 +2836,7 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
             </OsisPanel>
           )}
         </section>
-      </div>
+      </OsisWorkspace>
 
       {/* =================== SHEET 1: TAMBAH / EDIT KETIDAKHADIRAN =================== */}
       <OsisSheet

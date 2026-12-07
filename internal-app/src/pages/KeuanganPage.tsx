@@ -8,10 +8,11 @@ import {
   CalendarDays,
   Clock,
   Coins,
+  Copy,
   Download,
   ExternalLink,
+  Eye,
   Image as ImageIcon,
-  Layers,
   Loader2,
   Pencil,
   Plus,
@@ -40,6 +41,7 @@ import {
   isKasUkGroup,
   parseRupiahInput,
   saveKasWithBukti,
+  seninDariKas,
   type KasDisplayItem,
   type KasJenis,
   type KasRow,
@@ -55,11 +57,15 @@ import {
   OsisKvTile,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
@@ -69,7 +75,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -85,9 +90,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 
 type SortMode = "baru" | "lama" | "terbesar" | "terkecil";
-
-const DEFAULT_LIMIT = 10;
-const STEP_LIMIT = 15;
 
 function hariIni(): string {
   const d = new Date();
@@ -163,9 +165,9 @@ export function KeuanganPage() {
   const [jenisFilter, setJenisFilter] = React.useState<"" | KasJenis>("");
   const [kategoriFilter, setKategoriFilter] = React.useState("");
   const [divisiFilter, setDivisiFilter] = React.useState("");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [periodeFilter, setPeriodeFilter] = React.useState("");
   const [sortBy, setSortBy] = React.useState<SortMode>("baru");
-  const [tampilLimit, setTampilLimit] = React.useState(DEFAULT_LIMIT);
 
   // Modals
   const [detailItem, setDetailItem] = React.useState<KasDisplayItem | null>(
@@ -199,11 +201,6 @@ export function KeuanganPage() {
     }, 300);
     return () => window.clearTimeout(t);
   }, [searchInput]);
-
-  // Reset pagination when filter changes
-  React.useEffect(() => {
-    setTampilLimit(DEFAULT_LIMIT);
-  }, [debouncedQ, jenisFilter, kategoriFilter, divisiFilter, periodeFilter]);
 
   // Cleanup staged object URL
   React.useEffect(() => {
@@ -337,28 +334,42 @@ export function KeuanganPage() {
     };
   }, [ringkas, groupedDisplay, rows]);
 
-  // Monthly recap
+  // Monthly recap (cash-basis per tanggal setor — paritas RPC osis_kas_ringkas)
   const perBulan = React.useMemo(() => {
     if (ringkas?.per_bulan && ringkas.per_bulan.length > 0) {
       return ringkas.per_bulan;
     }
-    const map = new Map<string, { ym: string; masuk: number; keluar: number; n: number }>();
-    for (const t of groupedDisplay) {
-      const ym = String(t.tanggal || "").slice(0, 7);
+    const map = new Map<
+      string,
+      { ym: string; masuk: number; keluar: number; nManual: number; ukWeeks: Set<string> }
+    >();
+    for (const r of rows) {
+      const ym = String(r.tanggal || "").slice(0, 7);
       if (!/^\d{4}-\d{2}$/.test(ym)) continue;
       let b = map.get(ym);
       if (!b) {
-        b = { ym, masuk: 0, keluar: 0, n: 0 };
+        b = { ym, masuk: 0, keluar: 0, nManual: 0, ukWeeks: new Set() };
         map.set(ym, b);
       }
-      b.n += 1;
-      if (t.jenis === "masuk") b.masuk += Number(t.nominal) || 0;
-      else b.keluar += Number(t.nominal) || 0;
+      if (r.uang_kas_setoran_id) {
+        const wk = seninDariKas(r.tanggal) || String(r.tanggal || "");
+        if (wk) b.ukWeeks.add(wk);
+      } else {
+        b.nManual += 1;
+      }
+      if (r.jenis === "masuk") b.masuk += Number(r.nominal) || 0;
+      else b.keluar += Number(r.nominal) || 0;
     }
     return [...map.values()]
+      .map((b) => ({
+        ym: b.ym,
+        masuk: b.masuk,
+        keluar: b.keluar,
+        n: b.nManual + b.ukWeeks.size,
+      }))
       .sort((a, b) => b.ym.localeCompare(a.ym))
       .slice(0, 6);
-  }, [ringkas, groupedDisplay]);
+  }, [ringkas, rows]);
 
   // Category breakdown (clickable filter)
   const kategoriBreakdown = React.useMemo(() => {
@@ -395,9 +406,6 @@ export function KeuanganPage() {
     1,
   );
 
-  const visibleItems = groupedDisplay.slice(0, tampilLimit);
-  const remaining = Math.max(0, groupedDisplay.length - visibleItems.length);
-
   const hasFilters = Boolean(
     searchInput.trim() ||
       jenisFilter ||
@@ -415,7 +423,6 @@ export function KeuanganPage() {
     setDivisiFilter("");
     setPeriodeFilter("");
     setSortBy("baru");
-    setTampilLimit(DEFAULT_LIMIT);
   }
 
   function handleSelectFile(file: File | null | undefined) {
@@ -542,8 +549,8 @@ export function KeuanganPage() {
           nominal,
           divisi: form.divisi,
           pic: form.pic,
-          proker_id: null,
-          agenda_id: null,
+          proker_id: editingItem?.proker_id ?? null,
+          agenda_id: editingItem?.agenda_id ?? null,
           catatan: form.catatan,
         },
         existingBukti,
@@ -637,6 +644,73 @@ export function KeuanganPage() {
       ? getFoto(existingBukti)
       : "";
 
+  const saldoCard = (
+    <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
+            <Wallet className="h-3.5 w-3.5 text-[var(--yellow)]" />
+            Saldo Akhir{" "}
+            {periodeFilter ? `· ${periodeFilter}` : "· Semua Periode"}
+          </span>
+          <span
+            className={cn(
+              "rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
+              kpi.saldo > 0
+                ? "bg-[#7ee2a0] text-[#0b3b18]"
+                : kpi.saldo < 0
+                  ? "bg-[#ff9d9d] text-[#5c0c13]"
+                  : "bg-[var(--yellow)] text-[var(--on-yellow)]",
+            )}
+          >
+            {saldoStatus}
+          </span>
+        </div>
+
+        <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
+          {kpi.saldo < 0 ? "− " : ""}
+          {formatRupiah(Math.abs(kpi.saldo))}
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <div>
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
+            <div
+              className="h-full bg-[#4cd97b] transition-all duration-300"
+              style={{ width: `${kpi.pctIn}%` }}
+            />
+            <div
+              className="h-full bg-[#ff6b78] transition-all duration-300"
+              style={{ width: `${kpi.pctOut}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
+            <span>
+              {kpi.totalFlow > 0
+                ? `Masuk ${kpi.pctIn}% · Keluar ${kpi.pctOut}%`
+                : "Belum ada arus kas"}
+            </span>
+            <span>
+              {kpi.masuk > 0
+                ? `Serapan ${kpi.rasioKeluar}%`
+                : `${kpi.nNota} nota`}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
+          <span className="tabular font-black text-[#7ee2a0]">
+            + {formatRupiah(kpi.masuk)}
+          </span>
+          <span className="tabular font-black text-[#ff9d9d]">
+            − {formatRupiah(kpi.keluar)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* Scoped print CSS so window.print() outputs only the clean report */}
@@ -664,30 +738,6 @@ export function KeuanganPage() {
         kicker="BENDAHARA OSIS"
         title="Kas & Keuangan OSIS"
         subtitle="Pencatatan arus kas masuk & keluar, bukti nota R2, dan sinkron otomatis blok Uang Kas mingguan."
-        meta={
-          <>
-            <Badge
-              variant={
-                kpi.saldo > 0 ? "green" : kpi.saldo < 0 ? "default" : "yellow"
-              }
-            >
-              {saldoStatus}
-            </Badge>
-            <Badge variant="outline" className="tabular">
-              <Receipt className="h-3 w-3" />
-              {kpi.totalTrans} transaksi
-            </Badge>
-            {kpi.nNota > 0 && (
-              <Badge variant="secondary" className="tabular">
-                <ImageIcon className="h-3 w-3" />
-                {kpi.nNota} nota
-              </Badge>
-            )}
-            {angkatanAktifObj?.nama && (
-              <Badge variant="dark">{angkatanAktifObj.nama}</Badge>
-            )}
-          </>
-        }
       />
 
       <OsisFab
@@ -711,72 +761,14 @@ export function KeuanganPage() {
       />
 
       {/* Workspace 2-Kolom 70% Kiri (Buku Kas) / 30% Kanan (Saldo, Stat & Ringkasan) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Buku Kas"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
-          <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
-                <Wallet className="h-3.5 w-3.5 text-[var(--yellow)]" />
-                Saldo Akhir{" "}
-                {periodeFilter ? `· ${periodeFilter}` : "· Semua Periode"}
-              </span>
-              <span
-                className={cn(
-                  "rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
-                  kpi.saldo > 0
-                    ? "bg-[#7ee2a0] text-[#0b3b18]"
-                    : kpi.saldo < 0
-                      ? "bg-[#ff9d9d] text-[#5c0c13]"
-                      : "bg-[var(--yellow)] text-[var(--on-yellow)]",
-                )}
-              >
-                {saldoStatus}
-              </span>
-            </div>
-
-            <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
-              {kpi.saldo < 0 ? "− " : ""}
-              {formatRupiah(Math.abs(kpi.saldo))}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <div className="flex h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
-                <div
-                  className="h-full bg-[#4cd97b] transition-all duration-300"
-                  style={{ width: `${kpi.pctIn}%` }}
-                />
-                <div
-                  className="h-full bg-[#ff6b78] transition-all duration-300"
-                  style={{ width: `${kpi.pctOut}%` }}
-                />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
-                <span>
-                  {kpi.totalFlow > 0
-                    ? `Masuk ${kpi.pctIn}% · Keluar ${kpi.pctOut}%`
-                    : "Belum ada arus kas"}
-                </span>
-                <span>
-                  {kpi.masuk > 0
-                    ? `Serapan ${kpi.rasioKeluar}%`
-                    : `${kpi.nNota} nota`}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
-              <span className="tabular font-black text-[#7ee2a0]">
-                + {formatRupiah(kpi.masuk)}
-              </span>
-              <span className="tabular font-black text-[#ff9d9d]">
-                − {formatRupiah(kpi.keluar)}
-              </span>
-            </div>
-          </div>
-        </div>
+          {saldoCard}
 
         <div className="osis-side-stats grid grid-cols-2 gap-2.5">
           <OsisStatCard
@@ -785,9 +777,10 @@ export function KeuanganPage() {
             tone="green"
             surface="mint"
             active={jenisFilter === "masuk"}
-            onClick={() =>
-              setJenisFilter((prev) => (prev === "masuk" ? "" : "masuk"))
-            }
+            onClick={() => {
+              setJenisFilter((prev) => (prev === "masuk" ? "" : "masuk"));
+              setMobileTab("main");
+            }}
             value={formatRupiah(kpi.masuk)}
             valueClassName="text-[var(--green)] text-lg sm:text-xl"
             sub={
@@ -802,9 +795,10 @@ export function KeuanganPage() {
             icon={ArrowUpRight}
             tone="red"
             active={jenisFilter === "keluar"}
-            onClick={() =>
-              setJenisFilter((prev) => (prev === "keluar" ? "" : "keluar"))
-            }
+            onClick={() => {
+              setJenisFilter((prev) => (prev === "keluar" ? "" : "keluar"));
+              setMobileTab("main");
+            }}
             value={formatRupiah(kpi.keluar)}
             valueClassName="text-[var(--red)] text-lg sm:text-xl"
             sub={
@@ -865,11 +859,12 @@ export function KeuanganPage() {
                   <button
                     key={k.name}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       setKategoriFilter((prev) =>
                         prev === k.name ? "" : k.name,
-                      )
-                    }
+                      );
+                      setMobileTab("main");
+                    }}
                     className={cn(
                       "w-full rounded-[14px] border-2 p-2.5 text-left transition-all cursor-pointer",
                       active
@@ -990,6 +985,7 @@ export function KeuanganPage() {
 
         {/* Kiri 70%: Buku Kas & Riwayat Transaksi */}
         <section className="osis-main">
+          <div className="min-[960px]:hidden">{saldoCard}</div>
           {/* Top-Nav Integrated Search & Filter Drawer */}
           <OsisSearchBar
             value={searchInput}
@@ -1091,8 +1087,7 @@ export function KeuanganPage() {
           {/* Ringkasan Hasil & Chip Filter Aktif */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <span className="tabular text-xs font-extrabold text-[var(--gray)]">
-              Menampilkan <b className="text-[var(--ink)]">{visibleItems.length}</b> /{" "}
-              {groupedDisplay.length} transaksi
+              Menampilkan <b className="text-[var(--ink)]">{groupedDisplay.length}</b> transaksi
             </span>
 
             {hasFilters && (
@@ -1212,7 +1207,7 @@ export function KeuanganPage() {
             ) : (
               <>
                 <div className="divide-y-2 divide-[var(--line)]">
-                  {visibleItems.map((item) => {
+                  {groupedDisplay.map((item) => {
                     if (isKasUkGroup(item)) {
                       const infoSetor =
                         item.nSetor !== item.nOrang
@@ -1224,6 +1219,34 @@ export function KeuanganPage() {
                           role="button"
                           tabIndex={0}
                           onClick={() => setDetailItem(item)}
+                          {...bindContextMenu(() => ({
+                            title: item.keterangan,
+                            subtitle: `+ ${formatRupiah(item.nominal)} · ${infoSetor}`,
+                            badge: "Uang Kas",
+                            items: [
+                              {
+                                label: "Lihat Rincian Blok",
+                                icon: Eye,
+                                tone: "blue",
+                                onSelect: () => setDetailItem(item),
+                              },
+                              {
+                                label: "Buka Halaman Uang Kas",
+                                icon: ExternalLink,
+                                tone: "yellow",
+                                onSelect: () => navigate("/uang-kas"),
+                              },
+                              {
+                                label: "Salin Nominal",
+                                icon: Copy,
+                                onSelect: () =>
+                                  copyToClipboard(
+                                    `${item.keterangan} (${formatRupiah(item.nominal)})`,
+                                    "Ringkasan disalin!",
+                                  ),
+                              },
+                            ],
+                          }))}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
@@ -1247,6 +1270,11 @@ export function KeuanganPage() {
                                 <Badge variant="secondary" className="text-[10px]">
                                   {item.kategori}
                                 </Badge>
+                                {item.bulanBreakdown.length > 1 && (
+                                  <Badge variant="outline" className="text-[10px]">
+                                    Lintas Bulan
+                                  </Badge>
+                                )}
                               </div>
                               <h3 className="text-sm font-black leading-snug">
                                 {item.keterangan}
@@ -1280,6 +1308,50 @@ export function KeuanganPage() {
                         role="button"
                         tabIndex={0}
                         onClick={() => setDetailItem(item)}
+                        {...bindContextMenu(() => ({
+                          title: item.keterangan || "Transaksi Kas",
+                          subtitle: `${masuk ? "+" : "−"} ${formatRupiah(item.nominal)} · ${fmtTanggal(item.tanggal)}`,
+                          badge: masuk ? "Masuk" : "Keluar",
+                          items: [
+                            {
+                              label: "Lihat Detail",
+                              icon: Eye,
+                              tone: "blue",
+                              onSelect: () => setDetailItem(item),
+                            },
+                            {
+                              label: "Salin Ringkasan",
+                              icon: Copy,
+                              onSelect: () =>
+                                copyToClipboard(
+                                  `${item.keterangan || "Transaksi"} — ${masuk ? "+" : "-"}${formatRupiah(item.nominal)} (${fmtTanggal(item.tanggal)})`,
+                                  "Ringkasan transaksi disalin!",
+                                ),
+                            },
+                            { type: "separator" },
+                            {
+                              label: "Buka di Uang Kas",
+                              icon: ExternalLink,
+                              tone: "yellow",
+                              hidden: !item.uang_kas_setoran_id,
+                              onSelect: () => navigate("/uang-kas"),
+                            },
+                            {
+                              label: "Edit Transaksi",
+                              icon: Pencil,
+                              tone: "yellow",
+                              hidden: !canManage || Boolean(item.uang_kas_setoran_id),
+                              onSelect: () => openEditForm(item),
+                            },
+                            {
+                              label: "Hapus Transaksi",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !canManage || Boolean(item.uang_kas_setoran_id),
+                              onSelect: () => setDeleteTarget(item),
+                            },
+                          ],
+                        }))}
                         onKeyDown={(e) => {
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
@@ -1362,77 +1434,102 @@ export function KeuanganPage() {
                     );
                   })}
                 </div>
-
-                {/* Pagination Footer */}
-                <div className="flex flex-wrap items-center justify-center gap-2 border-t-2 border-[var(--line)] bg-[var(--paper-2)]/50 p-3">
-                  {remaining > 0 ? (
-                    <>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setTampilLimit((n) => n + STEP_LIMIT)}
-                      >
-                        Muat Lebih Banyak (+{Math.min(remaining, STEP_LIMIT)})
-                      </Button>
-                      {remaining > STEP_LIMIT && (
-                        <Button
-                          size="sm"
-                          onClick={() => setTampilLimit(groupedDisplay.length)}
-                        >
-                          <Layers className="h-3.5 w-3.5" />
-                          Lihat Semua ({groupedDisplay.length})
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <span className="tabular text-xs font-bold text-[var(--gray)]">
-                      — Semua {groupedDisplay.length} transaksi ditampilkan —
-                    </span>
-                  )}
-                  {visibleItems.length > DEFAULT_LIMIT && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setTampilLimit(DEFAULT_LIMIT)}
-                    >
-                      Ringkas ({DEFAULT_LIMIT})
-                    </Button>
-                  )}
-                </div>
               </>
             )}
           </OsisPanel>
         </section>
-      </div>
+      </OsisWorkspace>
 
       {/* Detail Modal (Regular KasRow OR Grouped Uang Kas Weekly Block) */}
-      <Dialog
+      <OsisDetailDialog
         open={Boolean(detailItem)}
         onOpenChange={(o) => !o && setDetailItem(null)}
-      >
-        <DialogContent className="max-w-xl">
-          {detailItem && isKasUkGroup(detailItem) ? (
-            <>
-              <DialogHeader className="sr-only">
-                <DialogTitle>{detailItem.keterangan}</DialogTitle>
-                <DialogDescription>
-                  Detail blok mingguan uang kas sebesar{" "}
-                  {formatRupiah(detailItem.nominal)}
-                </DialogDescription>
-              </DialogHeader>
-
-              <OsisDetailHero
-                tone="masuk"
-                chips={
-                  <div className="flex flex-wrap items-center gap-1.5 pr-9">
-                    <Badge variant="green">Pemasukan</Badge>
-                    <Badge variant="yellow">{detailItem.kategori}</Badge>
-                    <Badge variant="outline">Blok Mingguan</Badge>
-                  </div>
-                }
-                title={detailItem.keterangan}
-                subtitle={detailItem.rentangLabel}
+        title={
+          detailItem && isKasUkGroup(detailItem)
+            ? "Blok Mingguan Uang Kas"
+            : "Detail Transaksi Kas"
+        }
+        subtitle={
+          detailItem
+            ? isKasUkGroup(detailItem)
+              ? detailItem.rentangLabel
+              : detailItem.keterangan || "Tanpa keterangan"
+            : undefined
+        }
+        icon={detailItem && isKasUkGroup(detailItem) ? Coins : Wallet}
+        iconTone={
+          detailItem && isKasUkGroup(detailItem)
+            ? "green"
+            : detailItem && detailItem.jenis === "masuk"
+              ? "green"
+              : "red"
+        }
+        size="md"
+        footer={
+          detailItem ? (
+            isKasUkGroup(detailItem) ? (
+              <Button
+                variant="yellow"
+                size="sm"
+                onClick={() => {
+                  setDetailItem(null);
+                  navigate("/uang-kas");
+                }}
               >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Buka Uang Kas
+              </Button>
+            ) : detailItem.uang_kas_setoran_id ? (
+              <Button
+                variant="yellow"
+                size="sm"
+                onClick={() => {
+                  setDetailItem(null);
+                  navigate("/uang-kas");
+                }}
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Buka Uang Kas
+              </Button>
+            ) : (
+              canManage && (
+                <>
+                  <Button
+                    variant="yellow"
+                    size="sm"
+                    onClick={() => openEditForm(detailItem)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteTarget(detailItem)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Hapus
+                  </Button>
+                </>
+              )
+            )
+          ) : undefined
+        }
+      >
+        {detailItem && isKasUkGroup(detailItem) ? (
+          <>
+            <OsisDetailHero
+              tone="masuk"
+              chips={
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="green">Pemasukan</Badge>
+                  <Badge variant="yellow">{detailItem.kategori}</Badge>
+                  <Badge variant="outline">Blok Mingguan</Badge>
+                </div>
+              }
+              title={detailItem.keterangan}
+              subtitle={detailItem.rentangLabel}
+            >
                 <div className="tabular text-2xl font-black tracking-tight text-[var(--tone-green-fg)] pt-0.5">
                   + {formatRupiah(detailItem.nominal)}
                 </div>
@@ -1520,50 +1617,36 @@ export function KeuanganPage() {
                 </div>
               </div>
 
+              {detailItem.bulanBreakdown.length > 1 && (
+                <div className="rounded-[14px] border-2 border-dashed border-[var(--bd)] bg-[var(--paper-2)]/70 p-3 text-xs space-y-1.5">
+                  <div className="font-black uppercase tracking-wider text-[10.5px] text-[var(--gray)]">
+                    Rincian Lintas Bulan (masuk Rekap Bulanan sesuai tgl setor)
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {detailItem.bulanBreakdown.map((b) => (
+                      <Badge key={b.ym} variant="outline" className="tabular text-[11px]">
+                        {fmtNamaBulan(b.ym)}: +{formatRupiah(b.nominal)} ({b.nSetor})
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="rounded-[14px] border-2 border-[var(--bd)] bg-[var(--yellow)]/20 p-3 text-xs font-semibold">
                 Blok ini adalah gabungan mingguan dari setoran <b>Uang Kas</b>.
                 Tambah, edit, atau hapus setoran per orang lewat halaman Uang
                 Kas.
               </div>
-
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setDetailItem(null)}
-                >
-                  Tutup
-                </Button>
-                <Button
-                  variant="yellow"
-                  onClick={() => {
-                    setDetailItem(null);
-                    navigate("/uang-kas");
-                  }}
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Buka Uang Kas
-                </Button>
-              </DialogFooter>
             </>
           ) : detailItem ? (
             (() => {
               const isMasuk = detailItem.jenis === "masuk";
               return (
                 <>
-                  <DialogHeader className="sr-only">
-                    <DialogTitle>
-                      {detailItem.keterangan || "Tanpa keterangan"}
-                    </DialogTitle>
-                    <DialogDescription>
-                      Detail transaksi {isMasuk ? "pemasukan" : "pengeluaran"}{" "}
-                      sebesar {formatRupiah(detailItem.nominal)}
-                    </DialogDescription>
-                  </DialogHeader>
-
                   <OsisDetailHero
                     tone={isMasuk ? "masuk" : "keluar"}
                     chips={
-                      <div className="flex flex-wrap items-center gap-1.5 pr-9">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={isMasuk ? "green" : "default"}>
                           {isMasuk ? "Pemasukan" : "Pengeluaran"}
                         </Badge>
@@ -1675,46 +1758,11 @@ export function KeuanganPage() {
                   </button>
                 </div>
               )}
-
-              <DialogFooter className="gap-2">
-                {detailItem.uang_kas_setoran_id ? (
-                  <Button
-                    variant="yellow"
-                    onClick={() => {
-                      setDetailItem(null);
-                      navigate("/uang-kas");
-                    }}
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                    Buka Uang Kas
-                  </Button>
-                ) : (
-                  canManage && (
-                    <>
-                      <Button
-                        variant="destructive"
-                        onClick={() => setDeleteTarget(detailItem)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Hapus
-                      </Button>
-                      <Button
-                        variant="yellow"
-                        onClick={() => openEditForm(detailItem)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                        Edit
-                      </Button>
-                    </>
-                  )
-                )}
-              </DialogFooter>
                 </>
               );
             })()
           ) : null}
-        </DialogContent>
-      </Dialog>
+      </OsisDetailDialog>
 
       {/* Lightbox Full-Size Photo Viewer */}
       <Dialog

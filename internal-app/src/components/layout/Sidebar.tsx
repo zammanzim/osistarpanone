@@ -15,8 +15,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { APP_CONFIG } from "@/lib/config";
 import {
   DASHBOARD_ITEM,
+  MAX_PINS,
   MENU_GROUPS,
   SIDEBAR_MODULES,
+  readUserPins,
+  subscribeUserPins,
+  writeUserPins,
   type MenuItemDef,
 } from "@/lib/menu";
 import { getFoto } from "@/lib/r2";
@@ -29,15 +33,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const MAX_PINS = 6;
 const CLOSED_GROUPS_KEY = "osis_internal_closed_groups";
-const DEFAULT_PINS = [
-  "kalender",
-  "agenda",
-  "program-bulanan",
-  "tabungan",
-  "uang-kas",
-];
 
 interface SidebarProps {
   collapsed: boolean;
@@ -99,36 +95,14 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, onCloseMobile]);
 
-  const pinsStorageKey = `osis_internal_pins_v1_${user?.id || "anon"}`;
-
-  const [pins, setPins] = React.useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(pinsStorageKey);
-      if (raw) {
-        const arr = JSON.parse(raw) as unknown;
-        if (Array.isArray(arr)) return arr.map(String).slice(0, MAX_PINS);
-      }
-    } catch {
-      // Gunakan default pins
-    }
-    return DEFAULT_PINS;
-  });
+  const [pins, setPins] = React.useState<string[]>(() =>
+    readUserPins(user?.id),
+  );
 
   React.useEffect(() => {
-    try {
-      const raw = localStorage.getItem(pinsStorageKey);
-      if (raw) {
-        const arr = JSON.parse(raw) as unknown;
-        if (Array.isArray(arr)) {
-          setPins(arr.map(String).slice(0, MAX_PINS));
-          return;
-        }
-      }
-    } catch {
-      // Abaikan
-    }
-    setPins(DEFAULT_PINS);
-  }, [pinsStorageKey]);
+    setPins(readUserPins(user?.id));
+    return subscribeUserPins(user?.id, setPins);
+  }, [user?.id]);
 
   const [closedGroups, setClosedGroups] = React.useState<string[]>(() => {
     try {
@@ -176,12 +150,7 @@ export function Sidebar({
       const next = exists
         ? prev.filter((x) => x !== id)
         : [id, ...prev].slice(0, MAX_PINS);
-      try {
-        localStorage.setItem(pinsStorageKey, JSON.stringify(next));
-      } catch {
-        // Abaikan
-      }
-      return next;
+      return writeUserPins(user?.id, next);
     });
   }
 

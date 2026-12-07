@@ -10,7 +10,9 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
+  Eye,
   FileText,
   Layers,
   Loader2,
@@ -48,25 +50,21 @@ import {
   OsisKvTile,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { CardGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -249,6 +247,7 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
   const bolehTambah = bisaGlobal || Boolean(sekbidSaya);
 
   const [filterSekbid, setFilterSekbid] = React.useState<number | null>(null);
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [filterStatus, setFilterStatus] = React.useState<"" | ProgramStatus>(
     "",
   );
@@ -642,6 +641,40 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         key={p.id}
         interactive
         onClick={() => setDetailItem(p)}
+        {...bindContextMenu(() => ({
+          title: p.nama || "Program Kerja",
+          subtitle: `${namaSekbid(p.sekbid_id)} · ${prog}% selesai`,
+          badge: isBulanan ? "Bulanan" : "Tahunan",
+          items: [
+            {
+              label: "Lihat Detail",
+              icon: Eye,
+              tone: "blue",
+              onSelect: () => setDetailItem(p),
+            },
+            {
+              label: "Salin Nama Program",
+              icon: Copy,
+              onSelect: () =>
+                copyToClipboard(p.nama || "", "Nama program disalin!"),
+            },
+            { type: "separator" },
+            {
+              label: "Edit Program",
+              icon: Pencil,
+              tone: "yellow",
+              hidden: !editable,
+              onSelect: () => openEdit(p),
+            },
+            {
+              label: "Hapus Program",
+              icon: Trash2,
+              danger: true,
+              hidden: !editable,
+              onSelect: () => setDeleteTarget(p),
+            },
+          ],
+        }))}
         className="flex flex-col overflow-hidden rounded-[18px] border-[2.5px] border-[var(--bd)] shadow-[4px_4px_0_var(--sh)]"
       >
         <CardContent className="flex flex-1 flex-col justify-between gap-3.5 p-4">
@@ -757,22 +790,6 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         kicker="PROKER & MEDIA"
         title={judulHalaman}
         subtitle={deskripsiHalaman}
-        meta={
-          <>
-            <Badge variant="yellow" className="tabular">
-              <TrendingUp className="h-3 w-3" />
-              <span>Rata-rata {stats.avgProgress}%</span>
-            </Badge>
-            <Badge variant="outline" className="tabular">
-              <Layers className="h-3 w-3" />
-              <span>{stats.total} Program</span>
-            </Badge>
-            <Badge variant="green" className="tabular">
-              <CheckCircle2 className="h-3 w-3" />
-              <span>{stats.selesai} Selesai</span>
-            </Badge>
-          </>
-        }
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">
@@ -878,7 +895,12 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
       </OsisSearchBar>
 
       {/* Workspace 2-Kolom 70% Kiri (Daftar Program) / 30% Kanan (Stat, Sekbid & Status) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Daftar Program"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
           <div className="osis-side-stats grid grid-cols-2 gap-2.5">
             <OsisStatCard
@@ -888,7 +910,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               icon={Layers}
               tone="ink"
               active={filterStatus === ""}
-              onClick={() => setFilterStatus("")}
+              onClick={() => {
+                setFilterStatus("");
+                setMobileTab("main");
+              }}
             />
 
             <OsisStatCard
@@ -899,9 +924,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               tone="blue"
               valueClassName="text-[var(--tone-blue-fg)]"
               active={filterStatus === "berjalan"}
-              onClick={() =>
-                setFilterStatus((cur) => (cur === "berjalan" ? "" : "berjalan"))
-              }
+              onClick={() => {
+                setFilterStatus((cur) => (cur === "berjalan" ? "" : "berjalan"));
+                setMobileTab("main");
+              }}
             />
 
             <OsisStatCard
@@ -913,9 +939,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               surface="mint"
               valueClassName="text-[var(--green)]"
               active={filterStatus === "selesai"}
-              onClick={() =>
-                setFilterStatus((cur) => (cur === "selesai" ? "" : "selesai"))
-              }
+              onClick={() => {
+                setFilterStatus((cur) => (cur === "selesai" ? "" : "selesai"));
+                setMobileTab("main");
+              }}
             />
 
             <OsisStatCard
@@ -925,9 +952,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               icon={Clock}
               tone="yellow"
               active={filterStatus === "rencana"}
-              onClick={() =>
-                setFilterStatus((cur) => (cur === "rencana" ? "" : "rencana"))
-              }
+              onClick={() => {
+                setFilterStatus((cur) => (cur === "rencana" ? "" : "rencana"));
+                setMobileTab("main");
+              }}
             />
 
             <OsisStatCard
@@ -976,7 +1004,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           <button
             type="button"
-            onClick={() => setFilterSekbid(null)}
+            onClick={() => {
+              setFilterSekbid(null);
+              setMobileTab("main");
+            }}
             className="shrink-0 cursor-pointer"
           >
             <Badge
@@ -992,9 +1023,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               <button
                 key={sb.id}
                 type="button"
-                onClick={() =>
-                  setFilterSekbid((prev) => (prev === sb.id ? null : sb.id))
-                }
+                onClick={() => {
+                  setFilterSekbid((prev) => (prev === sb.id ? null : sb.id));
+                  setMobileTab("main");
+                }}
                 className="shrink-0 cursor-pointer"
               >
                 <Badge
@@ -1013,7 +1045,10 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         <div className="flex flex-wrap items-center gap-1.5 border-t-2 border-dashed border-[var(--line)] pt-2.5">
           <button
             type="button"
-            onClick={() => setFilterStatus("")}
+            onClick={() => {
+              setFilterStatus("");
+              setMobileTab("main");
+            }}
             className="cursor-pointer"
           >
             <Badge
@@ -1038,11 +1073,12 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
               <button
                 key={opt.value}
                 type="button"
-                onClick={() =>
+                onClick={() => {
                   setFilterStatus((cur) =>
                     cur === opt.value ? "" : opt.value,
-                  )
-                }
+                  );
+                  setMobileTab("main");
+                }}
                 className="cursor-pointer"
               >
                 <Badge
@@ -1132,25 +1168,55 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         </div>
       )}
         </section>
-      </div>
+      </OsisWorkspace>
 
-      {/* Detail Modal */}
-      <Dialog
+      {/* Detail Modal (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(detailItem)}
         onOpenChange={(o) => !o && setDetailItem(null)}
-      >
-        <DialogContent className="max-w-xl">
-          {detailItem && (
+        title={`Detail ${judulHalaman}`}
+        subtitle="Jadwal, penanggung jawab, dan capaian pelaksanaan program."
+        icon={CalendarDays}
+        iconTone="blue"
+        size="md"
+        footer={
+          detailItem ? (
             <>
-              <DialogHeader>
-                <DialogTitle>Detail {judulHalaman}</DialogTitle>
-                <DialogDescription>
-                  Jadwal, penanggung jawab, dan capaian pelaksanaan program.
-                </DialogDescription>
-              </DialogHeader>
-
-              {/* Signature Neo-Brutalist Detail Hero */}
-              <OsisDetailHero
+              <Button variant="outline" size="sm" asChild>
+                <Link to={detailKalenderUrl}>
+                  <CalendarCheck className="h-3.5 w-3.5" />
+                  <span>Kalender</span>
+                  <ExternalLink className="h-3 w-3 opacity-70" />
+                </Link>
+              </Button>
+              {bisaKendali(detailItem.sekbid_id, detailItem.angkatan_id) && (
+                <>
+                  <Button
+                    variant="yellow"
+                    size="sm"
+                    onClick={() => openEdit(detailItem)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteTarget(detailItem)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Hapus</span>
+                  </Button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {detailItem && (
+          <>
+            {/* Signature Neo-Brutalist Detail Hero */}
+            <OsisDetailHero
                 tone="blue"
                 chips={
                   <>
@@ -1246,41 +1312,9 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
                   />
                 )}
               </div>
-
-              <DialogFooter className="sm:justify-between">
-                <Button variant="outline" size="sm" asChild>
-                  <Link to={detailKalenderUrl}>
-                    <CalendarCheck className="h-3.5 w-3.5" />
-                    <span>Lihat di Kalender</span>
-                    <ExternalLink className="h-3 w-3 opacity-70" />
-                  </Link>
-                </Button>
-
-                {bisaKendali(detailItem.sekbid_id, detailItem.angkatan_id) && (
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="yellow"
-                      size="sm"
-                      onClick={() => openEdit(detailItem)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Edit</span>
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeleteTarget(detailItem)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus</span>
-                    </Button>
-                  </div>
-                )}
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </OsisDetailDialog>
 
       {/* Add / Edit Form Bottom Sheet */}
       <OsisSheet

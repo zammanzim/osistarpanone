@@ -42,7 +42,7 @@ function mapProfilError(err: unknown, map: Record<string, string>): string {
 }
 
 export function ProfilPage() {
-  const { user, akses, isSuper, refreshAuth } = useAuth();
+  const { user, akses, isSuper, isSimulasi, refreshAuth } = useAuth();
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   const [nama, setNama] = React.useState(user?.nama || "");
@@ -97,6 +97,10 @@ export function ProfilPage() {
         : { label: "Kosong", variant: "secondary" as const };
 
   function handleSelectFile(file: File | undefined | null) {
+    if (isSimulasi) {
+      toast.info("Ubah foto dikunci selama Mode Uji OSIS aktif.");
+      return;
+    }
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       toast.error("File harus berupa gambar.");
@@ -109,6 +113,10 @@ export function ProfilPage() {
   }
 
   function handleStageRemoveFoto() {
+    if (isSimulasi) {
+      toast.info("Ubah foto dikunci selama Mode Uji OSIS aktif.");
+      return;
+    }
     if (pendingUrl) URL.revokeObjectURL(pendingUrl);
     setPendingUrl(null);
     setPendingFile(null);
@@ -118,6 +126,10 @@ export function ProfilPage() {
 
   async function handleSaveProfil(e: React.FormEvent) {
     e.preventDefault();
+    if (isSimulasi) {
+      toast.info("Edit profil dikunci selama Mode Uji OSIS aktif.");
+      return;
+    }
     if (!user) return;
     if (!nama.trim()) {
       toast.error("Nama wajib diisi.");
@@ -154,6 +166,10 @@ export function ProfilPage() {
 
   async function handleSaveUsername(e: React.FormEvent) {
     e.preventDefault();
+    if (isSimulasi) {
+      toast.info("Ganti username dikunci selama Mode Uji OSIS aktif.");
+      return;
+    }
     if (!user) return;
     const clean = username.trim();
     if (clean === user.username) {
@@ -185,6 +201,10 @@ export function ProfilPage() {
 
   async function handleSavePassword(e: React.FormEvent) {
     e.preventDefault();
+    if (isSimulasi) {
+      toast.info("Ganti password dikunci selama Mode Uji OSIS aktif.");
+      return;
+    }
     if (!user) return;
     if (!pwLama) {
       toast.error("Password lama diisi dulu.");
@@ -253,9 +273,19 @@ export function ProfilPage() {
               </div>
               <button
                 type="button"
+                disabled={isSimulasi}
                 onClick={() => fileInputRef.current?.click()}
-                title="Ganti foto profil"
-                className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-[12px] border-2 border-[var(--bd)] bg-[var(--red)] text-white shadow-[2px_2px_0_var(--sh)] nb-interactive-sm cursor-pointer"
+                title={
+                  isSimulasi
+                    ? "Dikunci saat Mode Uji OSIS"
+                    : "Ganti foto profil"
+                }
+                className={cn(
+                  "absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-[12px] border-2 border-[var(--bd)] bg-[var(--red)] text-white shadow-[2px_2px_0_var(--sh)]",
+                  isSimulasi
+                    ? "opacity-50 cursor-not-allowed"
+                    : "nb-interactive-sm cursor-pointer",
+                )}
               >
                 <Camera className="h-4 w-4" />
               </button>
@@ -319,6 +349,15 @@ export function ProfilPage() {
             action={<Badge variant={fotoStatus.variant}>{fotoStatus.label}</Badge>}
           >
             <form onSubmit={handleSaveProfil} className="space-y-5">
+              {isSimulasi && (
+                <div className="flex items-center gap-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs font-bold text-[var(--tone-amber-fg)]">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>
+                    Mode Uji OSIS aktif — edit profil, username, &amp; password
+                    dikunci agar tidak mengubah akun aslimu.
+                  </span>
+                </div>
+              )}
               {/* Dropzone Foto */}
               <div className="space-y-2">
                 <Label>Foto Profil (R2)</Label>
@@ -334,29 +373,33 @@ export function ProfilPage() {
                 />
                 <div
                   role="button"
-                  tabIndex={0}
-                  onClick={() => fileInputRef.current?.click()}
+                  tabIndex={isSimulasi ? -1 : 0}
+                  onClick={() => {
+                    if (!isSimulasi) fileInputRef.current?.click();
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
+                    if (!isSimulasi && (e.key === "Enter" || e.key === " ")) {
                       e.preventDefault();
                       fileInputRef.current?.click();
                     }
                   }}
                   onDragOver={(e) => {
                     e.preventDefault();
-                    setDragOver(true);
+                    if (!isSimulasi) setDragOver(true);
                   }}
                   onDragLeave={() => setDragOver(false)}
                   onDrop={(e) => {
                     e.preventDefault();
                     setDragOver(false);
-                    handleSelectFile(e.dataTransfer.files?.[0]);
+                    if (!isSimulasi) handleSelectFile(e.dataTransfer.files?.[0]);
                   }}
                   className={cn(
-                    "flex items-center gap-4 rounded-[18px] border-[2.5px] border-dashed p-4 transition-colors cursor-pointer",
-                    dragOver
-                      ? "border-[var(--red)] bg-[var(--red)]/10"
-                      : "border-[var(--bd)] bg-[var(--paper)] hover:bg-[var(--paper-2)]",
+                    "flex items-center gap-4 rounded-[18px] border-[2.5px] border-dashed p-4 transition-colors",
+                    isSimulasi
+                      ? "border-[var(--line)] bg-[var(--paper-2)]/60 opacity-60 cursor-not-allowed"
+                      : dragOver
+                        ? "border-[var(--red)] bg-[var(--red)]/10 cursor-pointer"
+                        : "border-[var(--bd)] bg-[var(--paper)] hover:bg-[var(--paper-2)] cursor-pointer",
                   )}
                 >
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)]">
@@ -385,6 +428,7 @@ export function ProfilPage() {
                       type="button"
                       variant="outline"
                       size="sm"
+                      disabled={isSimulasi}
                       onClick={handleStageRemoveFoto}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-[var(--red)]" />
@@ -403,7 +447,7 @@ export function ProfilPage() {
                     value={nama}
                     onChange={(e) => setNama(e.target.value)}
                     placeholder="Nama lengkap kamu"
-                    disabled={savingProfil}
+                    disabled={savingProfil || isSimulasi}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -437,11 +481,11 @@ export function ProfilPage() {
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
                   placeholder="Tulis bio singkat atau motto tugas OSIS..."
-                  disabled={savingProfil}
+                  disabled={savingProfil || isSimulasi}
                 />
               </div>
 
-              <Button type="submit" disabled={savingProfil}>
+              <Button type="submit" disabled={savingProfil || isSimulasi}>
                 {savingProfil ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
@@ -504,9 +548,13 @@ export function ProfilPage() {
                   maxLength={30}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="username_baru"
-                  disabled={savingUser}
+                  disabled={savingUser || isSimulasi}
                 />
-                <Button type="submit" variant="yellow" disabled={savingUser}>
+                <Button
+                  type="submit"
+                  variant="yellow"
+                  disabled={savingUser || isSimulasi}
+                >
                   {savingUser ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
@@ -558,7 +606,7 @@ export function ProfilPage() {
                         value={field.val}
                         onChange={(e) => field.set(e.target.value)}
                         placeholder={field.placeholder}
-                        disabled={savingPw}
+                        disabled={savingPw || isSimulasi}
                         className="pr-10"
                       />
                       <button
@@ -604,7 +652,7 @@ export function ProfilPage() {
                   type="submit"
                   variant="outline"
                   className="w-full"
-                  disabled={savingPw}
+                  disabled={savingPw || isSimulasi}
                 >
                   {savingPw ? (
                     <Loader2 className="h-4 w-4 animate-spin" />

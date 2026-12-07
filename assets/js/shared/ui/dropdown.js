@@ -258,10 +258,17 @@
       var lagiBuka = w.classList.contains("buka");
       tutupSemua();
       if (!lagiBuka) {
+        segarkan(w);
+        // Flip ke atas bila ruang bawah sempit agar muncul dari arah trigger
+        var rect = btn.getBoundingClientRect();
+        var ruangBawah = window.innerHeight - rect.bottom - 10;
+        var ruangAtas = rect.top - 10;
+        var perluAtas = ruangBawah < 240 && ruangAtas > ruangBawah;
+        w.classList.toggle("atas", perluAtas);
+        void list.offsetWidth;
         w.classList.add("buka");
         btn.setAttribute("aria-expanded", "true");
         TERBUKA = w;
-        segarkan(w);
         // search dikosongin tiap buka.
         if (boxCari.style.display !== "none") {
           inp.value = "";

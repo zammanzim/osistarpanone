@@ -98,12 +98,11 @@ export function OsisSheet({
   // Body scroll lock selama sheet terbuka
   React.useEffect(() => {
     if (!rendered) return;
-    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       // Hanya buka kunci kalau tidak ada sheet lain yang masih aktif
       if (!document.querySelector(".osis-sheet.open")) {
-        document.body.style.overflow = prev;
+        document.body.style.overflow = "";
       }
     };
   }, [rendered]);
@@ -116,7 +115,7 @@ export function OsisSheet({
         // Jangan tutup sheet kalau ada dropdown / Radix Dialog / ConfirmDialog di atasnya
         if (
           document.querySelector(
-            '[data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport], [role="dialog"][data-state="open"]',
+            '[data-osis-ctx-menu="open"], [data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport], [role="dialog"][data-state="open"]',
           )
         ) {
           return;

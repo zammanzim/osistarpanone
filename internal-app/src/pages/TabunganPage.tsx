@@ -9,6 +9,8 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
+  Eye,
   Layers,
   Loader2,
   Minus,
@@ -52,32 +54,26 @@ import {
   OsisKvTile,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 type StatusFilter = "" | "belum" | "lunas";
 type SortMode = "nama" | "saldo" | "belum";
 
-const DEFAULT_GRUP_LIMIT = 12;
-const STEP_GRUP_LIMIT = 15;
 const DEFAULT_HARI_LIMIT = 3;
 
 function hariIni(): string {
@@ -127,9 +123,10 @@ function fmtTanggalWaktu(ts: string | null | undefined): string {
 
 export function TabunganPage() {
   const queryClient = useQueryClient();
-  const { user, angkatanAktif, angkatanAktifObj, bisa, butuh } = useAuth();
+  const { user, angkatanAktif, bisa, butuh } = useAuth();
 
   const canManage = bisa("tabungan");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
   // Non-manager default: hanya milik sendiri; pemegang hak: lihat semua
   const [hanyaSaya, setHanyaSaya] = React.useState<boolean>(() => !canManage);
@@ -146,7 +143,6 @@ export function TabunganPage() {
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("");
   const [sortBy, setSortBy] = React.useState<SortMode>("nama");
   const [orangFilter, setOrangFilter] = React.useState("");
-  const [grupLimit, setGrupLimit] = React.useState(DEFAULT_GRUP_LIMIT);
 
   // Accordion & per-card day expansion state
   const [openGrups, setOpenGrups] = React.useState<Set<string>>(
@@ -339,8 +335,6 @@ export function TabunganPage() {
     return list;
   }, [rowsLingkup, q, orangFilter, statusFilter, sortBy, milikSaya]);
 
-  const visibleGrups = filteredGrups.slice(0, grupLimit);
-  const remainingGrups = Math.max(0, filteredGrups.length - visibleGrups.length);
   const hasFilters = Boolean(
     q.trim() || statusFilter || orangFilter || sortBy !== "nama",
   );
@@ -414,7 +408,6 @@ export function TabunganPage() {
     setStatusFilter("");
     setOrangFilter("");
     setSortBy("nama");
-    setGrupLimit(DEFAULT_GRUP_LIMIT);
   }
 
   function toggleCardOpen(kunci: string) {
@@ -438,7 +431,6 @@ export function TabunganPage() {
   function toggleLingkup() {
     setHanyaSaya((prev) => !prev);
     setOrangFilter("");
-    setGrupLimit(DEFAULT_GRUP_LIMIT);
   }
 
   // ============ FORMS & MUTATIONS ============
@@ -472,6 +464,44 @@ export function TabunganPage() {
     setFormOpen(true);
   }
 
+  const formSaldoInfo = React.useMemo(() => {
+    const targetKey = normNama(form.nama);
+    const nominal = parseRupiahInput(form.nominalRaw);
+    let saldoTanpaEdit = 0;
+    if (targetKey) {
+      for (const r of rowsAll) {
+        if (editingRow && r.id === editingRow.id) continue;
+        if (normNama(r.nama) === targetKey) {
+          saldoTanpaEdit += nilaiTabungan(r);
+        }
+      }
+    }
+    const delta = form.jenis === "keluar" ? -nominal : nominal;
+    const saldoSetelah = saldoTanpaEdit + delta;
+
+    let saldoAsalSetelah = 0;
+    const asalKey = editingRow ? normNama(editingRow.nama) : "";
+    if (editingRow && asalKey && asalKey !== targetKey) {
+      for (const r of rowsAll) {
+        if (r.id === editingRow.id) continue;
+        if (normNama(r.nama) === asalKey) {
+          saldoAsalSetelah += nilaiTabungan(r);
+        }
+      }
+    }
+
+    const saldoKurang =
+      Boolean(targetKey) && (saldoSetelah < 0 || saldoAsalSetelah < 0);
+
+    return {
+      nominal,
+      saldoTanpaEdit,
+      saldoSetelah,
+      saldoAsalSetelah,
+      saldoKurang,
+    };
+  }, [rowsAll, form.nama, form.nominalRaw, form.jenis, editingRow]);
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sesi tidak valid.");
@@ -482,6 +512,16 @@ export function TabunganPage() {
       if (!nama) throw new Error("Pilih nama penabung dari daftar.");
       if (!form.tanggal) throw new Error("Tanggal wajib diisi.");
       if (nominal <= 0) throw new Error("Nominal harus lebih dari 0.");
+      if (formSaldoInfo.saldoSetelah < 0) {
+        throw new Error(
+          `Saldo ${nama} tidak mencukupi (tersedia ${formatRupiah(Math.max(0, formSaldoInfo.saldoTanpaEdit))}).`,
+        );
+      }
+      if (formSaldoInfo.saldoAsalSetelah < 0) {
+        throw new Error(
+          `Tidak bisa memindahkan setoran dari ${editingRow?.nama || "penabung asal"} karena saldonya akan menjadi minus.`,
+        );
+      }
 
       if (editingRow) {
         await updateTabungan({
@@ -644,6 +684,59 @@ export function TabunganPage() {
 
   const showLingkupToggle = !canManage && rowsAll.length > 0;
 
+  const saldoCard = (
+    <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
+            <PiggyBank className="h-3.5 w-3.5 text-[var(--yellow)]" />
+            Total Saldo {hanyaSaya ? "Tabunganku" : "Tabungan"}
+          </span>
+          <span
+            className={cn(
+              "tabular rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
+              stats.belum === 0 && rowsLingkup.length > 0
+                ? "bg-[#7ee2a0] text-[#0b3b18]"
+                : "bg-[var(--yellow)] text-[var(--on-yellow)]",
+            )}
+          >
+            {stats.pctCek}% Ceklis
+          </span>
+        </div>
+
+        <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
+          {formatRupiah(stats.totalSaldo)}
+        </div>
+      </div>
+
+      <div className="space-y-2.5">
+        <div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
+            <div
+              className="h-full bg-[#4cd97b] transition-all duration-300"
+              style={{ width: `${stats.pctCek}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
+            <span>
+              {stats.sudah} / {rowsLingkup.length} terverifikasi
+            </span>
+            <span>{stats.belum} belum ceklis</span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
+          <span className="tabular font-black text-[#7ee2a0]">
+            + {formatRupiah(stats.totalMasuk)}
+          </span>
+          <span className="tabular font-black text-[#ff9d9d]">
+            − {formatRupiah(stats.totalKeluar)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       <style>{`
@@ -670,26 +763,6 @@ export function TabunganPage() {
         kicker="BENDAHARA OSIS"
         title="Tabungan Pengurus"
         subtitle="Setoran & penarikan tabungan per pengurus, saldo jalan otomatis, dan verifikasi ceklis."
-        meta={
-          <>
-            {showLingkupToggle && (
-              <Badge variant={hanyaSaya ? "green" : "yellow"}>
-                {hanyaSaya ? "Hanya Milik Saya" : "Semua Pengurus"}
-              </Badge>
-            )}
-            <Badge variant="outline" className="tabular">
-              <CheckCircle2 className="h-3 w-3" />
-              {stats.pctCek}% terverifikasi
-            </Badge>
-            <Badge variant="secondary" className="tabular">
-              <Users className="h-3 w-3" />
-              {stats.penabung} penabung
-            </Badge>
-            {angkatanAktifObj?.nama && (
-              <Badge variant="dark">{angkatanAktifObj.nama}</Badge>
-            )}
-          </>
-        }
       />
 
       <OsisFab
@@ -713,58 +786,14 @@ export function TabunganPage() {
       />
 
       {/* Workspace 2-Kolom 70% Kiri (Buku Tabungan) / 30% Kanan (Saldo, Stat & Daftar Penabung) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Buku Tabungan"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
-          <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
-                <PiggyBank className="h-3.5 w-3.5 text-[var(--yellow)]" />
-                Total Saldo {hanyaSaya ? "Tabunganku" : "Tabungan"}
-              </span>
-              <span
-                className={cn(
-                  "tabular rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
-                  stats.belum === 0 && rowsLingkup.length > 0
-                    ? "bg-[#7ee2a0] text-[#0b3b18]"
-                    : "bg-[var(--yellow)] text-[var(--on-yellow)]",
-                )}
-              >
-                {stats.pctCek}% Ceklis
-              </span>
-            </div>
-
-            <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
-              {formatRupiah(stats.totalSaldo)}
-            </div>
-          </div>
-
-          <div className="space-y-2.5">
-            <div>
-              <div className="h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
-                <div
-                  className="h-full bg-[#4cd97b] transition-all duration-300"
-                  style={{ width: `${stats.pctCek}%` }}
-                />
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
-                <span>
-                  {stats.sudah} / {rowsLingkup.length} terverifikasi
-                </span>
-                <span>{stats.belum} belum ceklis</span>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
-              <span className="tabular font-black text-[#7ee2a0]">
-                + {formatRupiah(stats.totalMasuk)}
-              </span>
-              <span className="tabular font-black text-[#ff9d9d]">
-                − {formatRupiah(stats.totalKeluar)}
-              </span>
-            </div>
-          </div>
-        </div>
+          {saldoCard}
 
         <div className="osis-side-stats grid grid-cols-2 gap-2.5">
           <OsisStatCard
@@ -795,9 +824,10 @@ export function TabunganPage() {
             icon={Clock}
             tone="red"
             active={statusFilter === "belum"}
-            onClick={() =>
-              setStatusFilter((prev) => (prev === "belum" ? "" : "belum"))
-            }
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "belum" ? "" : "belum"));
+              setMobileTab("main");
+            }}
             value={
               <>
                 {stats.belum}{" "}
@@ -832,9 +862,10 @@ export function TabunganPage() {
             tone="green"
             surface="mint"
             active={statusFilter === "lunas"}
-            onClick={() =>
-              setStatusFilter((prev) => (prev === "lunas" ? "" : "lunas"))
-            }
+            onClick={() => {
+              setStatusFilter((prev) => (prev === "lunas" ? "" : "lunas"));
+              setMobileTab("main");
+            }}
             value={formatRupiah(stats.totalBulan)}
             valueClassName="text-[var(--green)] text-lg sm:text-xl"
             sub={
@@ -875,7 +906,7 @@ export function TabunganPage() {
                       if (next) {
                         setOpenGrups((prev) => new Set(prev).add(next));
                       }
-                      setGrupLimit(DEFAULT_GRUP_LIMIT);
+                      setMobileTab("main");
                     }}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-left transition-all cursor-pointer",
@@ -915,13 +946,11 @@ export function TabunganPage() {
 
         {/* Kiri 70%: Buku Tabungan Pengurus */}
         <section className="osis-main">
+          <div className="min-[960px]:hidden">{saldoCard}</div>
           {/* Top-Nav Integrated Search & Filter Drawer */}
           <OsisSearchBar
             value={q}
-            onChange={(v) => {
-              setQ(v);
-              setGrupLimit(DEFAULT_GRUP_LIMIT);
-            }}
+            onChange={setQ}
             placeholder="Cari nama penabung..."
             filterTitle="Filter & Urutkan"
             activeFilterCount={
@@ -947,10 +976,7 @@ export function TabunganPage() {
                     type="button"
                     className={cn("osis-sb-pill", statusFilter === st.key && "on")}
                     aria-pressed={statusFilter === st.key}
-                    onClick={() => {
-                      setStatusFilter(st.key);
-                      setGrupLimit(DEFAULT_GRUP_LIMIT);
-                    }}
+                    onClick={() => setStatusFilter(st.key)}
                   >
                     {st.label}
                   </button>
@@ -986,10 +1012,7 @@ export function TabunganPage() {
                 <button
                   key={st.key || "all"}
                   type="button"
-                  onClick={() => {
-                    setStatusFilter(st.key);
-                    setGrupLimit(DEFAULT_GRUP_LIMIT);
-                  }}
+                  onClick={() => setStatusFilter(st.key)}
                   className="cursor-pointer"
                 >
                   <Badge
@@ -1033,7 +1056,7 @@ export function TabunganPage() {
             </div>
 
             <span className="tabular text-xs font-extrabold text-[var(--gray)]">
-              {visibleGrups.length} penabung ·{" "}
+              {filteredGrups.length} penabung ·{" "}
               {filteredGrups.reduce((a, g) => a + g.rows.length, 0)} setoran
             </span>
           </div>
@@ -1105,7 +1128,7 @@ export function TabunganPage() {
               </div>
             ) : (
               <>
-                {visibleGrups.map((g) => {
+                {filteredGrups.map((g) => {
                   const isOpen = openGrups.has(g.kunci);
                   const isHariExpanded = expandedHariGrups.has(g.kunci);
                   const sudahSemua = g.rows.length > 0 && g.belum === 0;
@@ -1297,6 +1320,53 @@ export function TabunganPage() {
                                           role="button"
                                           tabIndex={0}
                                           onClick={() => setDetailRow(r)}
+                                          {...bindContextMenu(() => ({
+                                            title: r.nama,
+                                            subtitle: `${keluar ? "−" : "+"} ${formatRupiah(r.nominal)} · ${fmtTanggalPendek(r.tanggal)}`,
+                                            badge: keluar ? "Tarik" : "Setor",
+                                            items: [
+                                              {
+                                                label: "Lihat Detail",
+                                                icon: Eye,
+                                                tone: "blue",
+                                                onSelect: () => setDetailRow(r),
+                                              },
+                                              {
+                                                label: r.cek
+                                                  ? "Batal Ceklis"
+                                                  : "Tandai Ceklis",
+                                                icon: Check,
+                                                tone: "green",
+                                                hidden: !canToggle,
+                                                disabled: isToggling,
+                                                onSelect: () => handleToggleCek(r),
+                                              },
+                                              {
+                                                label: "Salin Ringkasan",
+                                                icon: Copy,
+                                                onSelect: () =>
+                                                  copyToClipboard(
+                                                    `${r.nama} — ${keluar ? "-" : "+"}${formatRupiah(r.nominal)} (${fmtTanggalPendek(r.tanggal)})`,
+                                                    "Ringkasan tabungan disalin!",
+                                                  ),
+                                              },
+                                              { type: "separator" },
+                                              {
+                                                label: "Edit Transaksi",
+                                                icon: Pencil,
+                                                tone: "yellow",
+                                                hidden: !canManage,
+                                                onSelect: () => openEditForm(r),
+                                              },
+                                              {
+                                                label: "Hapus Transaksi",
+                                                icon: Trash2,
+                                                danger: true,
+                                                hidden: !canManage,
+                                                onSelect: () => setDeleteTarget(r),
+                                              },
+                                            ],
+                                          }))}
                                           onKeyDown={(e) => {
                                             if (
                                               e.key === "Enter" ||
@@ -1456,43 +1526,6 @@ export function TabunganPage() {
                   );
                 })}
 
-                {/* Group Pagination + Bottom Scope Toggle */}
-                {(remainingGrups > 0 ||
-                  visibleGrups.length > DEFAULT_GRUP_LIMIT) && (
-                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-                    {remainingGrups > 0 && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          setGrupLimit((n) => n + STEP_GRUP_LIMIT)
-                        }
-                      >
-                        Tampilkan Lebih Banyak (+
-                        {Math.min(remainingGrups, STEP_GRUP_LIMIT)})
-                      </Button>
-                    )}
-                    {remainingGrups > STEP_GRUP_LIMIT && (
-                      <Button
-                        size="sm"
-                        onClick={() => setGrupLimit(filteredGrups.length)}
-                      >
-                        <Layers className="h-3.5 w-3.5" />
-                        Lihat Semua ({filteredGrups.length})
-                      </Button>
-                    )}
-                    {visibleGrups.length > DEFAULT_GRUP_LIMIT && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setGrupLimit(DEFAULT_GRUP_LIMIT)}
-                      >
-                        Ringkas ({DEFAULT_GRUP_LIMIT})
-                      </Button>
-                    )}
-                  </div>
-                )}
-
                 {showLingkupToggle && (
                   <div className="flex justify-center pt-2">
                     <Button
@@ -1518,42 +1551,85 @@ export function TabunganPage() {
             )}
           </OsisPanel>
         </section>
-      </div>
+      </OsisWorkspace>
 
       {/* Transaction Detail Modal */}
-      <Dialog
+      <OsisDetailDialog
         open={Boolean(detailRow)}
         onOpenChange={(o) => !o && setDetailRow(null)}
+        title="Detail Tabungan"
+        subtitle={
+          detailRow
+            ? `${detailRow.nama} · ${fmtTanggalPendek(detailRow.tanggal)}`
+            : undefined
+        }
+        icon={PiggyBank}
+        iconTone={
+          detailRow && isTabunganKeluar(detailRow) ? "red" : "green"
+        }
+        size="sm"
+        footer={
+          detailRow
+            ? (() => {
+                const canToggle = canManage || milikSaya(detailRow.nama);
+                return (
+                  <>
+                    {canToggle && (
+                      <Button
+                        size="sm"
+                        variant={detailRow.cek ? "outline" : "yellow"}
+                        disabled={pendingCekIds.has(detailRow.id)}
+                        onClick={() => handleToggleCek(detailRow)}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        {detailRow.cek ? "Batal Ceklis" : "Ceklis"}
+                      </Button>
+                    )}
+                    {canManage && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="yellow"
+                          onClick={() => openEditForm(detailRow)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => setDeleteTarget(detailRow)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Hapus
+                        </Button>
+                      </>
+                    )}
+                  </>
+                );
+              })()
+            : undefined
+        }
       >
-        <DialogContent className="max-w-md">
-          {detailRow && (() => {
-            const keluar = isTabunganKeluar(detailRow);
-            const canToggle = canManage || milikSaya(detailRow.nama);
-            return (
-              <>
-                <DialogHeader className="sr-only">
-                  <DialogTitle>{detailRow.nama}</DialogTitle>
-                  <DialogDescription>
-                    Detail transaksi {keluar ? "penarikan" : "setoran"} tabungan{" "}
-                    {formatRupiah(detailRow.nominal)}
-                  </DialogDescription>
-                </DialogHeader>
-
-                <OsisDetailHero
-                  tone={keluar ? "keluar" : "masuk"}
-                  chips={
-                    <div className="flex flex-wrap items-center gap-1.5 pr-9">
-                      <Badge variant={keluar ? "default" : "green"}>
-                        {keluar ? "Penarikan" : "Setoran"}
-                      </Badge>
-                      <Badge variant={detailRow.cek ? "green" : "yellow"}>
-                        {detailRow.cek ? "Sudah diceklis ✓" : "Belum diceklis"}
-                      </Badge>
-                    </div>
-                  }
-                  title={detailRow.nama}
-                  subtitle={fmtTanggalPendek(detailRow.tanggal)}
-                >
+        {detailRow && (() => {
+          const keluar = isTabunganKeluar(detailRow);
+          return (
+            <>
+              <OsisDetailHero
+                tone={keluar ? "keluar" : "masuk"}
+                chips={
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={keluar ? "default" : "green"}>
+                      {keluar ? "Penarikan" : "Setoran"}
+                    </Badge>
+                    <Badge variant={detailRow.cek ? "green" : "yellow"}>
+                      {detailRow.cek ? "Sudah diceklis ✓" : "Belum diceklis"}
+                    </Badge>
+                  </div>
+                }
+                title={detailRow.nama}
+                subtitle={fmtTanggalPendek(detailRow.tanggal)}
+              >
                   <div
                     className={cn(
                       "tabular text-2xl font-black tracking-tight pt-0.5",
@@ -1596,42 +1672,10 @@ export function TabunganPage() {
                     value={detailRow.pengunggah || "-"}
                   />
                 </div>
-
-                <DialogFooter className="gap-2">
-                  {canToggle && (
-                    <Button
-                      variant={detailRow.cek ? "outline" : "yellow"}
-                      disabled={pendingCekIds.has(detailRow.id)}
-                      onClick={() => handleToggleCek(detailRow)}
-                    >
-                      <Check className="h-4 w-4" />
-                      {detailRow.cek ? "Batal Ceklis" : "Tandai Ceklis"}
-                    </Button>
-                  )}
-                  {canManage && (
-                    <>
-                      <Button
-                        variant="destructive"
-                        onClick={() => setDeleteTarget(detailRow)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Hapus
-                      </Button>
-                      <Button
-                        variant="default"
-                        onClick={() => openEditForm(detailRow)}
-                      >
-                        <Pencil className="h-4 w-4" />
-                        Edit
-                      </Button>
-                    </>
-                  )}
-                </DialogFooter>
               </>
             );
           })()}
-        </DialogContent>
-      </Dialog>
+      </OsisDetailDialog>
 
       {/* Add / Edit Form Bottom Sheet */}
       <OsisSheet
@@ -1662,7 +1706,7 @@ export function TabunganPage() {
             <Button
               type="submit"
               form="tabungan-form"
-              disabled={saveMutation.isPending}
+              disabled={saveMutation.isPending || formSaldoInfo.saldoKurang}
             >
               {saveMutation.isPending && (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -1858,6 +1902,44 @@ export function TabunganPage() {
               </div>
             </div>
           </div>
+
+          {form.nama.trim() && (
+            <div
+              className={cn(
+                "rounded-[14px] border-2 px-3 py-2.5 text-xs font-bold space-y-1",
+                formSaldoInfo.saldoKurang
+                  ? "border-[var(--bd)] bg-[var(--tone-red-bg)] text-[var(--tone-red-fg)]"
+                  : "border-dashed border-[var(--bd)] bg-[var(--paper-2)]/70 text-[var(--ink)]",
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  Saldo tersedia {form.nama.trim()}:{" "}
+                  <b className="tabular">
+                    {formatRupiah(formSaldoInfo.saldoTanpaEdit)}
+                  </b>
+                </span>
+                {formSaldoInfo.nominal > 0 && (
+                  <span className="tabular font-black">
+                    Sesudah: {formatRupiah(formSaldoInfo.saldoSetelah)}
+                  </span>
+                )}
+              </div>
+              {formSaldoInfo.saldoSetelah < 0 && (
+                <p className="text-[11px] font-extrabold">
+                  Penarikan melebihi saldo tersedia — saldo tabungan tidak boleh
+                  minus.
+                </p>
+              )}
+              {formSaldoInfo.saldoAsalSetelah < 0 && (
+                <p className="text-[11px] font-extrabold">
+                  Memindahkan setoran ini membuat saldo {editingRow?.nama}{" "}
+                  menjadi minus ({formatRupiah(formSaldoInfo.saldoAsalSetelah)}
+                  ).
+                </p>
+              )}
+            </div>
+          )}
         </form>
       </OsisSheet>
 

@@ -41,8 +41,7 @@ const SelectContent = React.forwardRef<
       sideOffset={sideOffset}
       data-osis-dd-portal="open"
       className={cn(
-        "relative z-[260] max-h-[264px] min-w-[8rem] overflow-hidden rounded-[14px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[5px_5px_0_var(--sh)]",
-        "data-[state=open]:animate-[osisDdIn_0.14s_ease-out_both]",
+        "osis-radix-pop relative z-[260] max-h-[264px] min-w-[8rem] overflow-hidden rounded-[14px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[5px_5px_0_var(--sh)]",
         className,
       )}
       {...props}

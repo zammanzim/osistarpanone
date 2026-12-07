@@ -384,3 +384,70 @@ export function findModuleByPath(pathname: string): MenuItemDef | undefined {
   const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
   return ALL_MODULES.find((m) => m.path === clean);
 }
+
+export const MAX_PINS = 6;
+export const DEFAULT_PINS: string[] = [
+  "kalender",
+  "agenda",
+  "program-bulanan",
+  "tabungan",
+  "uang-kas",
+];
+
+const PINS_CHANGE_EVENT = "osis-internal-pins-change";
+
+export function pinsStorageKeyOf(userId?: number | string | null): string {
+  return `osis_internal_pins_v1_${userId || "anon"}`;
+}
+
+export function readUserPins(userId?: number | string | null): string[] {
+  try {
+    const raw = localStorage.getItem(pinsStorageKeyOf(userId));
+    if (raw) {
+      const arr = JSON.parse(raw) as unknown;
+      if (Array.isArray(arr)) return arr.map(String).slice(0, MAX_PINS);
+    }
+  } catch {
+    // Gunakan default pins
+  }
+  return DEFAULT_PINS;
+}
+
+export function writeUserPins(
+  userId: number | string | null | undefined,
+  next: string[],
+): string[] {
+  const clean = next.map(String).slice(0, MAX_PINS);
+  try {
+    localStorage.setItem(pinsStorageKeyOf(userId), JSON.stringify(clean));
+  } catch {
+    // Abaikan error storage
+  }
+  try {
+    window.dispatchEvent(
+      new CustomEvent(PINS_CHANGE_EVENT, {
+        detail: { userId: userId || "anon", pins: clean },
+      }),
+    );
+  } catch {
+    // Abaikan
+  }
+  return clean;
+}
+
+export function subscribeUserPins(
+  userId: number | string | null | undefined,
+  onChange: (pins: string[]) => void,
+): () => void {
+  const targetKey = pinsStorageKeyOf(userId);
+  const onCustom = () => onChange(readUserPins(userId));
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === targetKey) onChange(readUserPins(userId));
+  };
+  window.addEventListener(PINS_CHANGE_EVENT, onCustom);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(PINS_CHANGE_EVENT, onCustom);
+    window.removeEventListener("storage", onStorage);
+  };
+}

@@ -6,7 +6,6 @@ import {
   Bell,
   CalendarDays,
   ChevronsDown,
-  Database,
   Eye,
   History,
   Loader2,
@@ -32,7 +31,12 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
-import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
+import {
+  OsisHero,
+  OsisPanel,
+  OsisWorkspace,
+  type OsisMobileTab,
+} from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
@@ -215,6 +219,7 @@ export function SuperAdminLogsPage() {
   const { angkatanAktif } = useAuth();
 
   const [filterQ, setFilterQ] = React.useState("");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [filterAksi, setFilterAksi] = React.useState("");
   const [filterCat, setFilterCat] = React.useState<LogCategory>("semua");
   const [filterAng, setFilterAng] = React.useState<string>(() =>
@@ -254,12 +259,40 @@ export function SuperAdminLogsPage() {
     refetchInterval: autoRefresh ? 30_000 : false,
   });
 
+  const loadedAngRef = React.useRef<number | null | undefined | "__init__">(
+    "__init__",
+  );
+  const hasLoadedMoreRef = React.useRef(false);
+
   // Sinkronkan halaman pertama saat query utama refresh/ganti angkatan
+  // tanpa menghapus halaman lama yang sudah dimuat lewat "Muat Lebih Banyak"
   React.useEffect(() => {
-    if (!logsQuery.data) return;
-    setRows(logsQuery.data);
-    setHabis(logsQuery.data.length < PAGE_SIZE);
-  }, [logsQuery.data]);
+    const angChanged = loadedAngRef.current !== angkatanParam;
+    if (!logsQuery.data) {
+      if (angChanged) {
+        hasLoadedMoreRef.current = false;
+        setRows([]);
+        setHabis(false);
+      }
+      return;
+    }
+    const fresh = logsQuery.data;
+    if (angChanged) {
+      loadedAngRef.current = angkatanParam;
+      hasLoadedMoreRef.current = false;
+      setRows(fresh);
+      setHabis(fresh.length < PAGE_SIZE);
+      return;
+    }
+    setRows((prev) => {
+      if (prev.length === 0) return fresh;
+      const freshIds = new Set(fresh.map((r) => r.id));
+      return [...fresh, ...prev.filter((r) => !freshIds.has(r.id))];
+    });
+    if (!hasLoadedMoreRef.current) {
+      setHabis(fresh.length < PAGE_SIZE);
+    }
+  }, [logsQuery.data, angkatanParam]);
 
   async function handleLoadMore() {
     if (loadingMore || habis) return;
@@ -270,6 +303,7 @@ export function SuperAdminLogsPage() {
         offset: rows.length,
         angkatanId: angkatanParam,
       });
+      hasLoadedMoreRef.current = true;
       setRows((prev) => {
         const seen = new Set(prev.map((r) => r.id));
         return [...prev, ...next.filter((r) => !seen.has(r.id))];
@@ -430,22 +464,6 @@ export function SuperAdminLogsPage() {
         kicker="SUPER ADMIN · LIVE MONITOR"
         title="Log Aktivitas & Online"
         subtitle="Pantau siapa yang sedang aktif, halaman apa yang dibuka, dan jejak perubahan atau penghapusan data secara real-time."
-        meta={
-          <>
-            <Badge variant="green" className="tabular">
-              <span className="vdot on mr-0.5" />
-              <span>{onlineList.length} Online</span>
-            </Badge>
-            <Badge variant="yellow" className="tabular">
-              <Zap className="h-3 w-3" />
-              <span>{todayStats.aksiHari} Aksi Hari Ini</span>
-            </Badge>
-            <Badge variant="outline" className="tabular">
-              <Database className="h-3 w-3" />
-              <span>{rows.length} Dimuat</span>
-            </Badge>
-          </>
-        }
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -480,7 +498,12 @@ export function SuperAdminLogsPage() {
       />
 
       {/* Split Workspace 70/30 */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Log Aktivitas"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         {/* SIDEBAR KANAN 30% */}
         <aside className="osis-side">
           {/* 4 Stat Ringkas */}
@@ -561,9 +584,10 @@ export function SuperAdminLogsPage() {
                   <button
                     key={`${v.device_id}-${v.user_key || ""}`}
                     type="button"
-                    onClick={() =>
-                      setFilterQ((cur) => (cur === nama ? "" : nama))
-                    }
+                    onClick={() => {
+                      setFilterQ((cur) => (cur === nama ? "" : nama));
+                      setMobileTab("main");
+                    }}
                     className={cn(
                       "flex w-full items-center gap-2.5 rounded-[13px] border-2 border-[var(--bd)] bg-[var(--paper)] p-2.5 text-left shadow-[2px_2px_0_var(--sh)] transition-all hover:-translate-y-0.5 hover:bg-[var(--paper-2)] cursor-pointer",
                       filterQ === nama &&
@@ -797,7 +821,7 @@ export function SuperAdminLogsPage() {
             </div>
           )}
         </section>
-      </div>
+      </OsisWorkspace>
     </div>
   );
 }

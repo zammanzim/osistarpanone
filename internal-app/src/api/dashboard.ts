@@ -1,12 +1,6 @@
-import { getDeviceId } from "@/lib/aktivitas";
-import { supabase } from "@/lib/supabase";
+import { cekOk, supabase } from "@/lib/supabase";
 import { fetchAnggotaList, type AnggotaRow } from "./anggota";
-import {
-  fetchAgendaList,
-  fetchAgendaRingkas,
-  type AgendaRingkas,
-  type AgendaRow,
-} from "./agenda";
+import { fetchAgendaRingkas, type AgendaRingkas } from "./agenda";
 import { fetchInformasiList, type InformasiRow } from "./informasi";
 import {
   fetchKalenderList,
@@ -16,24 +10,16 @@ import {
   type ProgramRow,
   type SekbidRow,
 } from "./kalender";
-
-export interface KasRow {
-  id: number;
-  jenis: "masuk" | "keluar" | string;
-  tanggal: string;
-  keterangan: string;
-  kategori: string | null;
-  nominal: number;
-  divisi: string | null;
-  pengunggah: string | null;
-  created_at: string;
-}
-
-export interface KasRingkas {
-  masuk?: number;
-  keluar?: number;
-  n?: number;
-}
+import { fetchAbsensiList } from "./absensi";
+import { fetchKasRingkas, type KasRingkas } from "./keuangan";
+import { fetchTabunganList } from "./tabungan";
+import {
+  fetchNamaSayaIdentities,
+  fetchUangKasConfig,
+  fetchUangKasSetoran,
+  type UangKasConfig,
+  type UangKasSetoranRow,
+} from "./uang-kas";
 
 export interface TabunganRow {
   id: number;
@@ -50,73 +36,45 @@ export interface AbsensiRow {
   tanggal: string;
   nama: string;
   status: string;
-  akun_mode?: string | null;
-  akun_id?: number | null;
+  kegiatan?: string;
   created_at: string;
 }
 
-export interface NotulensiRow {
+export interface PersonalTimestampRow {
   id: number;
-  judul: string;
-  tanggal: string | null;
-  lokasi: string | null;
-  divisi: string | null;
-  status: string | null;
-  pengunggah: string | null;
-  created_at: string;
+  tanggal?: string | null;
+  created_at?: string | null;
 }
 
-export interface DokumenRow {
-  id: number;
-  nama: string;
-  kategori: string | null;
-  divisi: string | null;
-  file_type: string | null;
-  pengunggah: string | null;
-  created_at: string;
-}
+export const DASH_QUOTES_KEY = "dash_santai_quotes";
+export const DASH_QUOTES_MAX_CHARS = 2000;
 
-export interface AspirasiRow {
-  id: number;
-  nama: string | null;
-  kelas: string | null;
-  isi: string;
-  balasan: string | null;
-  created_at: string;
-}
-
-export interface LaguRow {
-  id: number;
-  judul: string;
-  penyanyi: string | null;
-  nama: string | null;
-  selesai: boolean | null;
-  created_at: string;
-}
-
-export interface PeriodeRow {
-  tahun: number;
-  aktif: boolean;
+export function parseDashboardQuotes(raw: string | null | undefined): string[] {
+  if (!raw) return [];
+  return String(raw)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 export interface DashboardBundle {
-  agenda: AgendaRow[];
-  agendaRingkas: AgendaRingkas | null;
   anggota: AnggotaRow[];
-  periode: PeriodeRow[];
-  kas: KasRow[];
-  kasRingkas: KasRingkas | null;
   tabungan: TabunganRow[];
+  uangKasConfig: UangKasConfig | null;
+  uangKasSetoran: UangKasSetoranRow[];
+  kasRingkas: KasRingkas | null;
   absensi: AbsensiRow[];
-  dokumen: DokumenRow[];
   sekbid: SekbidRow[];
   informasi: InformasiRow[];
   kalender: KalenderRow[];
   program: ProgramRow[];
-  notulensi: NotulensiRow[];
-  aspirasi: AspirasiRow[];
-  lagu: LaguRow[];
+  agendaSayaRows: PersonalTimestampRow[];
+  agendaSayaRingkas: AgendaRingkas | null;
+  agendaGlobalRingkas: AgendaRingkas | null;
+  agendaGlobal30Dates: string[];
+  namaSayaIdentities: string[];
   anggotaSayaNama: string | null;
+  santaiQuotes: string[];
 }
 
 async function safe<T>(promise: PromiseLike<T>, fallback: T): Promise<T> {
@@ -127,110 +85,88 @@ async function safe<T>(promise: PromiseLike<T>, fallback: T): Promise<T> {
   }
 }
 
+function ymdDaysAgo(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function fetchAgendaDatesSince(
+  sinceYmd: string,
+  angkatanId: number | null,
+): Promise<string[]> {
+  const batchSize = 1000;
+  const out: string[] = [];
+  for (let batch = 0; batch < 4; batch++) {
+    const offset = batch * batchSize;
+    let q = supabase
+      .from("sekbid_agenda")
+      .select("tanggal")
+      .gte("tanggal", sinceYmd)
+      .order("tanggal", { ascending: false })
+      .range(offset, offset + batchSize - 1);
+    if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
+    const { data, error } = await q;
+    if (error) break;
+    const part = (data || []) as Array<{ tanggal?: string | null }>;
+    for (const r of part) {
+      if (r.tanggal) out.push(String(r.tanggal).slice(0, 10));
+    }
+    if (part.length < batchSize) break;
+  }
+  return out;
+}
+
 export async function fetchDashboardBundle(params: {
   userId: number;
+  userNama?: string | null;
   angkatanId: number | null;
 }): Promise<DashboardBundle> {
-  const { userId, angkatanId } = params;
-  const did = getDeviceId();
+  const { userId, userNama, angkatanId } = params;
+  const since30Ymd = ymdDaysAgo(29);
 
   const [
-    agenda,
-    agendaRingkas,
     anggota,
-    periode,
-    kas,
-    kasRingkas,
     tabungan,
+    uangKasConfig,
+    uangKasSetoran,
+    kasRingkas,
     absensi,
-    dokumen,
     sekbid,
     informasi,
     kalender,
     program,
-    notulensi,
-    aspirasi,
-    lagu,
+    agendaSayaRows,
+    agendaSayaRingkas,
+    agendaGlobalRingkas,
+    agendaGlobal30Dates,
+    namaSayaIdentities,
     anggotaSaya,
+    santaiQuotes,
   ] = await Promise.all([
-    safe(fetchAgendaList({ angkatanId, limit: 24 }), []),
-    safe(fetchAgendaRingkas({ userId, angkatanId }), null),
     safe(fetchAnggotaList(angkatanId), []),
+    safe(fetchTabunganList(angkatanId), []),
+    safe(fetchUangKasConfig(angkatanId), null),
+    safe(fetchUangKasSetoran(angkatanId), []),
     safe(
-      supabase
-        .from("periode")
-        .select("tahun, aktif")
-        .order("tahun", { ascending: true })
-        .then((r) => (r.data || []) as PeriodeRow[]),
-      [],
-    ),
-    safe(
-      (() => {
-        let q = supabase
-          .from("osis_kas")
-          .select(
-            "id, jenis, tanggal, keterangan, kategori, nominal, divisi, pengunggah, created_at",
-          )
-          .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false })
-          .range(0, 14);
-        if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
-        return q.then((r) => (r.data || []) as KasRow[]);
-      })(),
-      [],
-    ),
-    safe(
-      supabase
-        .rpc("osis_kas_ringkas", {
-          p_user_id: userId,
-          p_tahun: null,
-          p_jenis: null,
-          p_kategori: null,
-          p_divisi: null,
-          p_q: null,
-          p_angkatan_id: angkatanId,
-        })
-        .then((r) =>
-          r.error || !r.data || "error" in (r.data as Record<string, unknown>)
-            ? null
-            : (r.data as KasRingkas),
-        ),
+      fetchKasRingkas({
+        userId,
+        scope: { angkatanId },
+      }),
       null,
     ),
     safe(
-      (() => {
-        let q = supabase
-          .from("osis_tabungan")
-          .select("id, nama, tanggal, nominal, jenis, cek, created_at")
-          .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false });
-        if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
-        return q.then((r) => (r.data || []) as TabunganRow[]);
-      })(),
-      [],
-    ),
-    safe(
-      (() => {
-        let q = supabase
-          .from("osis_absensi")
-          .select("id, tanggal, nama, status, created_at")
-          .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false });
-        if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
-        return q.then((r) => (r.data || []) as AbsensiRow[]);
-      })(),
-      [],
-    ),
-    safe(
-      (() => {
-        let q = supabase
-          .from("osis_dokumen")
-          .select("id, nama, kategori, divisi, file_type, pengunggah, created_at")
-          .order("created_at", { ascending: false })
-          .range(0, 7);
-        if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
-        return q.then((r) => (r.data || []) as DokumenRow[]);
-      })(),
+      fetchAbsensiList("rutin", angkatanId).then((r) =>
+        r.rows.map((x) => ({
+          id: x.id,
+          tanggal: x.tanggal,
+          nama: x.nama,
+          status: x.status,
+          kegiatan: x.kegiatan || "",
+          created_at: x.created_at || "",
+        })),
+      ),
       [],
     ),
     safe(fetchSekbidList(), []),
@@ -240,46 +176,40 @@ export async function fetchDashboardBundle(params: {
     safe(
       (() => {
         let q = supabase
-          .from("rapat_notulensi")
-          .select("id, judul, tanggal, lokasi, divisi, status, pengunggah, created_at")
+          .from("sekbid_agenda")
+          .select("id, tanggal, created_at")
+          .eq("created_by", userId)
           .order("tanggal", { ascending: false })
-          .order("created_at", { ascending: false })
-          .range(0, 5);
+          .range(0, 999);
         if (angkatanId && angkatanId > 0) q = q.eq("angkatan_id", angkatanId);
-        return q.then((r) => (r.data || []) as NotulensiRow[]);
+        return q.then((r) => (r.data || []) as PersonalTimestampRow[]);
       })(),
       [],
     ),
+    userNama
+      ? safe(
+          fetchAgendaRingkas({
+            userId,
+            nama: userNama,
+            angkatanId,
+          }),
+          null,
+        )
+      : Promise.resolve(null),
     safe(
-      supabase
-        .rpc("aspirasi_list_publik", {
-          p_device_id: did,
-          p_limit: 12,
-          p_offset: 0,
-        })
-        .then(async (r) => {
-          if (!r.error && Array.isArray(r.data)) return r.data as AspirasiRow[];
-          const fb = await supabase
-            .from("aspirasi")
-            .select("id, nama, kelas, isi, balasan, created_at")
-            .order("created_at", { ascending: false })
-            .range(0, 11);
-          return (fb.data || []) as AspirasiRow[];
-        }),
-      [],
+      fetchAgendaRingkas({
+        userId,
+        angkatanId,
+      }),
+      null,
     ),
+    safe(fetchAgendaDatesSince(since30Ymd, angkatanId), []),
     safe(
-      supabase
-        .rpc("lagu_list_publik", { p_device_id: did, p_batas: 12 })
-        .then(async (r) => {
-          if (!r.error && Array.isArray(r.data)) return r.data as LaguRow[];
-          const fb = await supabase
-            .from("lagu_requests")
-            .select("id, judul, penyanyi, nama, selesai, created_at")
-            .order("created_at", { ascending: false })
-            .range(0, 11);
-          return (fb.data || []) as LaguRow[];
-        }),
+      fetchNamaSayaIdentities({
+        userId,
+        userNama,
+        angkatanId,
+      }),
       [],
     ),
     safe(
@@ -294,25 +224,59 @@ export async function fetchDashboardBundle(params: {
         }),
       null,
     ),
+    safe(
+      supabase
+        .from("site_content")
+        .select("nilai")
+        .eq("kunci", DASH_QUOTES_KEY)
+        .maybeSingle()
+        .then((r) =>
+          parseDashboardQuotes((r.data as { nilai?: string } | null)?.nilai),
+        ),
+      [],
+    ),
   ]);
 
   return {
-    agenda,
-    agendaRingkas,
     anggota,
-    periode,
-    kas,
-    kasRingkas,
     tabungan,
+    uangKasConfig,
+    uangKasSetoran,
+    kasRingkas,
     absensi,
-    dokumen,
     sekbid,
     informasi,
     kalender,
     program,
-    notulensi,
-    aspirasi,
-    lagu,
+    agendaSayaRows,
+    agendaSayaRingkas,
+    agendaGlobalRingkas,
+    agendaGlobal30Dates,
+    namaSayaIdentities,
     anggotaSayaNama: anggotaSaya,
+    santaiQuotes,
   };
+}
+
+export async function saveDashboardQuotes(params: {
+  userId: number;
+  quotes: string[];
+}): Promise<string[]> {
+  const cleaned = params.quotes
+    .map((q) => String(q || "").replace(/[\r\n]+/g, " ").trim())
+    .filter(Boolean);
+  const serialized = cleaned.join("\n");
+  if (serialized.length > DASH_QUOTES_MAX_CHARS) {
+    throw new Error(
+      `Total teks melebihi batas ${DASH_QUOTES_MAX_CHARS.toLocaleString("id-ID")} karakter.`,
+    );
+  }
+  const { data, error } = await supabase.rpc("save_site_text", {
+    p_user_id: params.userId,
+    p_key: DASH_QUOTES_KEY,
+    p_value: serialized,
+  });
+  if (error) throw error;
+  cekOk(data);
+  return cleaned;
 }

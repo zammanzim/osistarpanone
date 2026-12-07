@@ -1,12 +1,19 @@
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   CalendarCheck,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  ChevronsDown,
+  Copy,
   Download,
   ExternalLink,
+  Eye,
   FolderOpen,
   Image as ImageIcon,
   LayoutGrid,
@@ -31,6 +38,7 @@ import {
   type PosterRow,
 } from "@/api/poster";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { getFoto, getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
@@ -38,29 +46,33 @@ import {
   OsisGoPill,
   OsisHero,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { CardGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 const MAX_POSTER_BYTES = 10 * 1024 * 1024;
+const POSTER_PAGE_SIZE = 36;
+
+function getMasonryColCount(): number {
+  if (typeof window === "undefined") return 3;
+  if (window.innerWidth >= 1024) return 3;
+  if (window.innerWidth >= 640) return 2;
+  return 1;
+}
 
 type SortKey = "baru" | "lama" | "judul";
 
@@ -116,12 +128,25 @@ export function PosterPage() {
   const canManage = isSuper || bisa("poster");
 
   const [filterQ, setFilterQ] = React.useState("");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
   const [filterTahun, setFilterTahun] = React.useState<string>("");
   const [sortBy, setSortBy] = React.useState<SortKey>("baru");
   const [layoutMode, setLayoutMode] = React.useState<"masonry" | "grid">(
     "masonry",
   );
-  const [limit, setLimit] = React.useState(36);
+  const [masonryCols, setMasonryCols] = React.useState<number>(getMasonryColCount);
+
+  React.useEffect(() => {
+    const syncCols = () => setMasonryCols(getMasonryColCount());
+    const mqSm = window.matchMedia("(min-width: 640px)");
+    const mqLg = window.matchMedia("(min-width: 1024px)");
+    mqSm.addEventListener("change", syncCols);
+    mqLg.addEventListener("change", syncCols);
+    return () => {
+      mqSm.removeEventListener("change", syncCols);
+      mqLg.removeEventListener("change", syncCols);
+    };
+  }, []);
 
   const [lightboxId, setLightboxId] = React.useState<number | null>(null);
   const [downloading, setDownloading] = React.useState(false);
@@ -140,17 +165,35 @@ export function PosterPage() {
     null,
   );
 
-  const posterQuery = useQuery({
-    queryKey: ["poster", "list", angkatanAktif, limit],
-    queryFn: () =>
+  const posterQuery = useInfiniteQuery({
+    queryKey: ["poster", "list", angkatanAktif],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
       fetchPosterList({
         angkatanId: angkatanAktif,
-        limit,
-        offset: 0,
+        limit: POSTER_PAGE_SIZE,
+        offset: pageParam,
       }),
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.length < POSTER_PAGE_SIZE) return undefined;
+      return allPages.reduce((sum, page) => sum + page.length, 0);
+    },
   });
 
-  const rows = posterQuery.data || [];
+  const rows = React.useMemo(() => {
+    const pages = posterQuery.data?.pages;
+    if (!pages || pages.length === 0) return [];
+    const seen = new Set<number>();
+    const out: PosterRow[] = [];
+    for (const page of pages) {
+      for (const item of page) {
+        if (seen.has(item.id)) continue;
+        seen.add(item.id);
+        out.push(item);
+      }
+    }
+    return out;
+  }, [posterQuery.data]);
 
   const canManageItem = React.useCallback(
     (item: PosterRow | null | undefined): boolean => {
@@ -226,6 +269,23 @@ export function PosterPage() {
     });
     return sorted;
   }, [rows, filterQ, filterTahun, sortBy]);
+
+  const hasLocalPosterFilter = Boolean(filterQ.trim() || filterTahun);
+
+  const loadMoreSentinelRef = useAutoLoadMore({
+    enabled:
+      Boolean(posterQuery.hasNextPage) &&
+      !posterQuery.isPending &&
+      !posterQuery.isFetchingNextPage &&
+      !posterQuery.isFetchNextPageError &&
+      visibleRows.length > 0,
+    requireScrolled: hasLocalPosterFilter,
+    onLoadMore: () => {
+      if (posterQuery.hasNextPage && !posterQuery.isFetchingNextPage) {
+        void posterQuery.fetchNextPage();
+      }
+    },
+  });
 
   const lightboxIndex = React.useMemo(() => {
     if (lightboxId === null) return -1;
@@ -444,22 +504,6 @@ export function PosterPage() {
         kicker="PROKER & MEDIA"
         title="Galeri Poster OSIS"
         subtitle="Poster peringatan, publikasi acara, dan arsip visual internal OSIS."
-        meta={
-          <>
-            <Badge variant="dark" className="tabular">
-              <ImageIcon className="h-3 w-3" />
-              <span>{stats.total} Total</span>
-            </Badge>
-            <Badge variant="yellow" className="tabular">
-              <CalendarCheck className="h-3 w-3" />
-              <span>{stats.tahunIni} Tahun Ini</span>
-            </Badge>
-            <Badge variant="green" className="tabular">
-              <Sparkles className="h-3 w-3" />
-              <span>{stats.bulanIni} Bulan Ini</span>
-            </Badge>
-          </>
-        }
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">
@@ -542,7 +586,12 @@ export function PosterPage() {
       </OsisSearchBar>
 
       {/* Workspace 2-Kolom 70% Kiri (Feed Poster) / 30% Kanan (Stat & Filter Tahun) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Galeri Poster"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         <aside className="osis-side">
           <div className="osis-side-stats grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             <OsisStatCard
@@ -599,7 +648,10 @@ export function PosterPage() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setFilterTahun("")}
+                  onClick={() => {
+                    setFilterTahun("");
+                    setMobileTab("main");
+                  }}
                   className="cursor-pointer"
                 >
                   <Badge variant={filterTahun === "" ? "default" : "outline"}>
@@ -610,9 +662,10 @@ export function PosterPage() {
                   <button
                     key={yr}
                     type="button"
-                    onClick={() =>
-                      setFilterTahun((cur) => (cur === yr ? "" : yr))
-                    }
+                    onClick={() => {
+                      setFilterTahun((cur) => (cur === yr ? "" : yr));
+                      setMobileTab("main");
+                    }}
                     className="cursor-pointer"
                   >
                     <Badge
@@ -674,9 +727,9 @@ export function PosterPage() {
       </div>
 
       {/* Poster Feed */}
-      {posterQuery.isLoading ? (
+      {posterQuery.isPending ? (
         <CardGridSkeleton count={6} cols={3} mediaAspect="poster" />
-      ) : posterQuery.isError ? (
+      ) : posterQuery.isError && rows.length === 0 ? (
         <Card>
           <CardContent className="p-10 text-center space-y-3">
             <div className="text-base font-extrabold text-[var(--red)]">
@@ -716,14 +769,168 @@ export function PosterPage() {
             )}
           </CardContent>
         </Card>
-      ) : (
+      ) : layoutMode === "masonry" ? (
         <div
           className={cn(
-            layoutMode === "masonry"
-              ? "columns-1 gap-4 space-y-4 sm:columns-2 lg:columns-3"
-              : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3",
+            "grid items-start gap-4",
+            masonryCols === 3
+              ? "grid-cols-3"
+              : masonryCols === 2
+                ? "grid-cols-2"
+                : "grid-cols-1",
           )}
         >
+          {Array.from({ length: masonryCols }, (_, colIdx) => (
+            <div key={colIdx} className="flex min-w-0 flex-col gap-4">
+              {visibleRows
+                .filter((_, idx) => idx % masonryCols === colIdx)
+                .map((item) => {
+                  const editable = canManageItem(item);
+                  const tgl = fmtTanggal(item.created_at);
+
+                  return (
+                    <Card
+                      key={item.id}
+                      interactive
+                      onClick={() => setLightboxId(item.id)}
+                      {...bindContextMenu(() => ({
+                        title: item.judul || "Poster OSIS",
+                        subtitle: tgl || item.pengunggah || "Galeri poster",
+                        badge: "Poster",
+                        items: [
+                          {
+                            label: "Lihat Poster Penuh",
+                            icon: Eye,
+                            tone: "blue",
+                            onSelect: () => setLightboxId(item.id),
+                          },
+                          {
+                            label: "Unduh Poster",
+                            icon: Download,
+                            tone: "green",
+                            onSelect: () => void handleDownload(item),
+                          },
+                          {
+                            label: "Salin Link Foto",
+                            icon: Copy,
+                            onSelect: () =>
+                              copyToClipboard(getFoto(item.foto), "URL poster disalin!"),
+                          },
+                          { type: "separator" },
+                          {
+                            label: "Edit Poster",
+                            icon: Pencil,
+                            tone: "yellow",
+                            hidden: !editable,
+                            onSelect: () => openEdit(item),
+                          },
+                          {
+                            label: "Hapus Poster",
+                            icon: Trash2,
+                            danger: true,
+                            hidden: !editable,
+                            onSelect: () => setDeleteTarget(item),
+                          },
+                        ],
+                      }))}
+                      className="overflow-hidden flex flex-col rounded-[18px] border-[2.5px] border-[var(--bd)] shadow-[4px_4px_0_var(--sh)]"
+                    >
+                      {/* Card Top Strip */}
+                      <div className="flex items-center justify-between gap-2 border-b-[2.5px] border-[var(--bd)] bg-[var(--paper-2)]/70 px-3.5 py-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[1.5px_1.5px_0_var(--sh)]">
+                            <Newspaper className="h-3.5 w-3.5" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-black leading-tight">
+                              osis_tarpanone
+                            </div>
+                            {tgl && (
+                              <div className="truncate text-[11px] font-semibold text-[var(--gray)]">
+                                {tgl}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {editable && (
+                          <div
+                            className="flex items-center gap-0.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              onClick={() => openEdit(item)}
+                              title="Edit poster"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon-sm"
+                              className="text-[var(--red)]"
+                              onClick={() => setDeleteTarget(item)}
+                              title="Hapus poster"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Poster Image */}
+                      <div className="group relative w-full overflow-hidden border-b-[2.5px] border-[var(--bd)] bg-[var(--paper-2)]">
+                        <img
+                          src={getThumb(item.foto)}
+                          onError={(e) => {
+                            const img = e.currentTarget;
+                            if (!img.dataset.fb) {
+                              img.dataset.fb = "1";
+                              img.src = getFoto(item.foto);
+                            }
+                          }}
+                          alt={item.judul || "Poster OSIS"}
+                          loading="lazy"
+                          className="h-auto max-h-[460px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+                        />
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
+                          <span className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)]/95 px-2.5 py-1 text-xs font-extrabold text-[var(--ink)] opacity-0 shadow-[2px_2px_0_var(--sh)] transition-opacity group-hover:opacity-100">
+                            <ZoomIn className="h-3.5 w-3.5" />
+                            <span>Lihat Penuh</span>
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Caption & Meta */}
+                      <CardContent className="p-3.5 space-y-1.5">
+                        {item.judul && (
+                          <h3 className="line-clamp-2 text-sm font-black leading-snug">
+                            {item.judul}
+                          </h3>
+                        )}
+                        {item.caption && (
+                          <p className="line-clamp-3 text-xs font-medium leading-relaxed text-[var(--gray)] whitespace-pre-line">
+                            {item.caption}
+                          </p>
+                        )}
+                        {item.pengunggah && (
+                          <div className="flex items-center gap-1 pt-1 text-[11px] font-bold text-[var(--gray)]">
+                            <User className="h-3 w-3" />
+                            <span className="truncate">{item.pengunggah}</span>
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {visibleRows.map((item) => {
             const editable = canManageItem(item);
             const tgl = fmtTanggal(item.created_at);
@@ -733,10 +940,47 @@ export function PosterPage() {
                 key={item.id}
                 interactive
                 onClick={() => setLightboxId(item.id)}
-                className={cn(
-                  "overflow-hidden flex flex-col rounded-[18px] border-[2.5px] border-[var(--bd)] shadow-[4px_4px_0_var(--sh)]",
-                  layoutMode === "masonry" && "break-inside-avoid",
-                )}
+                {...bindContextMenu(() => ({
+                  title: item.judul || "Poster OSIS",
+                  subtitle: tgl || item.pengunggah || "Galeri poster",
+                  badge: "Poster",
+                  items: [
+                    {
+                      label: "Lihat Poster Penuh",
+                      icon: Eye,
+                      tone: "blue",
+                      onSelect: () => setLightboxId(item.id),
+                    },
+                    {
+                      label: "Unduh Poster",
+                      icon: Download,
+                      tone: "green",
+                      onSelect: () => void handleDownload(item),
+                    },
+                    {
+                      label: "Salin Link Foto",
+                      icon: Copy,
+                      onSelect: () =>
+                        copyToClipboard(getFoto(item.foto), "URL poster disalin!"),
+                    },
+                    { type: "separator" },
+                    {
+                      label: "Edit Poster",
+                      icon: Pencil,
+                      tone: "yellow",
+                      hidden: !editable,
+                      onSelect: () => openEdit(item),
+                    },
+                    {
+                      label: "Hapus Poster",
+                      icon: Trash2,
+                      danger: true,
+                      hidden: !editable,
+                      onSelect: () => setDeleteTarget(item),
+                    },
+                  ],
+                }))}
+                className="overflow-hidden flex flex-col rounded-[18px] border-[2.5px] border-[var(--bd)] shadow-[4px_4px_0_var(--sh)]"
               >
                 {/* Card Top Strip */}
                 <div className="flex items-center justify-between gap-2 border-b-[2.5px] border-[var(--bd)] bg-[var(--paper-2)]/70 px-3.5 py-2.5">
@@ -785,12 +1029,7 @@ export function PosterPage() {
                 </div>
 
                 {/* Poster Image */}
-                <div
-                  className={cn(
-                    "group relative w-full overflow-hidden border-b-[2.5px] border-[var(--bd)] bg-[var(--paper-2)]",
-                    layoutMode === "grid" && "aspect-[4/5]",
-                  )}
-                >
+                <div className="group relative aspect-[4/5] w-full overflow-hidden border-b-[2.5px] border-[var(--bd)] bg-[var(--paper-2)]">
                   <img
                     src={getThumb(item.foto)}
                     onError={(e) => {
@@ -802,12 +1041,7 @@ export function PosterPage() {
                     }}
                     alt={item.judul || "Poster OSIS"}
                     loading="lazy"
-                    className={cn(
-                      "w-full transition-transform duration-300 group-hover:scale-[1.02]",
-                      layoutMode === "grid"
-                        ? "h-full object-cover"
-                        : "h-auto max-h-[460px] object-cover",
-                    )}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
                   />
                   <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/25">
                     <span className="inline-flex items-center gap-1 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)]/95 px-2.5 py-1 text-xs font-extrabold text-[var(--ink)] opacity-0 shadow-[2px_2px_0_var(--sh)] transition-opacity group-hover:opacity-100">
@@ -842,62 +1076,128 @@ export function PosterPage() {
         </div>
       )}
 
-      {rows.length >= limit && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            onClick={() => setLimit((n) => n + 36)}
-            disabled={posterQuery.isFetching}
+      {/* Footer Paging + Auto-Load Sentinel */}
+      {!posterQuery.isPending &&
+        (visibleRows.length > 0 ||
+          (hasLocalPosterFilter && posterQuery.hasNextPage && rows.length > 0)) && (
+          <div
+            ref={loadMoreSentinelRef}
+            className="flex flex-col items-center gap-2 pt-3 pb-2"
           >
-            {posterQuery.isFetching && (
-              <Loader2 className="h-4 w-4 animate-spin" />
+            {posterQuery.isFetchingNextPage ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3.5 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2px_2px_0_var(--sh)]"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--red)]" />
+                <span>Memuat poster berikutnya...</span>
+              </div>
+            ) : posterQuery.isFetchNextPageError ? (
+              <div className="flex flex-col items-center gap-1.5">
+                <small className="text-xs font-bold text-[var(--red)]">
+                  Gagal memuat batch poster berikutnya.
+                </small>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void posterQuery.fetchNextPage()}
+                >
+                  <ChevronsDown className="h-3.5 w-3.5" />
+                  <span>Coba muat lagi</span>
+                </Button>
+              </div>
+            ) : !posterQuery.hasNextPage ? (
+              <small className="text-xs font-bold text-[var(--gray)]">
+                — Semua poster sudah dimuat —
+              </small>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void posterQuery.fetchNextPage()}
+              >
+                <ChevronsDown className="h-3.5 w-3.5" />
+                <span>Muat lagi</span>
+              </Button>
             )}
-            <span>Muat Lebih Banyak</span>
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
         </section>
-      </div>
+      </OsisWorkspace>
 
-      {/* Lightbox Modal */}
-      <Dialog
+      {/* Lightbox Detail Modal (Universal OsisDetailDialog) */}
+      <OsisDetailDialog
         open={Boolean(lightboxItem)}
         onOpenChange={(o) => !o && setLightboxId(null)}
-      >
-        <DialogContent className="max-w-3xl">
-          {lightboxItem && (
+        title={lightboxItem?.judul || "Detail Poster"}
+        subtitle={
+          lightboxItem ? (
+            <span>
+              {fmtTanggalLengkap(lightboxItem.created_at)}
+              {lightboxItem.pengunggah ? ` · oleh ${lightboxItem.pengunggah}` : ""}
+            </span>
+          ) : undefined
+        }
+        icon={Newspaper}
+        iconTone="yellow"
+        badge={<Badge variant="yellow">Poster OSIS</Badge>}
+        size="xl"
+        footer={
+          lightboxItem ? (
             <>
-              {/* Crisp Neo-Brutalist Lightbox Header */}
-              <DialogHeader className="border-b-[2.5px] border-[var(--bd)] pb-3.5">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]">
-                    <Newspaper className="h-5 w-5" />
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="yellow">Poster OSIS</Badge>
-                      <Badge variant="outline">
-                        {fmtTanggalLengkap(lightboxItem.created_at)}
-                      </Badge>
-                      {lightboxItem.pengunggah && (
-                        <Badge variant="secondary">
-                          <User className="h-3 w-3" />
-                          <span>{lightboxItem.pengunggah}</span>
-                        </Badge>
-                      )}
-                    </div>
-                    <DialogTitle className="text-lg sm:text-xl leading-snug">
-                      {lightboxItem.judul || "Poster OSIS"}
-                    </DialogTitle>
-                    <DialogDescription>
-                      Pratinjau resolusi penuh dari Cloudflare R2.
-                    </DialogDescription>
-                  </div>
-                </div>
-              </DialogHeader>
-
-              {/* Full-res Image Viewer */}
-              <div className="relative overflow-hidden rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[#0f0e11] shadow-[4px_4px_0_var(--sh)]">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={downloading}
+                onClick={() => void handleDownload(lightboxItem)}
+              >
+                {downloading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Download className="h-3.5 w-3.5" />
+                )}
+                <span>Unduh</span>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <a
+                  href={getFoto(lightboxItem.foto)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  <span>Buka Asli</span>
+                </a>
+              </Button>
+              {canManageItem(lightboxItem) && (
+                <>
+                  <Button
+                    variant="yellow"
+                    size="sm"
+                    onClick={() => openEdit(lightboxItem)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit</span>
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setDeleteTarget(lightboxItem)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Hapus</span>
+                  </Button>
+                </>
+              )}
+            </>
+          ) : undefined
+        }
+      >
+        {lightboxItem && (
+          <>
+            {/* Full-res Image Viewer */}
+            <div className="relative overflow-hidden rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[#0f0e11] shadow-[4px_4px_0_var(--sh)]">
                 <img
                   src={getFoto(lightboxItem.foto)}
                   alt={lightboxItem.judul || "Poster OSIS"}
@@ -946,61 +1246,9 @@ export function PosterPage() {
                   {lightboxItem.caption}
                 </div>
               )}
-
-              {/* Crisp Neo-Brutalist Lightbox Footer */}
-              <DialogFooter className="mt-1 rounded-[14px] border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] px-3.5 py-3 shadow-[3px_3px_0_var(--sh)] sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={downloading}
-                    onClick={() => void handleDownload(lightboxItem)}
-                  >
-                    {downloading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Download className="h-3.5 w-3.5" />
-                    )}
-                    <span>Unduh</span>
-                  </Button>
-                  <Button variant="outline" size="sm" asChild>
-                    <a
-                      href={getFoto(lightboxItem.foto)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Buka Asli</span>
-                    </a>
-                  </Button>
-                </div>
-
-                {canManageItem(lightboxItem) && (
-                  <div className="flex items-center justify-end gap-2">
-                    <Button
-                      variant="yellow"
-                      size="sm"
-                      onClick={() => openEdit(lightboxItem)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      <span>Edit</span>
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setDeleteTarget(lightboxItem)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus</span>
-                    </Button>
-                  </div>
-                )}
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </OsisDetailDialog>
 
       {/* Add / Edit Poster Bottom Sheet */}
       <OsisSheet

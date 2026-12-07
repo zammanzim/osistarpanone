@@ -11,6 +11,7 @@ import {
 import { LazyPages } from "@/lib/route-preload";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
+import { OsisContextMenu } from "@/components/osis/OsisContextMenu";
 import { RequireAuth, RequireSuper } from "@/components/auth/RequireAuth";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
@@ -100,6 +101,7 @@ export function App() {
 
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              <OsisContextMenu />
             </BrowserRouter>
             <Toaster />
           </TooltipProvider>

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import type { LucideIcon } from "lucide-react";
+import { BarChart3, LayoutList, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type OsisTone = "yellow" | "red" | "green" | "blue" | "purple" | "ink";
@@ -23,7 +23,6 @@ export interface OsisHeroProps {
   kicker?: string;
   title: string;
   subtitle?: string;
-  meta?: React.ReactNode;
   /** Non-action slot kanan (mis. jam WIB). Tombol tambah/aksi wajib lewat OsisFab. */
   rightSlot?: React.ReactNode;
   footer?: React.ReactNode;
@@ -36,7 +35,6 @@ export function OsisHero({
   kicker,
   title,
   subtitle,
-  meta,
   rightSlot,
   footer,
   className,
@@ -67,11 +65,6 @@ export function OsisHero({
               <p className="mt-1 text-xs sm:text-[13px] font-semibold leading-relaxed text-[var(--gray)] max-w-[64ch]">
                 {subtitle}
               </p>
-            )}
-            {meta && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {meta}
-              </div>
             )}
           </div>
         </div>
@@ -229,7 +222,7 @@ export function OsisPanel({
   return (
     <div
       className={cn(
-        "flex flex-col rounded-[20px] border-[3px] border-[var(--bd)] bg-[var(--surface)] shadow-[4px_4px_0_var(--sh)] overflow-hidden",
+        "flex shrink-0 flex-col rounded-[20px] border-[3px] border-[var(--bd)] bg-[var(--surface)] shadow-[4px_4px_0_var(--sh)] overflow-hidden",
         variant === "amber" && "osis-panel-amber",
         className,
       )}
@@ -384,6 +377,149 @@ export function OsisKvTile({
       </div>
       <div className="mt-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--ink)] break-words">
         {value || "-"}
+      </div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   OsisWorkspace — 70/30 Desktop Split + Sticky Mobile Segmented Tabs
+   ===================================================================== */
+export type OsisMobileTab = "main" | "side";
+
+export interface OsisWorkspaceProps {
+  mainLabel: string;
+  sideLabel?: string;
+  mainIcon?: LucideIcon;
+  sideIcon?: LucideIcon;
+  mainBadge?: React.ReactNode;
+  sideBadge?: React.ReactNode;
+  tab?: OsisMobileTab;
+  onTabChange?: (tab: OsisMobileTab) => void;
+  className?: string;
+  children: React.ReactNode;
+}
+
+export function OsisWorkspace({
+  mainLabel,
+  sideLabel = "Ringkasan",
+  mainIcon: MainIcon = LayoutList,
+  sideIcon: SideIcon = BarChart3,
+  mainBadge,
+  sideBadge,
+  tab,
+  onTabChange,
+  className,
+  children,
+}: OsisWorkspaceProps) {
+  const [innerTab, setInnerTab] = React.useState<OsisMobileTab>("main");
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+
+  const activeTab = tab ?? innerTab;
+  const selectTab = React.useCallback(
+    (next: OsisMobileTab) => {
+      if (tab === undefined) setInnerTab(next);
+      onTabChange?.(next);
+    },
+    [tab, onTabChange],
+  );
+
+  // Saat pindah tab di mobile dan halaman sedang ter-scroll jauh ke bawah,
+  // naikkan viewport ke awal workspace agar isi tab baru langsung kelihatan.
+  const prevTabRef = React.useRef<OsisMobileTab>(activeTab);
+  React.useEffect(() => {
+    if (prevTabRef.current === activeTab) return;
+    prevTabRef.current = activeTab;
+    if (typeof window === "undefined" || window.innerWidth >= 960) return;
+    const el = wrapRef.current;
+    if (!el) return;
+    const nav = document.querySelector("header[data-osis-header]");
+    const navH = nav ? nav.getBoundingClientRect().height : 64;
+    const top = el.getBoundingClientRect().top;
+    if (top < navH + 4) {
+      const dest = Math.max(0, window.scrollY + top - navH - 8);
+      window.scrollTo({ top: dest, behavior: "smooth" });
+    }
+  }, [activeTab]);
+
+  return (
+    <div ref={wrapRef} className="osis-workspace">
+      <div className="osis-mob-tabs-wrap print:hidden">
+        <div
+          role="tablist"
+          aria-label="Pilih tampilan konten atau ringkasan"
+          className="osis-mob-tabs grid grid-cols-2 gap-1 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)]/95 p-1 shadow-[3.5px_3.5px_0_var(--sh)] backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "main"}
+            onClick={() => selectTab("main")}
+            className={cn(
+              "flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 px-2.5 py-2 text-xs transition-all cursor-pointer",
+              activeTab === "main"
+                ? "border-[var(--bd)] bg-[var(--yellow)] font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
+                : "border-transparent font-extrabold text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+            )}
+          >
+            <MainIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+            <span className="truncate">{mainLabel}</span>
+            {mainBadge !== undefined &&
+              mainBadge !== null &&
+              mainBadge !== false && (
+                <span
+                  className={cn(
+                    "tabular inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-black leading-none",
+                    activeTab === "main"
+                      ? "bg-[var(--inv-bg)] text-[var(--inv-fg)]"
+                      : "bg-[var(--paper-2)] text-[var(--ink)] border border-[var(--line)]",
+                  )}
+                >
+                  {mainBadge}
+                </span>
+              )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "side"}
+            onClick={() => selectTab("side")}
+            className={cn(
+              "flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 px-2.5 py-2 text-xs transition-all cursor-pointer",
+              activeTab === "side"
+                ? "border-[var(--bd)] bg-[var(--yellow)] font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
+                : "border-transparent font-extrabold text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+            )}
+          >
+            <SideIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+            <span className="truncate">{sideLabel}</span>
+            {sideBadge !== undefined &&
+              sideBadge !== null &&
+              sideBadge !== false && (
+                <span
+                  className={cn(
+                    "tabular inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full px-1.5 text-[10px] font-black leading-none",
+                    activeTab === "side"
+                      ? "bg-[var(--inv-bg)] text-[var(--inv-fg)]"
+                      : "bg-[var(--paper-2)] text-[var(--ink)] border border-[var(--line)]",
+                  )}
+                >
+                  {sideBadge}
+                </span>
+              )}
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={cn(
+          "osis-cols osis-mobile-tabbed",
+          activeTab === "side" ? "is-tab-side" : "is-tab-main",
+          className,
+        )}
+      >
+        {children}
       </div>
     </div>
   );

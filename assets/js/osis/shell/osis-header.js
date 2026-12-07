@@ -1323,6 +1323,9 @@
         if (window.Dropdown && typeof window.Dropdown.enhance === "function") {
           try { window.Dropdown.enhance(overlay); } catch (_) {}
         }
+        if (window.DatePicker && typeof window.DatePicker.enhance === "function") {
+          try { window.DatePicker.enhance(overlay); } catch (_) {}
+        }
 
         // Toggle mata password
         overlay.addEventListener("click", function (ev) {

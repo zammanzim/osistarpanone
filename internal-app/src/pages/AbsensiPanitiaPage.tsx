@@ -71,6 +71,8 @@ import {
   OsisHero,
   OsisPanel,
   OsisStatCard,
+  OsisWorkspace,
+  type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
@@ -168,6 +170,7 @@ export function AbsensiPanitiaPage() {
   const [searchParams] = useSearchParams();
   const { user, angkatanAktif, angkatanAktifObj, bisa, butuh } = useAuth();
   const canManage = bisa("absensi");
+  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
   const sessionKey = `ap_acara_aktif${angkatanAktif ? `_ang_${angkatanAktif}` : ""}`;
 
@@ -1057,33 +1060,6 @@ export function AbsensiPanitiaPage() {
         kicker="SEKRETARIS · KEPANITIAAN"
         title="Absen Khusus Panitia"
         subtitle="Tetapkan siapa saja pengurus yang bertugas jadi panitia di hari acara, lalu cek cepat kehadirannya di lapangan."
-        meta={
-          activeAcara ? (
-            <>
-              <Badge variant="yellow">
-                <CalendarDays className="h-3 w-3" />
-                <span className="max-w-[220px] truncate">
-                  {activeAcara.nama_acara}
-                </span>
-              </Badge>
-              <Badge variant="outline">
-                <Calendar className="h-3 w-3" />
-                <span>{fmtTanggalPendek(activeAcara.tanggal)}</span>
-              </Badge>
-              <Badge variant="green" className="tabular">
-                <CheckCircle2 className="h-3 w-3" />
-                <span>
-                  {activeRekap.hadir}/{activeRekap.total} Hadir ({pctHadir}%)
-                </span>
-              </Badge>
-            </>
-          ) : (
-            <Badge variant="secondary" className="tabular">
-              <CalendarDays className="h-3 w-3" />
-              <span>{acaraList.length} Acara Tersimpan</span>
-            </Badge>
-          )
-        }
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">
@@ -1151,7 +1127,12 @@ export function AbsensiPanitiaPage() {
       )}
 
       {/* Workspace 2-Kolom 70% Kiri (Ceklis Panitia) / 30% Kanan (KPI, Rail Acara & Rekap Sie) */}
-      <div className="osis-cols">
+      <OsisWorkspace
+        mainLabel="Daftar Panitia"
+        sideLabel="Ringkasan"
+        tab={mobileTab}
+        onTabChange={setMobileTab}
+      >
         {/* KANAN 30% (HP: paling atas): KPI + Acara Rail + Rekap per Sie */}
         <aside className="osis-side">
           <div className="osis-side-stats grid grid-cols-2 gap-2.5">
@@ -1234,7 +1215,10 @@ export function AbsensiPanitiaPage() {
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => selectAcara(a.id)}
+                      onClick={() => {
+                        selectAcara(a.id);
+                        setMobileTab("main");
+                      }}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2.5 text-left transition-all cursor-pointer",
                         isAktif
@@ -1282,7 +1266,10 @@ export function AbsensiPanitiaPage() {
                     <button
                       key={lbl}
                       type="button"
-                      onClick={() => setFilterSie(on ? "" : lbl)}
+                      onClick={() => {
+                        setFilterSie(on ? "" : lbl);
+                        setMobileTab("main");
+                      }}
                       className={cn(
                         "flex w-full items-center justify-between gap-2 rounded-[10px] border-2 px-3 py-2 text-left text-xs font-bold transition-all cursor-pointer",
                         on
@@ -1785,7 +1772,7 @@ export function AbsensiPanitiaPage() {
             </OsisPanel>
           )}
         </section>
-      </div>
+      </OsisWorkspace>
 
       {/* =================== SHEET 1: BUAT / EDIT ACARA & PANITIA =================== */}
       <OsisSheet

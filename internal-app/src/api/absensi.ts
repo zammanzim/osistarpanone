@@ -369,23 +369,60 @@ export async function fetchAbsensiList(
     "id, tanggal, nama, status, alasan, created_by, pengunggah, created_at, updated_at",
   ];
 
-  let lastErr: unknown = null;
-  for (const sel of selects) {
-    let q = supabase
-      .from(tableName)
-      .select(sel)
-      .order("tanggal", { ascending: false })
-      .order("created_at", { ascending: false });
+  const batchSize = 1000;
+  const maxBatches = 20;
+  const rows: AbsensiRow[] = [];
+  const seen = new Set<number>();
+  let chosenSel: string | null = null;
 
-    if (angkatanId && angkatanId > 0 && sel.includes("angkatan_id")) {
-      q = q.eq("angkatan_id", angkatanId);
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const offset = batch * batchSize;
+    const candidates: string[] = chosenSel ? [chosenSel] : selects;
+    let part: Array<Record<string, unknown>> | null = null;
+    let lastErr: unknown = null;
+
+    for (const sel of candidates) {
+      let q = supabase
+        .from(tableName)
+        .select(sel)
+        .order("tanggal", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + batchSize - 1);
+
+      if (angkatanId && angkatanId > 0 && sel.includes("angkatan_id")) {
+        q = q.eq("angkatan_id", angkatanId);
+      }
+
+      const { data, error } = await q;
+      if (!error) {
+        chosenSel = sel;
+        part = (data || []) as unknown as Array<Record<string, unknown>>;
+        break;
+      }
+
+      if (isMigrationMissingError(error)) {
+        return { rows: [], belumMigrasi: true };
+      }
+
+      lastErr = error;
+      if (!/column/i.test(String(error.message || ""))) break;
     }
 
-    const { data, error } = await q;
-    if (!error) {
-      const raw = (data || []) as unknown as Array<Record<string, unknown>>;
-      const rows: AbsensiRow[] = raw.map((r) => ({
-        id: Number(r.id),
+    if (part === null) {
+      throw lastErr instanceof Error
+        ? lastErr
+        : new Error(
+            `Gagal memuat ${mode === "kegiatan" ? "absensi kegiatan" : "absensi"}.`,
+          );
+    }
+
+    for (const r of part) {
+      const id = Number(r.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({
+        id,
         tanggal: String(r.tanggal || ""),
         nama: String(r.nama || ""),
         status: String(r.status || "alpha") as AbsensiStatus,
@@ -396,23 +433,13 @@ export async function fetchAbsensiList(
         created_at: r.created_at != null ? String(r.created_at) : null,
         updated_at: r.updated_at != null ? String(r.updated_at) : null,
         angkatan_id: r.angkatan_id != null ? Number(r.angkatan_id) : null,
-      }));
-      return { rows, belumMigrasi: false };
+      });
     }
 
-    if (isMigrationMissingError(error)) {
-      return { rows: [], belumMigrasi: true };
-    }
-
-    lastErr = error;
-    if (!/column/i.test(String(error.message || ""))) break;
+    if (part.length < batchSize) break;
   }
 
-  throw lastErr instanceof Error
-    ? lastErr
-    : new Error(
-        `Gagal memuat ${mode === "kegiatan" ? "absensi kegiatan" : "absensi"}.`,
-      );
+  return { rows, belumMigrasi: false };
 }
 
 export async function createAbsensi(
@@ -593,77 +620,111 @@ export async function saveAbsensiConfig(params: {
 export async function fetchAbsensiAcara(
   angkatanId?: number | null,
 ): Promise<{ rows: AbsensiAcaraRow[]; belumMigrasi: boolean }> {
-  let q = supabase
-    .from("osis_absensi_acara")
-    .select(
-      "id, angkatan_id, nama_acara, tanggal, lokasi, catatan, created_by, pengunggah, created_at, updated_at",
-    )
-    .order("tanggal", { ascending: false })
-    .order("id", { ascending: false });
+  const batchSize = 1000;
+  const maxBatches = 10;
+  const rows: AbsensiAcaraRow[] = [];
+  const seen = new Set<number>();
 
-  if (angkatanId && angkatanId > 0) {
-    q = q.eq("angkatan_id", angkatanId);
-  }
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const offset = batch * batchSize;
+    let q = supabase
+      .from("osis_absensi_acara")
+      .select(
+        "id, angkatan_id, nama_acara, tanggal, lokasi, catatan, created_by, pengunggah, created_at, updated_at",
+      )
+      .order("tanggal", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + batchSize - 1);
 
-  const { data, error } = await q;
-  if (error) {
-    if (isMigrationMissingError(error)) {
-      return { rows: [], belumMigrasi: true };
+    if (angkatanId && angkatanId > 0) {
+      q = q.eq("angkatan_id", angkatanId);
     }
-    throw error;
+
+    const { data, error } = await q;
+    if (error) {
+      if (isMigrationMissingError(error)) {
+        return { rows: [], belumMigrasi: true };
+      }
+      throw error;
+    }
+
+    const part = (data || []) as AbsensiAcaraRow[];
+    for (const a of part) {
+      const id = Number(a.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({
+        ...a,
+        id,
+        angkatan_id: Number(a.angkatan_id),
+        lokasi: String(a.lokasi || ""),
+        catatan: String(a.catatan || ""),
+      });
+    }
+
+    if (part.length < batchSize) break;
   }
-  return {
-    rows: ((data || []) as AbsensiAcaraRow[]).map((a) => ({
-      ...a,
-      id: Number(a.id),
-      angkatan_id: Number(a.angkatan_id),
-      lokasi: String(a.lokasi || ""),
-      catatan: String(a.catatan || ""),
-    })),
-    belumMigrasi: false,
-  };
+
+  return { rows, belumMigrasi: false };
 }
 
 export async function fetchAbsensiPanitia(
   angkatanId?: number | null,
   acaraId?: number | null,
 ): Promise<{ rows: AbsensiPanitiaRow[]; belumMigrasi: boolean }> {
-  let q = supabase
-    .from("osis_absensi_panitia")
-    .select(
-      "id, acara_id, angkatan_id, nama, tahun, sie, urutan, status, alasan, checked_by, checked_at, created_at, updated_at",
-    )
-    .order("acara_id", { ascending: false })
-    .order("urutan", { ascending: true })
-    .order("id", { ascending: true });
+  const batchSize = 1000;
+  const maxBatches = 20;
+  const rows: AbsensiPanitiaRow[] = [];
+  const seen = new Set<number>();
 
-  if (acaraId && acaraId > 0) {
-    q = q.eq("acara_id", acaraId);
-  } else if (angkatanId && angkatanId > 0) {
-    q = q.eq("angkatan_id", angkatanId);
-  }
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const offset = batch * batchSize;
+    let q = supabase
+      .from("osis_absensi_panitia")
+      .select(
+        "id, acara_id, angkatan_id, nama, tahun, sie, urutan, status, alasan, checked_by, checked_at, created_at, updated_at",
+      )
+      .order("acara_id", { ascending: false })
+      .order("urutan", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + batchSize - 1);
 
-  const { data, error } = await q;
-  if (error) {
-    if (isMigrationMissingError(error)) {
-      return { rows: [], belumMigrasi: true };
+    if (acaraId && acaraId > 0) {
+      q = q.eq("acara_id", acaraId);
+    } else if (angkatanId && angkatanId > 0) {
+      q = q.eq("angkatan_id", angkatanId);
     }
-    throw error;
+
+    const { data, error } = await q;
+    if (error) {
+      if (isMigrationMissingError(error)) {
+        return { rows: [], belumMigrasi: true };
+      }
+      throw error;
+    }
+
+    const part = (data || []) as AbsensiPanitiaRow[];
+    for (const p of part) {
+      const id = Number(p.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      rows.push({
+        ...p,
+        id,
+        acara_id: Number(p.acara_id),
+        angkatan_id: Number(p.angkatan_id),
+        tahun: p.tahun != null ? Number(p.tahun) : null,
+        sie: String(p.sie || ""),
+        urutan: Number(p.urutan || 0),
+        status: (p.status || "belum") as PanitiaStatus,
+        alasan: String(p.alasan || ""),
+      });
+    }
+
+    if (part.length < batchSize) break;
   }
-  return {
-    rows: ((data || []) as AbsensiPanitiaRow[]).map((p) => ({
-      ...p,
-      id: Number(p.id),
-      acara_id: Number(p.acara_id),
-      angkatan_id: Number(p.angkatan_id),
-      tahun: p.tahun != null ? Number(p.tahun) : null,
-      sie: String(p.sie || ""),
-      urutan: Number(p.urutan || 0),
-      status: (p.status || "belum") as PanitiaStatus,
-      alasan: String(p.alasan || ""),
-    })),
-    belumMigrasi: false,
-  };
+
+  return { rows, belumMigrasi: false };
 }
 
 export async function createAbsensiAcara(params: {

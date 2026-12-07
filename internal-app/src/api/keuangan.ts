@@ -52,6 +52,12 @@ export interface KasUkGroupItem {
   pengunggah: string;
 }
 
+export interface KasUkBulanSplit {
+  ym: string;
+  nominal: number;
+  nSetor: number;
+}
+
 export interface KasUkGroupRow {
   id: string;
   _isUkGroup: true;
@@ -71,6 +77,7 @@ export interface KasUkGroupRow {
   created_at: string;
   updated_at: string;
   items: KasUkGroupItem[];
+  bulanBreakdown: KasUkBulanSplit[];
   nOrang: number;
   nSetor: number;
 }
@@ -144,6 +151,13 @@ export function formatKasError(err: unknown): string {
   if (m.includes("ERR_DARI_UANG_KAS")) {
     return "Transaksi ini otomatis dari Uang Kas — ubah atau hapus lewat halaman Uang Kas.";
   }
+  if (m.includes("ERR_KATEGORI_UANG_KAS") || m.includes("(-4)")) {
+    return 'Kategori "Uang Kas" khusus sinkron otomatis dari halaman Uang Kas.';
+  }
+  if (m.includes("(-2)")) return "Keterangan transaksi wajib diisi.";
+  if (m.includes("(-3)") || m.includes("ERR_NOMINAL")) {
+    return "Nominal harus lebih dari 0.";
+  }
   return m;
 }
 
@@ -190,7 +204,11 @@ export function gabungBlokUangKas(rows: KasRow[]): KasDisplayItem[] {
   const hasil: KasDisplayItem[] = [];
   const grupMap = new Map<
     string,
-    { group: KasUkGroupRow; orangSet: Set<string> }
+    {
+      group: KasUkGroupRow;
+      orangSet: Set<string>;
+      bulanMap: Map<string, KasUkBulanSplit>;
+    }
   >();
 
   for (const t of rows || []) {
@@ -223,10 +241,11 @@ export function gabungBlokUangKas(rows: KasRow[]): KasDisplayItem[] {
         created_at: t.created_at || "",
         updated_at: t.updated_at || "",
         items: [],
+        bulanBreakdown: [],
         nOrang: 0,
         nSetor: 0,
       };
-      entry = { group, orangSet: new Set<string>() };
+      entry = { group, orangSet: new Set<string>(), bulanMap: new Map() };
       grupMap.set(senin, entry);
       hasil.push(group);
     }
@@ -239,6 +258,13 @@ export function gabungBlokUangKas(rows: KasRow[]): KasDisplayItem[] {
     }
     if (String(t.updated_at || "") > String(g.updated_at || "")) {
       g.updated_at = String(t.updated_at || "");
+    }
+    const ym = String(t.tanggal || "").slice(0, 7);
+    if (/^\d{4}-\d{2}$/.test(ym)) {
+      const b = entry.bulanMap.get(ym) || { ym, nominal: 0, nSetor: 0 };
+      b.nominal += nom;
+      b.nSetor += 1;
+      entry.bulanMap.set(ym, b);
     }
     const nama =
       String(t.pic || "").trim() ||
@@ -258,10 +284,13 @@ export function gabungBlokUangKas(rows: KasRow[]): KasDisplayItem[] {
     });
   }
 
-  for (const { group, orangSet } of grupMap.values()) {
+  for (const { group, orangSet, bulanMap } of grupMap.values()) {
     group.nOrang = orangSet.size;
     group.nSetor = group.items.length;
     group.pic = `${group.nOrang} anggota`;
+    group.bulanBreakdown = [...bulanMap.values()].sort((a, b) =>
+      a.ym.localeCompare(b.ym),
+    );
   }
 
   return hasil;
@@ -295,7 +324,8 @@ export async function fetchKasPage(params: {
       .from("osis_kas")
       .select(att.cols)
       .order("tanggal", { ascending: false })
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (att.useAng && angId) q = q.eq("angkatan_id", angId);
     if (s.tahun) {
@@ -333,12 +363,18 @@ export async function fetchKasPage(params: {
 
 export async function fetchSemuaKas(scope?: KasScope): Promise<KasRow[]> {
   const semua: KasRow[] = [];
+  const seen = new Set<number>();
   const batchSize = 1000;
   let offset = 0;
-  for (let guard = 0; guard < 10; guard++) {
+  for (let guard = 0; guard < 20; guard++) {
     const part = await fetchKasPage({ limit: batchSize, offset, scope });
     if (!part.length) break;
-    semua.push(...part);
+    for (const r of part) {
+      const id = Number(r.id);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      semua.push(r);
+    }
     if (part.length < batchSize) break;
     offset += part.length;
   }

@@ -324,6 +324,8 @@ export function OsisDatePicker({
   className,
 }: OsisDatePickerProps) {
   const [open, setOpen] = React.useState(false);
+  const [rendered, setRendered] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
   const [mode, setMode] = React.useState<"hari" | "bulan" | "tahun" | "jam">(
     type === "time" ? "jam" : "hari",
   );
@@ -416,8 +418,29 @@ export function OsisDatePicker({
     setMenit(cur?.min ?? now.min);
     setFokus({ y, m, d });
     computePosition();
+    setRendered(true);
     setOpen(true);
   }, [disabled, type, value, computePosition]);
+
+  // Tahan DOM saat fade-out, lalu unmount setelah selesai
+  React.useEffect(() => {
+    if (open) return;
+    setShown(false);
+    const t = window.setTimeout(() => {
+      setRendered(false);
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [open]);
+
+  // Trigger fade-in langsung di frame pertama setelah mount
+  React.useLayoutEffect(() => {
+    if (!rendered || !open) return;
+    if (popRef.current) void popRef.current.getBoundingClientRect();
+    const raf = requestAnimationFrame(() => {
+      setShown(true);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [rendered, open]);
 
   // Sinkron state jam/tanggal bila value berubah dari luar (mis. tombol preset +15 mnt di AbsensiQrPanel)
   React.useEffect(() => {
@@ -765,14 +788,14 @@ export function OsisDatePicker({
         )}
       </button>
 
-      {open &&
+      {rendered &&
         pos &&
         createPortal(
           <>
             {pos.mobile && (
               <div
-                className="dp-portal-backdrop"
-                data-osis-dp-portal="open"
+                className={cn("dp-portal-backdrop", shown && "is-shown")}
+                data-osis-dp-portal={open ? "open" : "closing"}
                 onMouseDown={(e) => {
                   e.stopPropagation();
                   closePop(false);
@@ -783,7 +806,7 @@ export function OsisDatePicker({
               ref={popRef}
               role="dialog"
               aria-modal={pos.mobile ? "true" : "false"}
-              data-osis-dp-portal="open"
+              data-osis-dp-portal={open ? "open" : "closing"}
               style={
                 pos.mobile
                   ? undefined
@@ -802,6 +825,7 @@ export function OsisDatePicker({
                 "dp-portal-pop",
                 pos.flipped && "is-flipped",
                 pos.mobile && "is-mob",
+                shown && "is-shown",
                 type === "time" && "dp-jenis-time",
                 type === "datetime-local" && "dp-jenis-dt",
               )}

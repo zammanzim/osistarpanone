@@ -56,19 +56,24 @@ export function nilaiTabungan(
 export function formatTabunganError(err: unknown): string {
   const raw =
     err instanceof Error ? err.message : String(err || "Terjadi kesalahan.");
+  const m = raw.match(/\((-\d+)\)/);
+  const code = m ? m[1] : raw.trim();
   const map: Record<string, string> = {
     "-1": "Kamu tidak punya kendali atas halaman ini.",
-    "-3": "Tanggal wajib diisi.",
-    "-4": "Nama wajib diisi.",
-    "-6": "Nominal harus lebih dari 0.",
+    "-2": "Tanggal wajib diisi.",
+    "-3": "Nama penabung wajib diisi.",
+    "-4": "Nominal harus lebih dari 0.",
+    "-5": "Saldo tabungan tidak mencukupi (saldo tidak boleh minus).",
     ERR_DUPLIKAT: "Data duplikat.",
     ERR_NO_AUTH: "Kamu tidak punya kendali atas halaman ini.",
     ERR_NO_TANGGAL: "Tanggal wajib diisi.",
-    ERR_NO_NAMA: "Nama wajib diisi.",
+    ERR_NO_NAMA: "Nama penabung wajib diisi.",
     ERR_NOMINAL: "Nominal harus lebih dari 0.",
+    ERR_SALDO_KURANG:
+      "Saldo tabungan tidak mencukupi (saldo tidak boleh minus).",
     ERR_NOT_FOUND: "Data tidak ditemukan.",
   };
-  return map[raw] || raw;
+  return map[code] || raw;
 }
 
 /**
@@ -149,7 +154,9 @@ export async function fetchTabunganList(
   const colsLegacy =
     "id, nama, tanggal, nominal, cek, created_by, pengunggah, created_at, updated_at";
 
-  const attempts: Array<{ cols: string; useAng: boolean; legacy: boolean }> =
+  type TabunganAttempt = { cols: string; useAng: boolean; legacy: boolean };
+
+  const attempts: TabunganAttempt[] =
     ang
       ? [
           { cols: `${colsFull}, angkatan_id`, useAng: true, legacy: false },
@@ -162,41 +169,73 @@ export async function fetchTabunganList(
           { cols: colsLegacy, useAng: false, legacy: true },
         ];
 
-  let lastErr: unknown = null;
-  for (const att of attempts) {
-    let q = supabase
-      .from("osis_tabungan")
-      .select(att.cols)
-      .order("tanggal", { ascending: false })
-      .order("created_at", { ascending: false });
-    if (att.useAng && ang) q = q.eq("angkatan_id", ang);
-    const { data, error } = await q;
-    if (!error) {
-      const list = (data || []) as unknown as Array<
-        Partial<TabunganRow> & { id: number }
-      >;
-      return list.map((r) => ({
-        id: Number(r.id),
-        nama: String(r.nama || ""),
-        tanggal: String(r.tanggal || ""),
-        nominal: Number(r.nominal) || 0,
-        jenis: att.legacy
-          ? "masuk"
-          : r.jenis === "keluar"
-            ? "keluar"
-            : "masuk",
-        cek: Boolean(r.cek),
-        created_by: r.created_by ?? null,
-        pengunggah: r.pengunggah ?? null,
-        created_at: String(r.created_at || ""),
-        updated_at: r.updated_at ?? null,
-        angkatan_id: r.angkatan_id ?? null,
-      }));
+  const batchSize = 1000;
+  let chosen: TabunganAttempt | null = null;
+  const semua: TabunganRow[] = [];
+  const seen = new Set<number>();
+
+  const mapRows = (
+    raw: unknown,
+    legacy: boolean,
+  ): TabunganRow[] => {
+    const list = (raw || []) as Array<Partial<TabunganRow> & { id: number }>;
+    return list.map((r) => ({
+      id: Number(r.id),
+      nama: String(r.nama || ""),
+      tanggal: String(r.tanggal || ""),
+      nominal: Number(r.nominal) || 0,
+      jenis: legacy
+        ? "masuk"
+        : r.jenis === "keluar"
+          ? "keluar"
+          : "masuk",
+      cek: Boolean(r.cek),
+      created_by: r.created_by ?? null,
+      pengunggah: r.pengunggah ?? null,
+      created_at: String(r.created_at || ""),
+      updated_at: r.updated_at ?? null,
+      angkatan_id: r.angkatan_id ?? null,
+    }));
+  };
+
+  for (let guard = 0; guard < 20; guard++) {
+    const offset = guard * batchSize;
+    const candidates: TabunganAttempt[] = chosen ? [chosen] : attempts;
+    let lastErr: unknown = null;
+    let part: TabunganRow[] | null = null;
+
+    for (const att of candidates) {
+      let q = supabase
+        .from("osis_tabungan")
+        .select(att.cols)
+        .order("tanggal", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + batchSize - 1);
+      if (att.useAng && ang) q = q.eq("angkatan_id", ang);
+      const { data, error } = await q;
+      if (!error) {
+        chosen = att;
+        part = mapRows(data, att.legacy);
+        break;
+      }
+      lastErr = error;
+      if (!/jenis|angkatan_id|column/i.test(String(error.message || ""))) break;
     }
-    lastErr = error;
-    if (!/jenis|angkatan_id|column/i.test(String(error.message || ""))) break;
+
+    if (part === null) {
+      throw lastErr || new Error("Gagal memuat data tabungan.");
+    }
+
+    for (const row of part) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      semua.push(row);
+    }
+
+    if (part.length < batchSize) break;
   }
-  throw lastErr || new Error("Gagal memuat data tabungan.");
+
+  return semua;
 }
 
 export async function fetchPeriodeList(): Promise<PeriodeOption[]> {
