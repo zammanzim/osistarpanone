@@ -1,0 +1,218 @@
+/* =====================================================================
+   UNIVERSAL CONTEXT MENU (.osis-ctx*) — Neo-Brutalism Premium
+   ===================================================================== */
+.osis-ctx {
+  position: fixed;
+  z-index: 290;
+  min-width: 228px;
+  max-width: min(296px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 2.5px solid var(--bd);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--sh);
+  font-family: inherit;
+  user-select: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.94);
+  will-change: opacity, transform;
+  transition:
+    opacity 0.11s ease-in,
+    transform 0.11s ease-in;
+}
+.osis-ctx::before {
+  content: "";
+  display: block;
+  flex-shrink: 0;
+  height: 4px;
+  width: 100%;
+  border-bottom: 2px solid var(--bd);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--red) 0 10px,
+    var(--inv-bg) 10px 20px,
+    var(--yellow) 20px 30px,
+    var(--inv-bg) 30px 40px
+  );
+}
+.osis-ctx.is-shown {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+  transition:
+    opacity 0.12s cubic-bezier(0.2, 0.9, 0.3, 1),
+    transform 0.13s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.osis-ctx-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+}
+.osis-ctx-group {
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Section 1 langsung di bawah strip atas: hitam (gelap) di dark mode / putih bersih di light mode */
+.osis-ctx-group.is-first {
+  background: var(--paper);
+}
+/* Section 2 dst di bawah pemisah dashed: abu (surface di dark mode / paper-2 di light mode) */
+.osis-ctx-group.is-rest {
+  background: var(--paper-2);
+  border-top: 2px dashed var(--line);
+}
+html[data-theme="dark"] .osis-ctx-group.is-rest,
+.dark .osis-ctx-group.is-rest {
+  background: var(--surface);
+}
+.osis-ctx-group.is-rest .osis-ctx-item:hover:not(:disabled),
+.osis-ctx-group.is-rest .osis-ctx-item:focus-visible:not(:disabled) {
+  background: var(--surface);
+}
+html[data-theme="dark"] .osis-ctx-group.is-rest .osis-ctx-item:hover:not(:disabled),
+html[data-theme="dark"] .osis-ctx-group.is-rest .osis-ctx-item:focus-visible:not(:disabled),
+.dark .osis-ctx-group.is-rest .osis-ctx-item:hover:not(:disabled),
+.dark .osis-ctx-group.is-rest .osis-ctx-item:focus-visible:not(:disabled) {
+  background: var(--paper-2);
+}
+.osis-ctx-sec {
+  padding: 5px 8px 2px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gray);
+}
+.osis-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 0.1s ease,
+    border-color 0.1s ease,
+    color 0.1s ease;
+}
+.osis-ctx-item:hover:not(:disabled),
+.osis-ctx-item:focus-visible:not(:disabled) {
+  background: var(--paper-2);
+  border-color: var(--line);
+  outline: none;
+}
+.osis-ctx-item:active:not(:disabled) {
+  background: var(--line);
+}
+.osis-ctx-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.osis-ctx-ico {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1.6px solid var(--bd);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--paper);
+  color: var(--ink);
+  transition: background-color 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+}
+.osis-ctx-ico.tone-default {
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.osis-ctx-ico.tone-red {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-fg);
+}
+.osis-ctx-ico.tone-green {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+.osis-ctx-ico.tone-blue {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+.osis-ctx-ico.tone-yellow {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+.osis-ctx-ico.tone-amber {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+}
+.osis-ctx-ico.tone-purple {
+  background: var(--tone-purple-bg);
+  color: var(--tone-purple-fg);
+}
+.osis-ctx-lbl {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.osis-ctx-kbd {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--gray);
+  font-variant-numeric: tabular-nums;
+}
+.osis-ctx-item.is-danger {
+  color: var(--red-dark);
+}
+.osis-ctx-item.is-danger:hover:not(:disabled),
+.osis-ctx-item.is-danger:focus-visible:not(:disabled) {
+  background: var(--red);
+  border-color: var(--bd);
+  color: #ffffff;
+}
+.osis-ctx-item.is-danger:hover:not(:disabled) .osis-ctx-ico,
+.osis-ctx-item.is-danger:focus-visible:not(:disabled) .osis-ctx-ico {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+}
+.osis-ctx-item.is-danger:hover:not(:disabled) .osis-ctx-kbd,
+.osis-ctx-item.is-danger:focus-visible:not(:disabled) .osis-ctx-kbd {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+@media (hover: none), (pointer: coarse) {
+  .osis-ctx-kbd {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osis-ctx,
+  .osis-ctx.is-shown {
+    transition: none !important;
+  }
+}

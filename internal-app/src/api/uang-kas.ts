@@ -505,10 +505,85 @@ export async function fetchUangKasSetoran(
   return semua;
 }
 
+function escapeIlikeExact(val: string): string {
+  return val.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+export async function fetchAnggotaNamaUntukUser(params: {
+  userId: number;
+  userUsername?: string | null;
+  angkatanId?: number | null;
+  isSimulasi?: boolean;
+}): Promise<string | null> {
+  const ang =
+    params.angkatanId && params.angkatanId > 0 ? params.angkatanId : null;
+
+  // Saat Mode Uji sebagai user lain, RPC anggota_saya selalu mengembalikan akun JWT asli (Super Admin),
+  // sehingga kita lookup langsung ke tabel anggota berdasarkan username target (logika 1:1 SQL).
+  if (params.isSimulasi) {
+    const cleanUser = String(params.userUsername || "").trim().toLowerCase();
+    if (!cleanUser) return null;
+    let q = supabase
+      .from("anggota")
+      .select("nama, username, tahun, id, angkatan_id")
+      .ilike("username", escapeIlikeExact(cleanUser))
+      .order("tahun", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(10);
+    if (ang) q = q.eq("angkatan_id", ang);
+    const { data, error } = await q;
+    if (error || !Array.isArray(data)) return null;
+    const hit = (data as Array<{ nama?: string; username?: string }>).find(
+      (r) => String(r.username || "").trim().toLowerCase() === cleanUser,
+    );
+    return hit?.nama ? String(hit.nama).trim() : null;
+  }
+
+  const { data, error } = await supabase.rpc("anggota_saya", {
+    p_user_id: params.userId,
+    p_angkatan_id: ang,
+  });
+  if (error) return null;
+  const row = data as { nama?: string } | null;
+  return row?.nama ? String(row.nama).trim() : null;
+}
+
+export async function fetchPengurusNamaUntukUser(params: {
+  userId: number;
+  userUsername?: string | null;
+  isSimulasi?: boolean;
+}): Promise<string | null> {
+  if (params.isSimulasi) {
+    const cleanUser = String(params.userUsername || "").trim().toLowerCase();
+    if (!cleanUser) return null;
+    const { data, error } = await supabase
+      .from("pengurus")
+      .select("nama, username, tahun, id")
+      .ilike("username", escapeIlikeExact(cleanUser))
+      .order("tahun", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(10);
+    if (error || !Array.isArray(data)) return null;
+    const hit = (data as Array<{ nama?: string; username?: string }>).find(
+      (r) => String(r.username || "").trim().toLowerCase() === cleanUser,
+    );
+    return hit?.nama ? String(hit.nama).trim() : null;
+  }
+
+  const { data, error } = await supabase.rpc("pengurus_saya", {
+    p_user_id: params.userId,
+  });
+  if (error) return null;
+  const row = data as { nama?: string } | null;
+  return row?.nama ? String(row.nama).trim() : null;
+}
+
 export async function fetchNamaSayaIdentities(params: {
   userId: number;
   userNama?: string | null;
+  userUsername?: string | null;
   angkatanId?: number | null;
+  isSimulasi?: boolean;
 }): Promise<string[]> {
   const set = new Set<string>();
   const tambah = (n: unknown) => {
@@ -517,21 +592,22 @@ export async function fetchNamaSayaIdentities(params: {
   };
   tambah(params.userNama);
 
-  const [angRes, pengRes] = await Promise.all([
-    supabase
-      .rpc("anggota_saya", {
-        p_user_id: params.userId,
-        p_angkatan_id:
-          params.angkatanId && params.angkatanId > 0 ? params.angkatanId : null,
-      })
-      .then((r) => (r.error ? null : (r.data as { nama?: string } | null))),
-    supabase
-      .rpc("pengurus_saya", { p_user_id: params.userId })
-      .then((r) => (r.error ? null : (r.data as { nama?: string } | null))),
+  const [angNama, pengNama] = await Promise.all([
+    fetchAnggotaNamaUntukUser({
+      userId: params.userId,
+      userUsername: params.userUsername,
+      angkatanId: params.angkatanId,
+      isSimulasi: params.isSimulasi,
+    }).catch(() => null),
+    fetchPengurusNamaUntukUser({
+      userId: params.userId,
+      userUsername: params.userUsername,
+      isSimulasi: params.isSimulasi,
+    }).catch(() => null),
   ]);
 
-  if (angRes?.nama) tambah(angRes.nama);
-  if (pengRes?.nama) tambah(pengRes.nama);
+  if (angNama) tambah(angNama);
+  if (pengNama) tambah(pengNama);
 
   return [...set];
 }

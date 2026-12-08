@@ -1,0 +1,184 @@
+/* =====================================================================
+   UNIVERSAL DETAIL POPUP (.osis-det-modal) — fade-in & fade-out cepat & halus
+   ===================================================================== */
+.osis-det-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 12px;
+  isolation: isolate;
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.14s;
+}
+.osis-det-modal.open {
+  pointer-events: auto;
+  visibility: visible;
+  transition: visibility 0s;
+}
+.osis-det-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(15, 10, 11, 0.66);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 0.13s ease-in;
+}
+.osis-det-modal.open .osis-det-bg {
+  opacity: 1;
+  transition: opacity 0.14s ease-out;
+}
+.osis-det-box {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: min(90dvh, 840px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 3px solid var(--bd);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 6px 6px 0 var(--sh);
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+  will-change: opacity, transform;
+  transition:
+    opacity 0.13s ease-in,
+    transform 0.13s ease-in;
+}
+.osis-det-box::before {
+  content: "";
+  display: block;
+  flex-shrink: 0;
+  height: 7px;
+  width: 100%;
+  border-bottom: 2.5px solid var(--bd);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--red) 0 12px,
+    var(--inv-bg) 12px 24px,
+    var(--yellow) 24px 36px,
+    var(--inv-bg) 36px 48px
+  );
+}
+.osis-det-modal.open .osis-det-box {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 0.14s cubic-bezier(0.2, 0.9, 0.3, 1),
+    transform 0.15s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.osis-det-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px 12px;
+  background: var(--paper);
+  border-bottom: 2px dashed var(--line);
+}
+.osis-det-body {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.osis-det-foot {
+  flex-shrink: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 16px;
+  background: var(--paper);
+  border-top: 2px dashed var(--line);
+}
+@media (min-width: 640px) {
+  .osis-det-head {
+    padding: 15px 20px 13px;
+  }
+  .osis-det-body {
+    padding: 16px 20px;
+  }
+  .osis-det-foot {
+    padding: 12px 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osis-det-modal,
+  .osis-det-bg,
+  .osis-det-box {
+    transition: none !important;
+  }
+}
+
+.osis-drawer-wrap {
+  pointer-events: none;
+}
+.osis-drawer-wrap.open {
+  pointer-events: auto;
+}
+.osis-drawer-bg {
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+.osis-drawer-wrap.open .osis-drawer-bg {
+  opacity: 1;
+}
+.osis-drawer-panel {
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.osis-drawer-wrap.open .osis-drawer-panel {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.osis-drawer-enter {
+  animation: osisDrawerIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.osis-fade-enter {
+  animation: osisFadeIn 0.2s ease both;
+}
+
+.vdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c9c2bd;
+  flex-shrink: 0;
+  display: inline-block;
+}
+.vdot.on {
+  background: #22a722;
+  box-shadow: 0 0 0 3px rgba(34, 167, 34, 0.22);
+  animation: vdotPulse 1.6s ease-in-out infinite;
+}
+
+/* Smooth Sidebar Group Accordion (osis-sidebar.js) */
+.osis-side-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.2s cubic-bezier(0.34, 1.08, 0.64, 1);
+}
+.osis-side-group-body.is-closed {
+  grid-template-rows: 0fr;
+}
+.osis-side-group-inner {
+  overflow: hidden;
+  min-height: 0;
+}

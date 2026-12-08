@@ -22,6 +22,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import "@/styles/login.css";
 
 /**
  * Halaman Login 1:1 (paritas login.html + assets/css/public/login.css):

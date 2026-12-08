@@ -16,6 +16,7 @@ import {
   Megaphone,
   MessagesSquare,
   Newspaper,
+  Palette,
   PiggyBank,
   Rocket,
   Send,
@@ -119,6 +120,17 @@ export const PROFIL_ITEM: MenuItemDef = {
   icon: UserCircle,
   phase: 1,
   legacyFile: "osis/profil.html",
+};
+
+export const TEMA_ITEM: MenuItemDef = {
+  id: "tema",
+  path: "/tema",
+  label: "Tema & Tampilan",
+  description:
+    "Atur mode terang/gelap, preset warna aksen, pola background, dan gaya UI.",
+  icon: Palette,
+  phase: 1,
+  legacyFile: "osis/index.html",
 };
 
 export const SIDEBAR_MODULES: MenuItemDef[] = [
@@ -377,6 +389,7 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
 export const ALL_MODULES: MenuItemDef[] = [
   DASHBOARD_ITEM,
   PROFIL_ITEM,
+  TEMA_ITEM,
   ...SIDEBAR_MODULES,
 ];
 

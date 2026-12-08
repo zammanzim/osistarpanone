@@ -1,0 +1,159 @@
+/* =====================================================================
+   1:1 LEGACY ANIMATIONS & KEYFRAMES (from style.css & osis2.css)
+   ===================================================================== */
+
+@keyframes osisViewIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.osis-view-enter {
+  animation: osisViewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes osisCalSlideNext {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes osisCalSlidePrev {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.osis-cal-slide-next {
+  animation: osisCalSlideNext 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.osis-cal-slide-prev {
+  animation: osisCalSlidePrev 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Neo-Brutalism Skeleton Shimmer */
+@keyframes osisSkelSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.osis-skel {
+  background: linear-gradient(
+    90deg,
+    var(--paper-2) 25%,
+    color-mix(in srgb, var(--line) 85%, var(--surface)) 50%,
+    var(--paper-2) 75%
+  );
+  background-size: 220% 100%;
+  animation: osisSkelSweep 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osis-skel {
+    animation: none;
+  }
+}
+
+@keyframes osisFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes osisFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes osisPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes osisPopOut {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+}
+
+@keyframes osisDrawerIn {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vdotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(34, 167, 34, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(34, 167, 34, 0.1);
+  }
+}
+
+@keyframes qrPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.86);
+  }
+}
+
+.osis-dialog-overlay[data-state="open"] {
+  animation: osisFadeIn 0.14s ease-out both;
+}
+.osis-dialog-overlay[data-state="closed"] {
+  animation: osisFadeOut 0.13s ease-in both;
+}
+.osis-dialog-content[data-state="open"] {
+  animation: osisPopIn 0.15s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.osis-dialog-content[data-state="closed"] {
+  animation: osisPopOut 0.13s ease-in both;
+}

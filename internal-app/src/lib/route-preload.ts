@@ -7,6 +7,8 @@ const loaders = {
     import("@/pages/DashboardPage").then((m) => ({ default: m.DashboardPage })),
   "/profil": () =>
     import("@/pages/ProfilPage").then((m) => ({ default: m.ProfilPage })),
+  "/tema": () =>
+    import("@/pages/TemaPage").then((m) => ({ default: m.TemaPage })),
   "/anggota": () =>
     import("@/pages/AnggotaPage").then((m) => ({ default: m.AnggotaPage })),
   "/informasi": () =>
@@ -41,6 +43,8 @@ const loaders = {
     })),
   "/poster": () =>
     import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
+  "/notulensi": () =>
+    import("@/pages/NotulensiPage").then((m) => ({ default: m.NotulensiPage })),
   "/users": () =>
     import("@/pages/SuperAdminUsersPage").then((m) => ({
       default: m.SuperAdminUsersPage,
@@ -60,6 +64,7 @@ export type ActiveRoutePath = keyof typeof loaders;
 export const LazyPages = {
   DashboardPage: React.lazy(loaders["/"]),
   ProfilPage: React.lazy(loaders["/profil"]),
+  TemaPage: React.lazy(loaders["/tema"]),
   AnggotaPage: React.lazy(loaders["/anggota"]),
   InformasiPage: React.lazy(loaders["/informasi"]),
   KalenderPage: React.lazy(loaders["/kalender"]),
@@ -73,6 +78,7 @@ export const LazyPages = {
   ProgramBulananPage: React.lazy(loaders["/program-bulanan"]),
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
+  NotulensiPage: React.lazy(loaders["/notulensi"]),
   SuperAdminUsersPage: React.lazy(loaders["/users"]),
   SuperAdminLogsPage: React.lazy(loaders["/logs"]),
   SuperAdminNotifikasiPage: React.lazy(loaders["/notifikasi"]),
@@ -119,8 +125,10 @@ export function preloadAllActiveRoutesIdle(): void {
     "/program-tahunan",
     "/absensi-kegiatan",
     "/absensi-panitia",
+    "/notulensi",
     "/poster",
     "/profil",
+    "/tema",
   ];
 
   const runNext = (idx: number) => {

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export interface OsisDropdownOption {
@@ -57,6 +58,7 @@ export function OsisDropdown({
   className,
 }: OsisDropdownProps) {
   const [open, setOpen] = React.useState(false);
+  useOverlayBackClose(open, () => setOpen(false));
   const [rendered, setRendered] = React.useState(false);
   const [shown, setShown] = React.useState(false);
   const [query, setQuery] = React.useState("");

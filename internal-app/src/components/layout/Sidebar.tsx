@@ -5,6 +5,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ExternalLink,
+  Palette,
   Pin,
   PinOff,
   Search,
@@ -12,15 +13,13 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { APP_CONFIG } from "@/lib/config";
 import {
   DASHBOARD_ITEM,
-  MAX_PINS,
   MENU_GROUPS,
   SIDEBAR_MODULES,
-  readUserPins,
-  subscribeUserPins,
-  writeUserPins,
   type MenuItemDef,
 } from "@/lib/menu";
 import { getFoto } from "@/lib/r2";
@@ -33,7 +32,25 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-const CLOSED_GROUPS_KEY = "osis_internal_closed_groups";
+const SIDEBAR_SCROLL_KEY = "osis_internal_sidebar_scroll";
+
+function readSavedSidebarScroll(): number {
+  try {
+    const raw = sessionStorage.getItem(SIDEBAR_SCROLL_KEY);
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSavedSidebarScroll(top: number) {
+  try {
+    sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(Math.max(0, Math.round(top))));
+  } catch {
+    // Abaikan error storage
+  }
+}
 
 interface SidebarProps {
   collapsed: boolean;
@@ -51,8 +68,12 @@ export function Sidebar({
   const { user, isSuper, angkatanAktifObj } = useAuth();
   const location = useLocation();
   const searchInputRef = React.useRef<HTMLInputElement>(null);
+  const desktopWrapRef = React.useRef<HTMLDivElement>(null);
   const drawerPanelRef = React.useRef<HTMLDivElement>(null);
+  const savedScrollTopRef = React.useRef<number>(readSavedSidebarScroll());
   const [query, setQuery] = React.useState("");
+  const queryRef = React.useRef(query);
+  queryRef.current = query;
   const [drawerRendered, setDrawerRendered] = React.useState(mobileOpen);
   const [drawerShown, setDrawerShown] = React.useState(false);
 
@@ -62,12 +83,37 @@ export function Sidebar({
       setDrawerRendered(true);
       return;
     }
+    const mobileNav =
+      drawerPanelRef.current?.querySelector<HTMLElement>("[data-osis-side-nav]");
+    if (mobileNav && mobileNav.clientHeight > 0 && !queryRef.current.trim()) {
+      savedScrollTopRef.current = mobileNav.scrollTop;
+      writeSavedSidebarScroll(mobileNav.scrollTop);
+    }
     setDrawerShown(false);
     const t = window.setTimeout(() => {
       setDrawerRendered(false);
     }, 240);
     return () => window.clearTimeout(t);
   }, [mobileOpen]);
+
+  // Pulihkan posisi scroll sidebar desktop saat reload tab
+  React.useLayoutEffect(() => {
+    const nav =
+      desktopWrapRef.current?.querySelector<HTMLElement>("[data-osis-side-nav]");
+    if (nav && savedScrollTopRef.current > 0) {
+      nav.scrollTop = savedScrollTopRef.current;
+    }
+  }, []);
+
+  // Pulihkan posisi scroll drawer mobile sebelum frame slide-in digambar
+  React.useLayoutEffect(() => {
+    if (!drawerRendered) return;
+    const nav =
+      drawerPanelRef.current?.querySelector<HTMLElement>("[data-osis-side-nav]");
+    if (nav && !query.trim() && savedScrollTopRef.current > 0) {
+      nav.scrollTop = savedScrollTopRef.current;
+    }
+  }, [drawerRendered, query]);
 
   // Trigger slide-in setelah DOM drawer benar-benar ter-mount di posisi offscreen (-100%)
   React.useEffect(() => {
@@ -85,7 +131,9 @@ export function Sidebar({
     };
   }, [drawerRendered, mobileOpen]);
 
-  // Tutup drawer dengan tombol Escape
+  // Tutup drawer dengan tombol Back HP / browser & tombol Escape
+  useOverlayBackClose(mobileOpen, onCloseMobile);
+
   React.useEffect(() => {
     if (!mobileOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -95,27 +143,14 @@ export function Sidebar({
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, onCloseMobile]);
 
-  const [pins, setPins] = React.useState<string[]>(() =>
-    readUserPins(user?.id),
-  );
+  const {
+    menuFavorit: pins,
+    sidebar: sidebarPrefs,
+    toggleMenuFavorit,
+    setSidebarPrefs,
+  } = usePreferences();
 
-  React.useEffect(() => {
-    setPins(readUserPins(user?.id));
-    return subscribeUserPins(user?.id, setPins);
-  }, [user?.id]);
-
-  const [closedGroups, setClosedGroups] = React.useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(CLOSED_GROUPS_KEY);
-      if (raw) {
-        const arr = JSON.parse(raw) as unknown;
-        if (Array.isArray(arr)) return arr.map(String);
-      }
-    } catch {
-      // Default semua grup terbuka
-    }
-    return [];
-  });
+  const closedGroups = sidebarPrefs.closedGroups || [];
 
   // Shortcut "/" fokus search & "[" toggle rail desktop (persis osis-sidebar.js)
   React.useEffect(() => {
@@ -145,27 +180,14 @@ export function Sidebar({
   function togglePin(id: string, e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    setPins((prev) => {
-      const exists = prev.includes(id);
-      const next = exists
-        ? prev.filter((x) => x !== id)
-        : [id, ...prev].slice(0, MAX_PINS);
-      return writeUserPins(user?.id, next);
-    });
+    toggleMenuFavorit(id, { prepend: true });
   }
 
   function toggleGroup(groupName: string) {
-    setClosedGroups((prev) => {
-      const next = prev.includes(groupName)
-        ? prev.filter((x) => x !== groupName)
-        : [...prev, groupName];
-      try {
-        localStorage.setItem(CLOSED_GROUPS_KEY, JSON.stringify(next));
-      } catch {
-        // Abaikan
-      }
-      return next;
-    });
+    const next = closedGroups.includes(groupName)
+      ? closedGroups.filter((x) => x !== groupName)
+      : [...closedGroups, groupName];
+    setSidebarPrefs({ closedGroups: next });
   }
 
   const visibleModules = React.useMemo(() => {
@@ -374,7 +396,15 @@ export function Sidebar({
       )}
 
       {/* Navigation List */}
-      <nav className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2.5">
+      <nav
+        data-osis-side-nav="1"
+        onScroll={(e) => {
+          if (query.trim() || e.currentTarget.clientHeight <= 0) return;
+          savedScrollTopRef.current = e.currentTarget.scrollTop;
+          writeSavedSidebarScroll(e.currentTarget.scrollTop);
+        }}
+        className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2.5"
+      >
         {/* Dashboard Utama */}
         <div>{renderNavLink(DASHBOARD_ITEM, false)}</div>
 
@@ -455,6 +485,27 @@ export function Sidebar({
           <div className="flex flex-col items-center gap-2">
             <Tooltip>
               <TooltipTrigger asChild>
+                <NavLink
+                  to="/tema"
+                  onMouseEnter={() => preloadRoute("/tema")}
+                  onFocus={() => preloadRoute("/tema")}
+                  className={({ isActive }) =>
+                    cn(
+                      "grid h-10 w-10 place-items-center rounded-[12px] border-2 transition-all",
+                      isActive
+                        ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
+                        : "border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]",
+                    )
+                  }
+                >
+                  <Palette className="h-4 w-4" strokeWidth={2.5} />
+                </NavLink>
+              </TooltipTrigger>
+              <TooltipContent side="right">Tema &amp; Tampilan</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <Link to="/profil">
                   <Avatar className="h-10 w-10">
                     {user?.foto && (
@@ -497,15 +548,34 @@ export function Sidebar({
               <UserCircle className="h-4 w-4 shrink-0 text-[var(--gray)]" />
             </Link>
 
-            <a
-              href={APP_CONFIG.PUBLIC_SITE_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--ink)] shadow-[1.5px_1.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]"
-            >
-              <span>Buka Situs Publik</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
+            <div className="grid grid-cols-2 gap-1.5">
+              <NavLink
+                to="/tema"
+                onMouseEnter={() => preloadRoute("/tema")}
+                onFocus={() => preloadRoute("/tema")}
+                className={({ isActive }) =>
+                  cn(
+                    "osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] px-2 py-1.5 text-[11px] font-extrabold shadow-[1.5px_1.5px_0_var(--sh)]",
+                    isActive
+                      ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
+                      : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]",
+                  )
+                }
+              >
+                <Palette className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+                <span className="truncate">Tema</span>
+              </NavLink>
+
+              <a
+                href={APP_CONFIG.PUBLIC_SITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] px-2 py-1.5 text-[11px] font-extrabold text-[var(--ink)] shadow-[1.5px_1.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]"
+              >
+                <span className="truncate">Publik</span>
+                <ExternalLink className="h-3 w-3 shrink-0" />
+              </a>
+            </div>
           </div>
         )}
       </div>
@@ -515,7 +585,10 @@ export function Sidebar({
   return (
     <>
       {/* Desktop Sticky Sidebar */}
-      <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen lg:shrink-0">
+      <div
+        ref={desktopWrapRef}
+        className="hidden lg:block lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
+      >
         {sidebarContent}
       </div>
 

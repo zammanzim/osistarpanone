@@ -1,9 +1,21 @@
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
-const Dialog = DialogPrimitive.Root;
+function Dialog({
+  open,
+  onOpenChange,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root>) {
+  useOverlayBackClose(
+    Boolean(open),
+    () => onOpenChange?.(false),
+    Boolean(onOpenChange),
+  );
+  return <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props} />;
+}
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
 const DialogClose = DialogPrimitive.Close;
@@ -32,11 +44,22 @@ interface DialogContentProps
 const DialogContent = React.forwardRef<
   React.ComponentRef<typeof DialogPrimitive.Content>,
   DialogContentProps
->(({ className, children, raw = false, onPointerDownOutside, onInteractOutside, ...props }, ref) => (
+>(({ className, children, raw = false, onPointerDownOutside, onInteractOutside, onEscapeKeyDown, ...props }, ref) => (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
+      onEscapeKeyDown={(e) => {
+        if (
+          document.querySelector(
+            '[data-osis-ctx-menu="open"], [data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport]',
+          )
+        ) {
+          e.preventDefault();
+          return;
+        }
+        onEscapeKeyDown?.(e);
+      }}
       onPointerDownOutside={(e) => {
         const tgt = e.target as Element | null;
         if (tgt?.closest?.("[data-osis-ctx-menu], [data-osis-dp-portal], [data-osis-dd-portal]")) {

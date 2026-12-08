@@ -1,0 +1,170 @@
+/* =====================================================================
+   70/30 WORKSPACE SPLIT + INDEPENDENT DESKTOP SCROLL (from osis2.css)
+   ===================================================================== */
+.osis-cols,
+.osis-main,
+.osis-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.osis-main > *,
+.osis-side > * {
+  flex-shrink: 0;
+}
+@media (max-width: 959.98px) {
+  .osis-cols > .osis-side {
+    order: 1;
+  }
+  .osis-cols > .osis-main {
+    order: 2;
+  }
+  .osis-cols.osis-mobile-main-first > .osis-main {
+    order: 1;
+  }
+  .osis-cols.osis-mobile-main-first > .osis-side {
+    order: 2;
+  }
+  .osis-mob-tabs-wrap {
+    position: sticky;
+    top: calc(var(--osis-nav-h, 64px) + 8px);
+    z-index: 20;
+    margin-bottom: 14px;
+  }
+  .osis-cols.osis-mobile-tabbed.is-tab-main > .osis-side {
+    display: none;
+  }
+  .osis-cols.osis-mobile-tabbed.is-tab-side > .osis-main {
+    display: none;
+  }
+  .osis-cols.osis-mobile-tabbed > .osis-main,
+  .osis-cols.osis-mobile-tabbed > .osis-side {
+    animation: osisViewIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@media (min-width: 960px) {
+  .osis-mob-tabs-wrap {
+    display: none;
+  }
+  body.osis-split-active .osis-app-main {
+    padding-bottom: 14px !important;
+  }
+  .osis-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .osis-cols > .osis-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: min(380px, calc(100dvh - var(--osis-nav-h, 76.4px) - 28px));
+  }
+  .osis-cols > .osis-side {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 12px;
+  }
+  .osis-side .osis-side-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .osis-cols > .osis-main,
+  .osis-cols > .osis-side {
+    max-height: calc(100dvh - var(--osis-nav-h, 76.4px) - 28px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 4px 7px 88px 4px;
+    margin: -4px -7px 0 -4px;
+  }
+  .osis-cols > .osis-main::-webkit-scrollbar,
+  .osis-cols > .osis-side::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+}
+
+/* =====================================================================
+   FORM SECTIONS — UNBOXED CLEAN LAYOUT (tanpa bungkus card di dalam sheet)
+   ===================================================================== */
+.osis-fcols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 26px;
+  align-items: start;
+}
+@media (min-width: 780px) {
+  .osis-fcols {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 28px;
+    row-gap: 26px;
+  }
+}
+.osis-fstack {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  min-width: 0;
+}
+.osis-fsec {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  min-width: 0;
+}
+.osis-fsec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 8px;
+  row-gap: 4px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 2px dashed var(--line);
+}
+.osis-fsec-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+.osis-fsec-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--gray);
+  background: var(--paper-2);
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.osis-fsec-desc {
+  flex: 0 0 100%;
+  margin: 1px 0 0;
+  font-size: 0.73rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--gray);
+}
+.osis-fgrid-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 520px) {
+  .osis-fgrid-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

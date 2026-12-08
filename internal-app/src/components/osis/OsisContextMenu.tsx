@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export type OsisCtxTone =
@@ -768,6 +769,9 @@ export function OsisContextMenu() {
       window.removeEventListener("blur", onResizeOrBlur);
     };
   }, [buildAutomaticSpec, openWith]);
+
+  // Tombol Back HP / browser menutup context menu
+  useOverlayBackClose(open, closeNow);
 
   // Keyboard nav saat menu terbuka
   React.useEffect(() => {

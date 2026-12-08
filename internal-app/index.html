@@ -21,10 +21,22 @@
     <script>
       (function () {
         try {
-          var t = localStorage.getItem("osis_theme");
-          if (t === "dark") {
-            document.documentElement.setAttribute("data-theme", "dark");
-            document.documentElement.classList.add("dark");
+          var root = document.documentElement;
+          var raw = localStorage.getItem("osis_theme_prefs_v1");
+          var p = raw ? JSON.parse(raw) : null;
+          var mode = p && p.mode ? p.mode : localStorage.getItem("osis_theme") === "dark" ? "dark" : "light";
+          var dark = mode === "dark" || (mode === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          if (dark) {
+            root.setAttribute("data-theme", "dark");
+            root.classList.add("dark");
+          }
+          if (p) {
+            if (p.preset && p.preset !== "classic") root.setAttribute("data-theme-preset", p.preset);
+            if (p.pattern) root.setAttribute("data-bg-pattern", p.pattern);
+            if (typeof p.glow === "boolean") root.setAttribute("data-bg-glow", p.glow ? "on" : "off");
+            if (p.radius && p.radius !== "normal") root.setAttribute("data-ui-radius", p.radius);
+            if (p.fontScale && p.fontScale !== "md") root.setAttribute("data-ui-font", p.fontScale);
+            if (p.reduceMotion) root.setAttribute("data-reduce-motion", "1");
           }
         } catch (e) {}
       })();

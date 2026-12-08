@@ -2,35 +2,16 @@ import * as React from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Calendar,
   CalendarCheck,
-  CalendarDays,
-  Check,
-  CheckCheck,
-  CheckCircle2,
-  ChevronDown,
-  ChevronLeft,
-  ClipboardCheck,
   ClipboardList,
-  Copy,
   Database,
-  Hourglass,
-  Info,
-  List,
-  Loader2,
-  MapPin,
-  MessageSquareText,
-  Network,
   Plus,
   QrCode,
   RotateCcw,
   Search,
-  Trash2,
   UserCheck,
   UserPen,
-  UserPlus,
   Users,
-  UserX,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -43,7 +24,6 @@ import {
   fetchAbsensiConfig,
   fetchAbsensiPanitia,
   fetchPeriodeList,
-  fmtTanggalPanjang,
   fmtTanggalPendek,
   hariIniIso,
   labelAbsensiStatus,
@@ -59,18 +39,26 @@ import {
 } from "@/api/absensi";
 import {
   AbsensiQrBanner,
-  AbsensiQrPanel,
   type QrRosterCandidate,
   type QrTabId,
-} from "@/components/absensi/AbsensiQrPanel";
+} from "@/components/absensi/AbsensiQrBanner";
+import { PanitiaAcaraSheet } from "@/components/absensi/panitia/PanitiaAcaraSheet";
+import { PanitiaAlasanSheet } from "@/components/absensi/panitia/PanitiaAlasanSheet";
+import {
+  PanitiaEventPanel,
+  type PanitiaSubtab,
+} from "@/components/absensi/panitia/PanitiaEventPanel";
+import { PanitiaSidebar } from "@/components/absensi/panitia/PanitiaSidebar";
+import {
+  hitungRekapAcara,
+  parseNamaBebas,
+  type RosterCandidate,
+} from "@/components/absensi/panitia/panitia-helpers";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
-import { cn } from "@/lib/utils";
 import {
   OsisGoPill,
   OsisHero,
-  OsisPanel,
-  OsisStatCard,
   OsisWorkspace,
   type OsisMobileTab,
 } from "@/components/osis/OsisKit";
@@ -78,92 +66,17 @@ import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
-import { OsisSheet } from "@/components/osis/OsisSheet";
 import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 
-interface RosterCandidate {
-  nama: string;
-  tahun: number | null;
-  jabatan: string;
-  kelas: string;
-  angkatan_id: number | null;
-}
-
-const VALID_PANITIA_STATUS: ReadonlySet<string> = new Set([
-  "belum",
-  "hadir",
-  "izin",
-  "sakit",
-  "alpha",
-]);
-
-function parseNamaBebas(raw: string): string[] {
-  const parts = String(raw || "").split(/[,;\r\n]+/);
-  const seen = new Set<string>();
-  const hasil: string[] = [];
-  for (const p of parts) {
-    let s = p.trim();
-    if (!s) continue;
-    const stripped = s.replace(/^(?:[-•*]|\d+[.)])\s+/, "").trim();
-    if (stripped) s = stripped;
-    s = s.slice(0, 80).trim();
-    if (!s) continue;
-    const k = normText(s);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    hasil.push(s);
-  }
-  return hasil;
-}
-
-function panitiaStatusBadgeVariant(
-  st: PanitiaStatus,
-): "green" | "yellow" | "secondary" | "default" | "outline" {
-  if (st === "hadir") return "green";
-  if (st === "izin") return "yellow";
-  if (st === "sakit") return "secondary";
-  if (st === "alpha") return "default";
-  return "outline";
-}
-
-function hitungRekapAcara(rows: AbsensiPanitiaRow[]) {
-  let hadir = 0;
-  let izin = 0;
-  let sakit = 0;
-  let alpha = 0;
-  let belum = 0;
-  for (const r of rows) {
-    if (r.status === "hadir") hadir += 1;
-    else if (r.status === "izin") izin += 1;
-    else if (r.status === "sakit") sakit += 1;
-    else if (r.status === "alpha") alpha += 1;
-    else belum += 1;
-  }
-  return {
-    rows,
-    total: rows.length,
-    hadir,
-    izin,
-    sakit,
-    alpha,
-    tidak: izin + sakit + alpha,
-    belum,
-  };
-}
+const LazyAbsensiQrPanel = React.lazy(() =>
+  import("@/components/absensi/AbsensiQrPanel").then((m) => ({
+    default: m.AbsensiQrPanel,
+  })),
+);
 
 export function AbsensiPanitiaPage() {
   const queryClient = useQueryClient();
@@ -241,9 +154,7 @@ export function AbsensiPanitiaPage() {
   const [q, setQ] = React.useState("");
   const [filterTanggal, setFilterTanggal] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState("");
-  const [subtab, setSubtab] = React.useState<
-    "semua" | "belum" | "hadir" | "tidak"
-  >("semua");
+  const [subtab, setSubtab] = React.useState<PanitiaSubtab>("semua");
   const [filterSie, setFilterSie] = React.useState("");
   const [detailOpen, setDetailOpen] = React.useState(false);
   const [editMode, setEditMode] = React.useState(false);
@@ -252,8 +163,13 @@ export function AbsensiPanitiaPage() {
 
   // ================= QR MODAL STATE =================
   const [qrOpen, setQrOpen] = React.useState(false);
+  const [qrMounted, setQrMounted] = React.useState(false);
   const [qrTab, setQrTab] = React.useState<QrTabId>("kelola");
   const [qrSesiId, setQrSesiId] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (qrOpen) setQrMounted(true);
+  }, [qrOpen]);
 
   // ================= ACARA FORM MODAL STATE =================
   const [formOpen, setFormOpen] = React.useState(false);
@@ -297,7 +213,6 @@ export function AbsensiPanitiaPage() {
     [panitiaByAcaraMap],
   );
 
-  // Filter rail acara
   const railList = React.useMemo(() => {
     const qTrim = q.trim();
     return acaraList.filter((a) => {
@@ -309,7 +224,6 @@ export function AbsensiPanitiaPage() {
     });
   }, [acaraList, filterTanggal, q, panitiaByAcara]);
 
-  // Active acara resolution
   const activeAcara = React.useMemo(() => {
     if (railList.length === 0) return null;
     if (selectedAcaraId != null) {
@@ -342,7 +256,6 @@ export function AbsensiPanitiaPage() {
     [activeAcara, panitiaByAcara],
   );
 
-  // Rekap per Sie
   const sieList = React.useMemo(() => {
     const map = new Map<string, { hadir: number; total: number }>();
     let adaSie = false;
@@ -363,7 +276,6 @@ export function AbsensiPanitiaPage() {
     });
   }, [activeRekap.rows]);
 
-  // Roster pengurus untuk form picker
   const rosterSemua = React.useMemo<RosterCandidate[]>(() => {
     const seen = new Set<string>();
     const out: RosterCandidate[] = [];
@@ -418,9 +330,14 @@ export function AbsensiPanitiaPage() {
     }
     if (angkatanAktifObj?.tahun != null) return [angkatanAktifObj.tahun];
     return globalAktif;
-  }, [absConfig?.tahun_aktif, rosterSemua, angkatanAktif, periodeSemua, angkatanAktifObj?.tahun]);
+  }, [
+    absConfig?.tahun_aktif,
+    rosterSemua,
+    angkatanAktif,
+    periodeSemua,
+    angkatanAktifObj?.tahun,
+  ]);
 
-  // Filtered panitia rows in active event
   const qTrim = q.trim();
   const qCocokAcaraSaja = React.useMemo(() => {
     if (!qTrim || !activeAcara) return false;
@@ -437,7 +354,10 @@ export function AbsensiPanitiaPage() {
       if (filterStatus && r.status !== filterStatus) return false;
       if (subtab === "belum" && r.status !== "belum") return false;
       if (subtab === "hadir" && r.status !== "hadir") return false;
-      if (subtab === "tidak" && !["izin", "sakit", "alpha"].includes(r.status)) {
+      if (
+        subtab === "tidak" &&
+        !["izin", "sakit", "alpha"].includes(r.status)
+      ) {
         return false;
       }
       if (filterSie) {
@@ -467,7 +387,10 @@ export function AbsensiPanitiaPage() {
   );
 
   // ================= ACTIONS: CHECK-IN / STATUS =================
-  async function handleTapStatus(row: AbsensiPanitiaRow, klikStatus: PanitiaStatus) {
+  async function handleTapStatus(
+    row: AbsensiPanitiaRow,
+    klikStatus: PanitiaStatus,
+  ) {
     if (!user || !butuh("absensi")) return;
     if (busyIds.has(row.id) || bulkBusy) return;
 
@@ -479,7 +402,6 @@ export function AbsensiPanitiaPage() {
 
     setBusyIds((prev) => new Set(prev).add(row.id));
 
-    // Optimistic update
     queryClient.setQueryData<{
       rows: AbsensiPanitiaRow[];
       belumMigrasi: boolean;
@@ -503,7 +425,6 @@ export function AbsensiPanitiaPage() {
         alasan: nextAlasan,
       });
     } catch (err) {
-      // Rollback
       queryClient.setQueryData<{
         rows: AbsensiPanitiaRow[];
         belumMigrasi: boolean;
@@ -900,7 +821,6 @@ export function AbsensiPanitiaPage() {
     [acaraList, formEditId],
   );
 
-  // Group formTersedia by tahun
   const formTersediaGrouped = React.useMemo(() => {
     const m = new Map<number | "?", RosterCandidate[]>();
     for (const a of formTersedia) {
@@ -915,145 +835,8 @@ export function AbsensiPanitiaPage() {
     );
   }, [formTersedia]);
 
-  function renderPanitiaRow(p: AbsensiPanitiaRow, idx: number, editable: boolean) {
-    const st: PanitiaStatus = VALID_PANITIA_STATUS.has(p.status)
-      ? p.status
-      : "belum";
-    const rowBusy = busyIds.has(p.id) || bulkBusy;
-
-    if (!editable) {
-      return (
-        <div
-          key={p.id}
-          className="flex items-center justify-between gap-3 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2.5"
-        >
-          <div className="flex items-start gap-2.5 min-w-0">
-            <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--line)] bg-[var(--paper-2)] text-[11px] font-black text-[var(--gray)]">
-              {idx + 1}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="truncate text-sm font-extrabold">
-                  {p.nama}
-                </span>
-                {p.sie && <Badge variant="secondary">{p.sie}</Badge>}
-              </div>
-              {p.alasan && (
-                <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--gray)]">
-                  <MessageSquareText className="h-3 w-3 shrink-0" />
-                  <span>{p.alasan}</span>
-                </div>
-              )}
-            </div>
-          </div>
-          <Badge variant={panitiaStatusBadgeVariant(st)} className="shrink-0">
-            {labelAbsensiStatus(st)}
-          </Badge>
-        </div>
-      );
-    }
-
-    return (
-      <div
-        key={p.id}
-        className={cn(
-          "flex flex-col gap-2.5 rounded-[14px] border-2 p-3 sm:flex-row sm:items-center sm:justify-between",
-          st === "hadir"
-            ? "border-[var(--green)]/60 bg-[var(--green-bg)]/50"
-            : st === "alpha"
-              ? "border-[var(--red)]/50 bg-[var(--red)]/5"
-              : st === "izin"
-                ? "border-[var(--yellow)] bg-[var(--yellow)]/10"
-                : "border-[var(--line)] bg-[var(--surface)]",
-        )}
-      >
-        <div className="flex items-start gap-2.5 min-w-0">
-          <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[11px] font-black">
-            {idx + 1}
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="truncate text-sm font-extrabold">{p.nama}</span>
-              {p.sie && <Badge variant="secondary">{p.sie}</Badge>}
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                {p.tahun ? String(p.tahun) : "Bebas"}
-              </Badge>
-            </div>
-            {p.alasan && (
-              <div className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[var(--gray)]">
-                <MessageSquareText className="h-3 w-3 shrink-0" />
-                <span>{p.alasan}</span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-          <Button
-            type="button"
-            size="sm"
-            variant={st === "hadir" ? "dark" : "outline"}
-            disabled={rowBusy}
-            onClick={() => void handleTapStatus(p, "hadir")}
-            className={cn(
-              "h-8 px-2.5 text-xs",
-              st === "hadir" &&
-                "bg-[var(--green)] text-white border-[var(--bd)]",
-            )}
-          >
-            <Check className="h-3.5 w-3.5" />
-            <span>Hadir</span>
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={st === "izin" ? "yellow" : "outline"}
-            disabled={rowBusy}
-            onClick={() => void handleTapStatus(p, "izin")}
-            className="h-8 px-2.5 text-xs"
-          >
-            Izin
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={st === "sakit" ? "dark" : "outline"}
-            disabled={rowBusy}
-            onClick={() => void handleTapStatus(p, "sakit")}
-            className="h-8 px-2.5 text-xs"
-          >
-            Sakit
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={st === "alpha" ? "default" : "outline"}
-            disabled={rowBusy}
-            onClick={() => void handleTapStatus(p, "alpha")}
-            className="h-8 px-2.5 text-xs"
-          >
-            Alpha
-          </Button>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant={p.alasan ? "yellow" : "outline"}
-            disabled={rowBusy}
-            onClick={() => openAlasanModal(p)}
-            title={
-              p.alasan ? "Ubah keterangan" : "Tambah keterangan / alasan"
-            }
-          >
-            <MessageSquareText className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
-      {/* Top Hero & Action Bar */}
       <OsisHero
         icon={UserCheck}
         iconTone="yellow"
@@ -1079,7 +862,6 @@ export function AbsensiPanitiaPage() {
         }
       />
 
-      {/* Migration Missing Banner */}
       <OsisFab
         actions={[
           {
@@ -1126,173 +908,32 @@ export function AbsensiPanitiaPage() {
         </div>
       )}
 
-      {/* Workspace 2-Kolom 70% Kiri (Ceklis Panitia) / 30% Kanan (KPI, Rail Acara & Rekap Sie) */}
       <OsisWorkspace
         mainLabel="Daftar Panitia"
         sideLabel="Ringkasan"
         tab={mobileTab}
         onTabChange={setMobileTab}
       >
-        {/* KANAN 30% (HP: paling atas): KPI + Acara Rail + Rekap per Sie */}
-        <aside className="osis-side">
-          <div className="osis-side-stats grid grid-cols-2 gap-2.5">
-        <OsisStatCard
-          label="Panitia Ditetapkan"
-          value={activeRekap.total}
-          sub={
-            <span className="block truncate">
-              {activeAcara?.nama_acara || "belum ada acara"}
-            </span>
-          }
-          icon={Users}
-          tone="blue"
-          valueClassName="text-[var(--tone-blue-fg)]"
+        <PanitiaSidebar
+          activeAcara={activeAcara}
+          activeRekap={activeRekap}
+          pctHadir={pctHadir}
+          loadingAcara={loadingAcara}
+          acaraListCount={acaraList.length}
+          railList={railList}
+          panitiaByAcara={panitiaByAcara}
+          sieList={sieList}
+          filterSie={filterSie}
+          onSelectAcara={(id) => {
+            selectAcara(id);
+            setMobileTab("main");
+          }}
+          onToggleSie={(lbl) => {
+            setFilterSie((prev) => (prev === lbl ? "" : lbl));
+            setMobileTab("main");
+          }}
         />
 
-        <OsisStatCard
-          label="Ada / Hadir"
-          value={activeRekap.hadir}
-          sub={`${pctHadir}% dari panitia`}
-          icon={CheckCircle2}
-          tone="green"
-          surface="mint"
-          valueClassName="text-[var(--green)]"
-        />
-
-        <OsisStatCard
-          label="Izin / Sakit / Alpha"
-          value={activeRekap.tidak}
-          sub={`${activeRekap.izin} Izin · ${activeRekap.sakit} Sakit · ${activeRekap.alpha} Alpha`}
-          icon={UserX}
-          tone="red"
-          valueClassName="text-[var(--red)]"
-        />
-
-        <OsisStatCard
-          label="Belum Dicek"
-          value={activeRekap.belum}
-          sub={
-            activeRekap.belum === 0 && activeRekap.total > 0
-              ? "semua sudah dicek"
-              : "menunggu absen"
-          }
-          icon={Hourglass}
-          tone="yellow"
-          surface="amber"
-          valueClassName="text-[var(--tone-amber-fg)]"
-        />
-      </div>
-
-          <OsisPanel
-            title="Acara Kepanitiaan"
-            icon={CalendarDays}
-            iconTone="yellow"
-            contentClassName="p-3.5 sm:p-4"
-            action={
-              <Badge variant="dark" className="tabular">
-                {railList.length}
-              </Badge>
-            }
-          >
-            {loadingAcara ? (
-              <ListRowsSkeleton rows={3} compact />
-            ) : railList.length === 0 ? (
-              <div className="py-6 text-center text-xs font-semibold text-[var(--gray)]">
-                {acaraList.length > 0
-                  ? "Tidak ada acara sesuai filter."
-                  : "Belum ada acara kepanitiaan."}
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                {railList.map((a) => {
-                  const st = hitungRekapAcara(panitiaByAcara(a.id));
-                  const isAktif = activeAcara?.id === a.id;
-                  const done = st.total > 0 && st.belum === 0;
-                  const sub =
-                    fmtTanggalPendek(a.tanggal) +
-                    (a.lokasi ? ` · ${a.lokasi}` : "");
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => {
-                        selectAcara(a.id);
-                        setMobileTab("main");
-                      }}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2.5 text-left transition-all cursor-pointer",
-                        isAktif
-                          ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                          : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--bd)]",
-                      )}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-black">
-                          {a.nama_acara}
-                        </div>
-                        <div className="truncate text-[11px] font-semibold opacity-75">
-                          {sub}
-                        </div>
-                      </div>
-                      <Badge
-                        variant={done ? "green" : isAktif ? "dark" : "outline"}
-                        className="shrink-0 tabular"
-                      >
-                        {st.hadir}/{st.total} Ada
-                      </Badge>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </OsisPanel>
-
-          {sieList.length > 0 && (
-            <OsisPanel
-              title="Rekap per Sie / Tugas"
-              icon={Network}
-              iconTone="purple"
-              contentClassName="p-3.5 sm:p-4"
-              action={
-                <Badge variant="outline" className="tabular">
-                  {sieList.length}
-                </Badge>
-              }
-            >
-              <div className="space-y-1.5">
-                {sieList.map(([lbl, inf]) => {
-                  const on = filterSie === lbl;
-                  return (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() => {
-                        setFilterSie(on ? "" : lbl);
-                        setMobileTab("main");
-                      }}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-[10px] border-2 px-3 py-2 text-left text-xs font-bold transition-all cursor-pointer",
-                        on
-                          ? "border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--inv-fg)] shadow-[2px_2px_0_var(--sh)]"
-                          : "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--bd)]",
-                      )}
-                    >
-                      <span className="truncate">{lbl}</span>
-                      <Badge
-                        variant={on ? "yellow" : "secondary"}
-                        className="shrink-0 tabular"
-                      >
-                        {inf.hadir}/{inf.total} Ada
-                      </Badge>
-                    </button>
-                  );
-                })}
-              </div>
-            </OsisPanel>
-          )}
-        </aside>
-
-        {/* KIRI 70%: QR Banner, Filter Chips & Ceklis Panitia Acara Aktif */}
         <section className="osis-main">
           {activeAcara && (
             <AbsensiQrBanner
@@ -1303,7 +944,7 @@ export function AbsensiPanitiaPage() {
               onPublished={handleQrPublished}
             />
           )}
-          {/* Top-Nav Integrated Search & Filter Drawer */}
+
           <OsisSearchBar
             value={q}
             onChange={setQ}
@@ -1407,7 +1048,6 @@ export function AbsensiPanitiaPage() {
             </div>
           )}
 
-          {/* Event Content */}
           {loadingAcara || loadingPanitia ? (
             <ListRowsSkeleton rows={6} />
           ) : acaraError ? (
@@ -1454,809 +1094,115 @@ export function AbsensiPanitiaPage() {
               </CardContent>
             </Card>
           ) : (
-            <OsisPanel
-              title={activeAcara.nama_acara}
-              subtitle={fmtTanggalPanjang(activeAcara.tanggal)}
-              icon={ClipboardCheck}
-              iconTone="yellow"
-              contentClassName="p-4 sm:p-5 space-y-4"
-              action={
-                canManage ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditAcaraForm(activeAcara)}
-                    >
-                      <UserPen className="h-3.5 w-3.5" />
-                      <span>Edit Panitia</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setConfirmDeleteAcara(activeAcara)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus</span>
-                    </Button>
-                  </div>
-                ) : undefined
-              }
-            >
-              {/* Event Meta Pills */}
-              {(activeAcara.lokasi || activeAcara.pengunggah) && (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-semibold text-[var(--gray)]">
-                  {activeAcara.lokasi && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-[var(--red)]" />
-                      <span className="text-[var(--ink)] font-bold">
-                        {activeAcara.lokasi}
-                      </span>
-                    </span>
-                  )}
-                  {activeAcara.pengunggah && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <UserPen className="h-3.5 w-3.5" />
-                      Dibuat oleh {activeAcara.pengunggah}
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {/* Event Note */}
-              {activeAcara.catatan && (
-                <div className="flex items-start gap-2 rounded-[12px] border-2 border-[var(--bd)] bg-[var(--paper-2)] px-3 py-2.5 text-xs font-semibold shadow-[2px_2px_0_var(--sh)]">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--red)]" />
-                  <span>{activeAcara.catatan}</span>
-                </div>
-              )}
-
-              {/* Progress Bar */}
-              <div className="space-y-2 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-3.5 shadow-[3px_3px_0_var(--sh)]">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-bold">
-                    Progres:{" "}
-                    <b className="font-black text-[var(--ink)] tabular">
-                      {activeRekap.hadir} / {activeRekap.total} Hadir (
-                      {pctHadir}%)
-                    </b>
-                  </span>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {filterSie && (
-                      <button
-                        type="button"
-                        onClick={() => setFilterSie("")}
-                        className="cursor-pointer"
-                      >
-                        <Badge variant="yellow">
-                          {filterSie} <X className="h-3 w-3" />
-                        </Badge>
-                      </button>
-                    )}
-                    <Badge variant="outline" className="tabular">
-                      {activeRekap.belum} Belum
-                    </Badge>
-                    {activeRekap.izin > 0 && (
-                      <Badge variant="yellow" className="tabular">
-                        {activeRekap.izin} Izin
-                      </Badge>
-                    )}
-                    {activeRekap.sakit > 0 && (
-                      <Badge variant="secondary" className="tabular">
-                        {activeRekap.sakit} Sakit
-                      </Badge>
-                    )}
-                    {activeRekap.alpha > 0 && (
-                      <Badge variant="default" className="tabular">
-                        {activeRekap.alpha} Alpha
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-
-                <div className="flex h-3 w-full overflow-hidden rounded-full border-2 border-[var(--bd)] bg-[var(--surface)]">
-                  {activeRekap.total > 0 && (
-                    <>
-                      {activeRekap.hadir > 0 && (
-                        <div
-                          className="bg-[var(--green)] transition-[width] duration-300"
-                          style={{
-                            width: `${(activeRekap.hadir / activeRekap.total) * 100}%`,
-                          }}
-                        />
-                      )}
-                      {activeRekap.izin > 0 && (
-                        <div
-                          className="bg-[var(--yellow)] transition-[width] duration-300"
-                          style={{
-                            width: `${(activeRekap.izin / activeRekap.total) * 100}%`,
-                          }}
-                        />
-                      )}
-                      {activeRekap.sakit > 0 && (
-                        <div
-                          className="bg-[var(--tone-blue-fg)] transition-[width] duration-300"
-                          style={{
-                            width: `${(activeRekap.sakit / activeRekap.total) * 100}%`,
-                          }}
-                        />
-                      )}
-                      {activeRekap.alpha > 0 && (
-                        <div
-                          className="bg-[var(--red)] transition-[width] duration-300"
-                          style={{
-                            width: `${(activeRekap.alpha / activeRekap.total) * 100}%`,
-                          }}
-                        />
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-
-              {/* Summary Mode vs Detail/Edit Mode */}
-              {!showDetail ? (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider">
-                      <UserX className="h-4 w-4 text-[var(--red)]" />
-                      <span>Ringkasan Tidak Hadir</span>
-                      <Badge variant="secondary" className="tabular">
-                        {tidakHadirRows.length}
-                      </Badge>
-                    </div>
-
-                    {canManage && (
-                      <label className="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer">
-                        <Switch
-                          checked={editMode}
-                          onCheckedChange={(checked) => {
-                            setEditMode(checked);
-                            if (checked) setDetailOpen(true);
-                          }}
-                        />
-                        <span>Mode Edit</span>
-                      </label>
-                    )}
-                  </div>
-
-                  {tidakHadirRows.length > 0 ? (
-                    <div className="space-y-2">
-                      {tidakHadirRows.map((p, idx) =>
-                        renderPanitiaRow(p, idx, false),
-                      )}
-                      {activeRekap.belum > 0 && (
-                        <div className="flex items-center gap-2 rounded-[12px] border-2 border-dashed border-[var(--line)] bg-[var(--paper-2)] px-3 py-2 text-xs font-semibold text-[var(--gray)]">
-                          <Hourglass className="h-3.5 w-3.5 shrink-0" />
-                          <span>
-                            Masih ada <b>{activeRekap.belum} panitia</b> belum
-                            dicek kehadirannya.
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  ) : activeRekap.total === 0 ? (
-                    <div className="py-6 text-center text-xs font-semibold text-[var(--gray)]">
-                      Belum ada panitia yang ditetapkan di acara ini.
-                    </div>
-                  ) : activeRekap.belum === 0 ? (
-                    <div className="flex items-center justify-center gap-2 rounded-[14px] border-2 border-[var(--green)] bg-[var(--green-bg)] p-4 text-sm font-black text-[var(--green)]">
-                      <CheckCircle2 className="h-5 w-5" />
-                      <span>
-                        Semua panitia ({activeRekap.hadir} orang) hadir!
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="rounded-[12px] border-2 border-dashed border-[var(--line)] p-5 text-center text-xs font-semibold text-[var(--gray)]">
-                      Belum ada yang tidak hadir ({activeRekap.hadir} hadir ·{" "}
-                      {activeRekap.belum} belum dicek).
-                    </div>
-                  )}
-
-                  {activeRekap.total > 0 && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => setDetailOpen(true)}
-                    >
-                      <List className="h-4 w-4" />
-                      <span>
-                        Lihat Lebih Detail ({activeRekap.total} Panitia)
-                      </span>
-                      <ChevronDown className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {!forceDetail ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setDetailOpen(false);
-                          setEditMode(false);
-                        }}
-                      >
-                        <ChevronLeft className="h-4 w-4" />
-                        <span>Ringkasan</span>
-                      </Button>
-                    ) : (
-                      <div className="text-xs font-black uppercase tracking-wider text-[var(--gray)] tabular">
-                        Detail Panitia ({tampilRows.length}/{activeRekap.total})
-                      </div>
-                    )}
-
-                    {canManage && (
-                      <div className="flex flex-wrap items-center gap-3">
-                        {isEdit && activeRekap.belum > 0 && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={bulkBusy}
-                            onClick={() => setConfirmSisaAlpha(true)}
-                          >
-                            <UserX className="h-3.5 w-3.5 text-[var(--red)]" />
-                            <span>Sisa = Alpha ({activeRekap.belum})</span>
-                          </Button>
-                        )}
-                        <label className="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer">
-                          <Switch
-                            checked={editMode}
-                            onCheckedChange={(checked) => {
-                              setEditMode(checked);
-                              if (checked) setDetailOpen(true);
-                            }}
-                          />
-                          <span>Mode Edit</span>
-                        </label>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Bold Neo-Brutalist Sub-tabs */}
-                  <div className="grid grid-cols-2 gap-1.5 rounded-[14px] border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-1.5 shadow-[2.5px_2.5px_0_var(--sh)] sm:grid-cols-4">
-                    {(
-                      [
-                        { id: "semua", lbl: "Semua", cnt: activeRekap.total },
-                        { id: "belum", lbl: "Belum", cnt: activeRekap.belum },
-                        { id: "hadir", lbl: "Hadir", cnt: activeRekap.hadir },
-                        {
-                          id: "tidak",
-                          lbl: "Tidak Hadir",
-                          cnt: activeRekap.tidak,
-                        },
-                      ] as const
-                    ).map((t) => {
-                      const active = subtab === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setSubtab(t.id)}
-                          className={cn(
-                            "flex items-center justify-center gap-1 rounded-[10px] px-2.5 py-1.5 text-xs font-black transition-all cursor-pointer tabular",
-                            active
-                              ? "border-[2.5px] border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--inv-fg)] shadow-[2px_2px_0_var(--sh)]"
-                              : "border-[2.5px] border-transparent text-[var(--ink)] hover:bg-[var(--surface)]",
-                          )}
-                        >
-                          <span>{t.lbl}</span>
-                          <span className="opacity-75">({t.cnt})</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Panitia List */}
-                  {tampilRows.length === 0 ? (
-                    <div className="rounded-[12px] border-2 border-dashed border-[var(--line)] p-6 text-center text-xs font-semibold text-[var(--gray)]">
-                      Tidak ada panitia yang cocok dengan filter tab/pencarian
-                      ini.
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {tampilRows.map((p, idx) =>
-                        renderPanitiaRow(p, idx, isEdit),
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </OsisPanel>
+            <PanitiaEventPanel
+              activeAcara={activeAcara}
+              activeRekap={activeRekap}
+              pctHadir={pctHadir}
+              canManage={canManage}
+              filterSie={filterSie}
+              onClearSie={() => setFilterSie("")}
+              showDetail={showDetail}
+              forceDetail={forceDetail}
+              editMode={editMode}
+              isEdit={isEdit}
+              subtab={subtab}
+              onSubtabChange={setSubtab}
+              onOpenDetail={() => setDetailOpen(true)}
+              onCloseDetail={() => {
+                setDetailOpen(false);
+                setEditMode(false);
+              }}
+              onToggleEditMode={(checked) => {
+                setEditMode(checked);
+                if (checked) setDetailOpen(true);
+              }}
+              tidakHadirRows={tidakHadirRows}
+              tampilRows={tampilRows}
+              busyIds={busyIds}
+              bulkBusy={bulkBusy}
+              onEditAcara={openEditAcaraForm}
+              onDeleteAcara={setConfirmDeleteAcara}
+              onRequestSisaAlpha={() => setConfirmSisaAlpha(true)}
+              onTapStatus={(row, st) => void handleTapStatus(row, st)}
+              onOpenAlasan={openAlasanModal}
+            />
           )}
         </section>
       </OsisWorkspace>
 
-      {/* =================== SHEET 1: BUAT / EDIT ACARA & PANITIA =================== */}
-      <OsisSheet
+      <PanitiaAcaraSheet
         open={formOpen}
         onOpenChange={setFormOpen}
-        size="wide"
-        title={
-          formEditId
-            ? "Edit Acara & Daftar Panitia"
-            : "Buat Acara Panitia"
-        }
-        subtitle="Isi detail hari acara dan tetapkan panitia (dari data anggota OSIS atau nama bebas siapa saja)."
-        icon={UserCheck}
-        iconTone="yellow"
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={savingForm}
-              onClick={() => setFormOpen(false)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              form="ap-acara-form"
-              disabled={savingForm}
-            >
-              {savingForm && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>Simpan Acara &amp; Panitia</span>
-            </Button>
-          </>
-        }
-      >
-          <form
-            id="ap-acara-form"
-            onSubmit={(e) => void handleSaveAcara(e)}
-            className="space-y-4"
-          >
-            <div className="grid gap-4 lg:grid-cols-2">
-              {/* Left Column: Detail Acara + Roster Picker */}
-              <div className="space-y-3">
-                <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] p-3.5">
-                  <div className="text-xs font-black uppercase tracking-wider">
-                    Detail Acara
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="ap-nama">Nama Acara</Label>
-                      <Input
-                        id="ap-nama"
-                        value={formNama}
-                        onChange={(e) => setFormNama(e.target.value)}
-                        placeholder="cth: Classmeeting Hari 1 / MPLS"
-                        maxLength={120}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="ap-tgl">Tanggal Acara</Label>
-                      <OsisDatePicker
-                        id="ap-tgl"
-                        type="date"
-                        value={formTanggal}
-                        onChange={setFormTanggal}
-                        required
-                      />
-                    </div>
-                  </div>
-                  <div className="grid gap-2.5 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="ap-lokasi">
-                        Lokasi / Titik Kumpul (opsional)
-                      </Label>
-                      <Input
-                        id="ap-lokasi"
-                        value={formLokasi}
-                        onChange={(e) => setFormLokasi(e.target.value)}
-                        placeholder="cth: Lapangan Utama / Aula"
-                        maxLength={100}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="ap-catatan">
-                        Catatan Singkat (opsional)
-                      </Label>
-                      <Input
-                        id="ap-catatan"
-                        value={formCatatan}
-                        onChange={(e) => setFormCatatan(e.target.value)}
-                        placeholder="cth: Kumpul jam 06.30 pakai PDH"
-                        maxLength={240}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Picker Box */}
-                <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] p-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
-                      <UserPlus className="h-4 w-4 text-[var(--red)]" />
-                      Pilih / Tambah Panitia ({formTersedia.length} anggota)
-                    </span>
-                  </div>
-
-                  {/* Copy from another event */}
-                  {salinCandidates.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <div className="flex-1 min-w-[160px]">
-                        <Select
-                          value={formSalinId || "__none__"}
-                          onValueChange={(v) =>
-                            setFormSalinId(v === "__none__" ? "" : v)
-                          }
-                        >
-                          <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder="Salin dari acara lain..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="__none__">
-                              — Pilih acara sebelumnya —
-                            </SelectItem>
-                            {salinCandidates.map((a) => (
-                              <SelectItem key={a.id} value={String(a.id)}>
-                                {a.nama_acara} ({panitiaByAcara(a.id).length}{" "}
-                                org)
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-8 text-xs"
-                        onClick={salinDariAcaraLain}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                        <span>Salin Panitia</span>
-                      </Button>
-                    </div>
-                  )}
-
-                  {/* Tahun filter pills */}
-                  {tahunAktifRoster.length > 1 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={formTahunFokus === 0 ? "dark" : "outline"}
-                        className="h-7 px-2.5 text-xs"
-                        onClick={() => setFormTahunFokus(0)}
-                      >
-                        Semua ({tahunAktifRoster.join("/")})
-                      </Button>
-                      {tahunAktifRoster.map((y) => (
-                        <Button
-                          key={y}
-                          type="button"
-                          size="sm"
-                          variant={formTahunFokus === y ? "dark" : "outline"}
-                          className="h-7 px-2.5 text-xs"
-                          onClick={() => setFormTahunFokus(y)}
-                        >
-                          Periode {y}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Search + Custom Names + Pilih Semua */}
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={formSearch}
-                      onChange={(e) => setFormSearch(e.target.value)}
-                      onPaste={(e) => {
-                        const txt = e.clipboardData.getData("text");
-                        if (!txt || !/[\r\n]/.test(txt)) return;
-                        e.preventDefault();
-                        const clean = txt
-                          .split(/\r?\n/)
-                          .map((l) => l.trim())
-                          .filter(Boolean)
-                          .join(", ");
-                        setFormSearch((prev) =>
-                          (prev ? `${prev}, ${clean}` : clean).slice(0, 2000),
-                        );
-                      }}
-                      onKeyDown={(e) => {
-                        if (
-                          e.key === "Enter" &&
-                          !e.ctrlKey &&
-                          !e.metaKey &&
-                          !e.shiftKey
-                        ) {
-                          e.preventDefault();
-                          const parsed = parseNamaBebas(formSearch);
-                          if (parsed.length > 1) {
-                            addCustomNamesToForm();
-                            return;
-                          }
-                          if (formTersedia.length > 0) {
-                            addPanitiaToForm(
-                              formTersedia[0].nama,
-                              formTersedia[0].tahun,
-                            );
-                          } else {
-                            addCustomNamesToForm();
-                          }
-                        }
-                      }}
-                      placeholder="Cari anggota atau ketik nama bebas (pisah koma/paste)..."
-                      maxLength={2000}
-                      className="h-9"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={pilihSemuaFormTersedia}
-                      className="shrink-0 h-9"
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      <span>Pilih Semua</span>
-                    </Button>
-                  </div>
-
-                  {/* Roster List + Quick Custom Button */}
-                  <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
-                    {formCustomCandidates.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={addCustomNamesToForm}
-                        className="flex w-full items-center justify-between gap-2 rounded-[10px] border-2 border-dashed border-[var(--red)] bg-[var(--red)]/10 px-3 py-2 text-left text-xs font-extrabold text-[var(--red)] hover:bg-[var(--red)]/15 cursor-pointer"
-                      >
-                        <span className="inline-flex items-center gap-1.5 truncate">
-                          <UserPlus className="h-3.5 w-3.5 shrink-0" />
-                          <span className="truncate">
-                            {formCustomCandidates.length > 1
-                              ? `Tambah ${formCustomCandidates.length} nama bebas: ${formCustomCandidates.slice(0, 3).join(", ")}${formCustomCandidates.length > 3 ? ", ..." : ""}`
-                              : `Tambah "${formCustomCandidates[0]}" sebagai nama bebas`}
-                          </span>
-                        </span>
-                        <Badge variant="default" className="shrink-0">
-                          {formCustomCandidates.length > 1 ? "Multi" : "Bebas"}
-                        </Badge>
-                      </button>
-                    )}
-
-                    {formTersedia.length === 0 ? (
-                      <div className="py-4 text-center text-xs font-semibold text-[var(--gray)]">
-                        {rosterSiap
-                          ? formSearch.trim()
-                            ? formCustomCandidates.length > 0
-                              ? "Tidak ada di data anggota OSIS. Klik tombol di atas atau tekan Enter."
-                              : "Nama tersebut sudah ada di daftar panitia."
-                            : "Semua anggota pada filter ini sudah masuk daftar panitia. Ketik nama siapa saja di kolom atas untuk tambah bebas."
-                          : "Memuat daftar pengurus..."}
-                      </div>
-                    ) : (
-                      formTersediaGrouped.map(([th, items]) => (
-                        <div key={String(th)} className="space-y-1">
-                          <div className="flex items-center justify-between px-1 pt-1 text-[11px] font-black uppercase text-[var(--gray)]">
-                            <span className="inline-flex items-center gap-1">
-                              <Calendar className="h-3 w-3" />
-                              {th === "?" ? "Tanpa Tahun" : `Periode ${th}`}
-                            </span>
-                            <span>{items.length}</span>
-                          </div>
-                          {items.map((a) => (
-                            <button
-                              key={`${a.nama}-${a.tahun ?? "x"}`}
-                              type="button"
-                              onClick={() => addPanitiaToForm(a.nama, a.tahun)}
-                              className="flex w-full items-center justify-between gap-2 rounded-[10px] border-2 border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-left text-xs font-bold transition-colors hover:border-[var(--bd)] hover:bg-[var(--yellow)]/20 cursor-pointer"
-                            >
-                              <span className="inline-flex items-center gap-1.5 truncate">
-                                <Plus className="h-3.5 w-3.5 text-[var(--red)] shrink-0" />
-                                <span className="truncate">{a.nama}</span>
-                              </span>
-                              {(a.jabatan || a.kelas) && (
-                                <span className="ml-2 shrink-0 text-[10px] font-semibold text-[var(--gray)]">
-                                  {[a.jabatan, a.kelas]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Selected Panitia List */}
-              <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)] p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
-                    <ClipboardCheck className="h-4 w-4 text-[var(--red)]" />
-                    Panitia Ditetapkan ({formDipilih.length} orang)
-                  </span>
-                  {formDipilih.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs text-[var(--red)]"
-                      onClick={() => setFormDipilih([])}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Kosongkan</span>
-                    </Button>
-                  )}
-                </div>
-
-                <div className="max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
-                  {formDipilih.length === 0 ? (
-                    <div className="rounded-[12px] border-2 border-dashed border-[var(--line)] p-8 text-center text-xs font-semibold text-[var(--gray)]">
-                      Belum ada panitia dipilih. Pilih dari data anggota atau
-                      ketik nama bebas di kolom kiri.
-                    </div>
-                  ) : (
-                    formDipilih.map((item, idx) => (
-                      <div
-                        key={`${normText(item.nama)}-${idx}`}
-                        className="flex flex-col gap-1.5 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] p-2.5 sm:flex-row sm:items-center"
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <span className="w-5 text-center font-mono text-[11px] font-black text-[var(--gray)]">
-                            {idx + 1}
-                          </span>
-                          <span className="truncate text-xs font-extrabold">
-                            {item.nama}
-                          </span>
-                          <Badge
-                            variant={item.tahun ? "outline" : "yellow"}
-                            className="shrink-0 px-1.5 py-0 text-[10px]"
-                          >
-                            {item.tahun ? String(item.tahun) : "Bebas"}
-                          </Badge>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            value={item.sie}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setFormDipilih((prev) =>
-                                prev.map((x, i) =>
-                                  i === idx ? { ...x, sie: val } : x,
-                                ),
-                              );
-                            }}
-                            placeholder="Sie / tugas (opsional)"
-                            maxLength={60}
-                            className="h-8 text-xs sm:w-44"
-                          />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            onClick={() =>
-                              setFormDipilih((prev) =>
-                                prev.filter((_, i) => i !== idx),
-                              )
-                            }
-                            title="Hapus dari panitia"
-                            className="h-8 w-8 text-[var(--red)] hover:text-[var(--red)]"
-                          >
-                            <X className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            </div>
-
-          </form>
-      </OsisSheet>
-
-      {/* =================== SHEET 2: KETERANGAN / ALASAN PER PANITIA =================== */}
-      <OsisSheet
-        open={Boolean(alasanTarget)}
-        onOpenChange={(o) => {
-          if (!o) setAlasanTarget(null);
-        }}
-        size="compact"
-        title={alasanTarget?.nama || "Keterangan Panitia"}
-        subtitle="Pilih status & tambahkan catatan opsional untuk panitia ini."
-        icon={UserPen}
-        iconTone="yellow"
-        badge="Edit"
-        badgeTone="edit"
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={savingAlasan}
-              onClick={() => setAlasanTarget(null)}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              form="ap-alasan-form"
-              disabled={savingAlasan}
-            >
-              {savingAlasan && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>Simpan</span>
-            </Button>
-          </>
-        }
-      >
-          <form
-            id="ap-alasan-form"
-            onSubmit={(e) => void handleSaveAlasan(e)}
-            className="space-y-3"
-          >
-            <div className="space-y-1">
-              <Label>Status Kehadiran</Label>
-              <Select
-                value={alasanStatus}
-                onValueChange={(v) => setAlasanStatus(v as PanitiaStatus)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hadir">Ada (Hadir)</SelectItem>
-                  <SelectItem value="izin">Izin</SelectItem>
-                  <SelectItem value="sakit">Sakit</SelectItem>
-                  <SelectItem value="alpha">Alpha (Tidak Ada)</SelectItem>
-                  <SelectItem value="belum">Belum Dicek</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="ap-alasan-inp">
-                Keterangan / Alasan (opsional)
-              </Label>
-              <Input
-                id="ap-alasan-inp"
-                value={alasanInput}
-                onChange={(e) => setAlasanInput(e.target.value)}
-                placeholder="cth: Izin ikut lomba / Jaga pos depan / Telat 15 menit"
-                maxLength={200}
-              />
-            </div>
-
-          </form>
-      </OsisSheet>
-
-      {/* =================== MODAL 3: ABSEN QR PANEL (PANITIA) =================== */}
-      <AbsensiQrPanel
-        open={qrOpen}
-        onOpenChange={setQrOpen}
-        initialTab={qrTab}
-        initialSesiId={qrSesiId}
-        target="panitia"
-        contextLabel={activeAcara?.nama_acara || "Absen Panitia"}
-        angkatanId={activeAcara?.angkatan_id || angkatanAktif}
-        tanggalDefault={activeAcara?.tanggal || hariIniIso()}
-        kegiatanDefault={activeAcara?.nama_acara || ""}
-        acara={
-          activeAcara
-            ? {
-                id: activeAcara.id,
-                nama_acara: activeAcara.nama_acara,
-                tanggal: activeAcara.tanggal,
-              }
-            : null
-        }
-        roster={qrRoster}
-        onPublished={handleQrPublished}
+        formEditId={formEditId}
+        savingForm={savingForm}
+        formNama={formNama}
+        setFormNama={setFormNama}
+        formTanggal={formTanggal}
+        setFormTanggal={setFormTanggal}
+        formLokasi={formLokasi}
+        setFormLokasi={setFormLokasi}
+        formCatatan={formCatatan}
+        setFormCatatan={setFormCatatan}
+        formTahunFokus={formTahunFokus}
+        setFormTahunFokus={setFormTahunFokus}
+        formSearch={formSearch}
+        setFormSearch={setFormSearch}
+        formSalinId={formSalinId}
+        setFormSalinId={setFormSalinId}
+        formDipilih={formDipilih}
+        setFormDipilih={setFormDipilih}
+        salinCandidates={salinCandidates}
+        panitiaByAcara={panitiaByAcara}
+        tahunAktifRoster={tahunAktifRoster}
+        formTersedia={formTersedia}
+        formTersediaGrouped={formTersediaGrouped}
+        formCustomCandidates={formCustomCandidates}
+        rosterSiap={rosterSiap}
+        onSubmit={(e) => void handleSaveAcara(e)}
+        onSalinDariAcaraLain={salinDariAcaraLain}
+        onPilihSemuaTersedia={pilihSemuaFormTersedia}
+        onAddPanitia={addPanitiaToForm}
+        onAddCustomNames={addCustomNamesToForm}
       />
 
-      {/* =================== CONFIRM DIALOGS =================== */}
+      <PanitiaAlasanSheet
+        target={alasanTarget}
+        status={alasanStatus}
+        setStatus={setAlasanStatus}
+        alasanInput={alasanInput}
+        setAlasanInput={setAlasanInput}
+        saving={savingAlasan}
+        onClose={() => setAlasanTarget(null)}
+        onSubmit={(e) => void handleSaveAlasan(e)}
+      />
+
+      {(qrMounted || qrOpen) && (
+        <React.Suspense fallback={null}>
+          <LazyAbsensiQrPanel
+            open={qrOpen}
+            onOpenChange={setQrOpen}
+            initialTab={qrTab}
+            initialSesiId={qrSesiId}
+            target="panitia"
+            contextLabel={activeAcara?.nama_acara || "Absen Panitia"}
+            angkatanId={activeAcara?.angkatan_id || angkatanAktif}
+            tanggalDefault={activeAcara?.tanggal || hariIniIso()}
+            kegiatanDefault={activeAcara?.nama_acara || ""}
+            acara={
+              activeAcara
+                ? {
+                    id: activeAcara.id,
+                    nama_acara: activeAcara.nama_acara,
+                    tanggal: activeAcara.tanggal,
+                  }
+                : null
+            }
+            roster={qrRoster}
+            onPublished={handleQrPublished}
+          />
+        </React.Suspense>
+      )}
+
       <ConfirmDialog
         open={Boolean(confirmDeleteAcara)}
         onOpenChange={(o) => {

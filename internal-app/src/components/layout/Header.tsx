@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   BellOff,
+  ChevronRight,
   ExternalLink,
   Eye,
   FlaskConical,
@@ -17,6 +18,7 @@ import {
   Menu,
   Moon,
   MoreVertical,
+  Palette,
   Sun,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,9 +28,11 @@ import {
   tanggalWibKey,
 } from "@/api/visitor";
 import { useAuth } from "@/contexts/AuthContext";
-import { useTheme } from "@/contexts/ThemeContext";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
+import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
 import { findModuleByPath } from "@/lib/menu";
+import { preloadRoute } from "@/lib/route-preload";
 import {
   disablePushNotifications,
   enablePushNotifications,
@@ -48,8 +52,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { SimulasiDialog } from "./SimulasiDialog";
-import { VisitorPopup } from "./VisitorPopup";
+
+const LazySimulasiDialog = React.lazy(() =>
+  import("./SimulasiDialog").then((m) => ({ default: m.SimulasiDialog })),
+);
+const LazyVisitorPopup = React.lazy(() =>
+  import("./VisitorPopup").then((m) => ({ default: m.VisitorPopup })),
+);
 
 interface HeaderProps {
   onOpenMobile: () => void;
@@ -64,7 +73,9 @@ interface HeaderProps {
 export function Header({ onOpenMobile }: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isDark, setTheme } = useTheme();
+  const { isDark, prefs, setTheme } = useTheme();
+  const activePreset =
+    THEME_PRESETS.find((p) => p.id === prefs.preset) || THEME_PRESETS[0];
   const {
     user,
     userAsli,
@@ -82,8 +93,45 @@ export function Header({ onOpenMobile }: HeaderProps) {
 
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [visitorOpen, setVisitorOpen] = React.useState(false);
+  const [visitorMounted, setVisitorMounted] = React.useState(false);
   const [simDialogOpen, setSimDialogOpen] = React.useState(false);
+  const [simMounted, setSimMounted] = React.useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = React.useState(false);
+  const logoutConfirmRef = React.useRef<HTMLButtonElement>(null);
+  const logoutCancelRef = React.useRef<HTMLButtonElement>(null);
+
+  // Tombol Back HP / browser menutup menu titik-tiga
+  useOverlayBackClose(moreOpen, () => setMoreOpen(false));
+
+  // Enter & Ctrl+Enter = Ya, Keluar saat konfirmasi logout terbuka
+  React.useEffect(() => {
+    if (!logoutDialogOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
+      const isCtrlEnter = e.ctrlKey || e.metaKey;
+      if (
+        !isCtrlEnter &&
+        (document.activeElement === logoutCancelRef.current ||
+          document.activeElement?.getAttribute("aria-label") === "Tutup")
+      ) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      void handleLogout();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logoutDialogOpen]);
+
+  React.useEffect(() => {
+    if (visitorOpen) setVisitorMounted(true);
+  }, [visitorOpen]);
+
+  React.useEffect(() => {
+    if (simDialogOpen) setSimMounted(true);
+  }, [simDialogOpen]);
   const [pushState, setPushState] = React.useState<PushSubState>("mati");
   const [pushBusy, setPushBusy] = React.useState(false);
   const moreWrapRef = React.useRef<HTMLDivElement>(null);
@@ -573,9 +621,39 @@ export function Header({ onOpenMobile }: HeaderProps) {
                   </span>
                 </label>
 
+                <button
+                  type="button"
+                  style={staggerStyle(4)}
+                  onMouseEnter={() => preloadRoute("/tema")}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    navigate("/tema");
+                  }}
+                  className="osis-more-row osis-more-item w-full text-left"
+                >
+                  <span className="osis-more-ico tone-amber">
+                    <Palette className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="osis-more-copy">
+                    <span className="osis-more-title">Tema &amp; Tampilan</span>
+                    <span className="osis-more-sub">
+                      {activePreset.name} ·{" "}
+                      {prefs.mode === "system"
+                        ? "Sistem"
+                        : isDark
+                          ? "Gelap"
+                          : "Terang"}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-[var(--gray)]"
+                    strokeWidth={2.4}
+                  />
+                </button>
+
                 {isSuperAsli && (
                   <label
-                    style={staggerStyle(4)}
+                    style={staggerStyle(5)}
                     title="Uji tampilan sebagai pengurus OSIS biasa"
                     className="osis-more-row osis-more-item"
                   >
@@ -630,7 +708,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
                     setMoreOpen(false);
                     setLogoutDialogOpen(true);
                   }}
-                  style={staggerStyle(isSuperAsli ? 5 : 4)}
+                  style={staggerStyle(isSuperAsli ? 6 : 5)}
                   className="osis-more-logout osis-more-item"
                 >
                   <span className="osis-more-ico tone-red">
@@ -647,20 +725,37 @@ export function Header({ onOpenMobile }: HeaderProps) {
         </div>
       </header>
 
-      {/* Popup Pengunjung OSIS (1:1 OsisVisitor) */}
-      <VisitorPopup
-        open={visitorOpen}
-        onOpenChange={setVisitorOpen}
-        rows={visitorQuery.data || []}
-        isLoading={visitorQuery.isPending}
-      />
+      {/* Popup Pengunjung OSIS (1:1 OsisVisitor) — lazy-loaded saat pertama dibuka */}
+      {(visitorMounted || visitorOpen) && (
+        <React.Suspense fallback={null}>
+          <LazyVisitorPopup
+            open={visitorOpen}
+            onOpenChange={setVisitorOpen}
+            rows={visitorQuery.data || []}
+            isLoading={visitorQuery.isPending}
+          />
+        </React.Suspense>
+      )}
 
-      {/* Simulasi Pengurus Dialog (Super Admin) */}
-      <SimulasiDialog open={simDialogOpen} onOpenChange={setSimDialogOpen} />
+      {/* Simulasi Pengurus Dialog (Super Admin) — lazy-loaded saat pertama dibuka */}
+      {(simMounted || simDialogOpen) && (
+        <React.Suspense fallback={null}>
+          <LazySimulasiDialog
+            open={simDialogOpen}
+            onOpenChange={setSimDialogOpen}
+          />
+        </React.Suspense>
+      )}
 
       {/* Konfirmasi Logout */}
       <Dialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent
+          className="max-w-md"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            logoutConfirmRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Keluar dari Portal Internal?</DialogTitle>
             <DialogDescription>
@@ -671,12 +766,19 @@ export function Header({ onOpenMobile }: HeaderProps) {
           </DialogHeader>
           <DialogFooter>
             <Button
+              ref={logoutCancelRef}
+              type="button"
               variant="outline"
               onClick={() => setLogoutDialogOpen(false)}
             >
               Batal
             </Button>
-            <Button variant="destructive" onClick={handleLogout}>
+            <Button
+              ref={logoutConfirmRef}
+              type="button"
+              variant="destructive"
+              onClick={handleLogout}
+            >
               <LogOut className="h-4 w-4" />
               Ya, Keluar
             </Button>

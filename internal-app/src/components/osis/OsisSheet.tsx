@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { PenSquare, X, type LucideIcon } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export type OsisSheetTone = "yellow" | "red" | "green" | "blue" | "amber" | "ink";
@@ -107,6 +108,25 @@ export function OsisSheet({
     };
   }, [rendered]);
 
+  // Tombol Back HP / browser nutup sheet kayak Esc
+  useOverlayBackClose(open, () => onOpenChange(false));
+
+  const triggerSubmit = React.useCallback(() => {
+    if (onSubmitShortcut) {
+      onSubmitShortcut();
+      return;
+    }
+    const submitBtn = boxRef.current?.querySelector<HTMLButtonElement>(
+      'button[type="submit"]:not(:disabled)',
+    );
+    if (submitBtn) {
+      submitBtn.click();
+      return;
+    }
+    const form = boxRef.current?.querySelector<HTMLFormElement>("form");
+    if (form) form.requestSubmit();
+  }, [onSubmitShortcut]);
+
   // Keyboard shortcuts: Escape tutup, Ctrl/Cmd + Enter simpan
   React.useEffect(() => {
     if (!open) return;
@@ -127,24 +147,64 @@ export function OsisSheet({
         if (document.querySelector('[role="dialog"][data-state="open"]')) return;
         e.preventDefault();
         e.stopPropagation();
-        if (onSubmitShortcut) {
-          onSubmitShortcut();
-          return;
-        }
-        const submitBtn = boxRef.current?.querySelector<HTMLButtonElement>(
-          'button[type="submit"]:not(:disabled)',
-        );
-        if (submitBtn) {
-          submitBtn.click();
-          return;
-        }
-        const form = boxRef.current?.querySelector<HTMLFormElement>("form");
-        if (form) form.requestSubmit();
+        triggerSubmit();
       }
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, onOpenChange, onSubmitShortcut]);
+  }, [open, onOpenChange, triggerSubmit]);
+
+  // Enter di dalam <input> teks biasa (bubble phase -> hormati input yg punya onKeyDown sendiri / data-no-enter-submit)
+  React.useEffect(() => {
+    if (!open || !rendered) return;
+    const box = boxRef.current;
+    if (!box) return;
+    const NON_SUBMIT_TYPES = new Set([
+      "button",
+      "submit",
+      "reset",
+      "checkbox",
+      "radio",
+      "file",
+      "range",
+      "color",
+      "image",
+      "search",
+    ]);
+    function onBoxKeyDown(e: KeyboardEvent) {
+      if (
+        e.key !== "Enter" ||
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.shiftKey ||
+        e.altKey
+      ) {
+        return;
+      }
+      if (
+        document.querySelector(
+          '[data-osis-ctx-menu="open"], [data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport], [role="dialog"][data-state="open"]',
+        )
+      ) {
+        return;
+      }
+      const tgt = e.target;
+      if (!(tgt instanceof HTMLInputElement)) return;
+      if (NON_SUBMIT_TYPES.has((tgt.type || "text").toLowerCase())) return;
+      if (
+        tgt.hasAttribute("data-no-enter-submit") ||
+        tgt.closest("[data-no-enter-submit]")
+      ) {
+        return;
+      }
+      e.preventDefault();
+      triggerSubmit();
+    }
+    box.addEventListener("keydown", onBoxKeyDown);
+    return () => box.removeEventListener("keydown", onBoxKeyDown);
+  }, [open, rendered, triggerSubmit]);
 
   // Drag pil 60fps (paritas persis OsisSheet di osis-header.js)
   const handleDragPointerDown = React.useCallback(

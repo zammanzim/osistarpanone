@@ -174,6 +174,7 @@ export function SuperAdminNotifikasiPage() {
   const [audience, setAudience] = React.useState<Audience>("osis");
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [testingLocal, setTestingLocal] = React.useState(false);
+  const [sendProgress, setSendProgress] = React.useState<string | null>(null);
   const [resultBanner, setResultBanner] = React.useState<{
     ok: boolean;
     message: string;
@@ -232,13 +233,24 @@ export function SuperAdminNotifikasiPage() {
 
   const sendMut = useMutation({
     mutationFn: async (): Promise<PushKirimResult> => {
+      setSendProgress(null);
       return kirimPushManual({
         judul: judul.trim(),
         isi: isi.trim(),
         url: url.trim() || "/informasi",
         audience,
         only_super: true,
+        onProgress: (p) => {
+          if (p.perkiraanTotal > p.diproses || p.batch > 1) {
+            setSendProgress(
+              `Batch ${p.batch}: ${p.diproses}/${p.perkiraanTotal} HP…`,
+            );
+          }
+        },
       });
+    },
+    onSettled: () => {
+      setSendProgress(null);
     },
     onSuccess: (r) => {
       const total = Number(r.total || 0);
@@ -660,6 +672,12 @@ export function SuperAdminNotifikasiPage() {
                 id="notifJudul"
                 value={judul}
                 onChange={(e) => setJudul(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canSubmit && !confirmOpen) {
+                    e.preventDefault();
+                    setConfirmOpen(true);
+                  }
+                }}
                 maxLength={80}
                 placeholder="cth: Besok rapat pengurus OSIS jam 14.00!"
                 autoComplete="off"
@@ -683,6 +701,17 @@ export function SuperAdminNotifikasiPage() {
                 id="notifIsi"
                 value={isi}
                 onChange={(e) => setIsi(e.target.value)}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    (e.ctrlKey || e.metaKey) &&
+                    canSubmit &&
+                    !confirmOpen
+                  ) {
+                    e.preventDefault();
+                    setConfirmOpen(true);
+                  }
+                }}
                 maxLength={180}
                 rows={3}
                 placeholder="cth: Pengumuman lengkap & agenda rapat sudah tersedia di Papan Informasi."
@@ -699,6 +728,12 @@ export function SuperAdminNotifikasiPage() {
                 id="notifUrl"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && canSubmit && !confirmOpen) {
+                    e.preventDefault();
+                    setConfirmOpen(true);
+                  }
+                }}
                 maxLength={300}
                 placeholder="/informasi"
                 autoComplete="off"
@@ -840,8 +875,9 @@ export function SuperAdminNotifikasiPage() {
                   <Send className="h-4 w-4" />
                 )}
                 <span>
-                  Kirim Broadcast
-                  {typeof targetCount === "number" ? ` (${targetCount} HP)` : ""}
+                  {sendMut.isPending && sendProgress
+                    ? sendProgress
+                    : `Kirim Broadcast${typeof targetCount === "number" ? ` (${targetCount} HP)` : ""}`}
                 </span>
               </Button>
             </div>
@@ -855,7 +891,9 @@ export function SuperAdminNotifikasiPage() {
         onOpenChange={setConfirmOpen}
         title="Kirim notifikasi broadcast sekarang?"
         description={`Judul: "${judul.trim()}"\nTarget: ${audience.toUpperCase()}${typeof targetCount === "number" ? ` (~${targetCount} perangkat terdaftar)` : ""}\nHalaman tujuan: ${url.trim() || "/informasi"}`}
-        confirmLabel="Ya, Kirim Sekarang"
+        confirmLabel={
+          sendMut.isPending && sendProgress ? sendProgress : "Ya, Kirim Sekarang"
+        }
         variant="default"
         loading={sendMut.isPending}
         onConfirm={() => sendMut.mutate()}

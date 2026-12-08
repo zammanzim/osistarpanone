@@ -1,0 +1,402 @@
+/* =====================================================================
+   SMART FAB + SPEED-DIAL 1:1 (from osis2.css .osis-fab*)
+   ===================================================================== */
+.osis-fab-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(15, 10, 11, 0.3);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.16s ease, visibility 0.16s ease;
+}
+.osis-fab-bg.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+.osis-fab {
+  position: fixed;
+  right: 22px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  transition: bottom 0.2s ease;
+}
+.osis-fab-main {
+  pointer-events: auto;
+  position: relative;
+  height: 50px;
+  padding: 0 20px 0 16px;
+  border-radius: 999px;
+  border: 3px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  box-shadow: 4px 4px 0 var(--sh);
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+.osis-fab-main:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 5.5px 5.5px 0 var(--sh);
+}
+.osis-fab-main:active {
+  transform: translate(2px, 2px);
+  box-shadow: 1.5px 1.5px 0 var(--sh);
+}
+.osis-fab-main .osis-fab-ico {
+  display: inline-grid;
+  place-items: center;
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.osis-fab.open .osis-fab-main {
+  background: var(--inv-bg);
+  color: var(--yellow);
+}
+.osis-fab.open .osis-fab-main .osis-fab-ico {
+  transform: rotate(90deg);
+}
+.osis-fab-cnt {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 2px solid var(--bd);
+  background: var(--inv-bg);
+  color: var(--yellow);
+  font-size: 0.7rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.osis-fab.open .osis-fab-cnt {
+  display: none;
+}
+.osis-fab-menu {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-end;
+  gap: 9px;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px) scale(0.96);
+  transform-origin: bottom right;
+  transition:
+    opacity 0.16s ease,
+    transform 0.18s cubic-bezier(0.34, 1.35, 0.64, 1),
+    visibility 0.16s ease;
+}
+.osis-fab.open .osis-fab-menu {
+  pointer-events: auto;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+}
+.osis-fab-item {
+  appearance: none;
+  font-family: inherit;
+  height: 44px;
+  padding: 0 15px 0 9px;
+  border-radius: 999px;
+  border: 2.5px solid var(--bd);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 3.5px 3.5px 0 var(--sh);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  cursor: pointer;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.12s ease,
+    background-color 0.12s ease,
+    opacity 0.16s ease;
+}
+.osis-fab-item:hover {
+  background: var(--paper-2);
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4.5px 4.5px 0 var(--sh);
+}
+.osis-fab-item:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1.5px 1.5px 0 var(--sh);
+}
+.osis-fab-item-ico {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--bd);
+  background: var(--paper-2);
+  color: var(--red);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.osis-fab-item.is-primary {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+.osis-fab-item.is-primary:hover {
+  background: #ffdb4d;
+}
+.osis-fab-item.is-primary .osis-fab-item-ico {
+  background: var(--inv-bg);
+  color: var(--yellow);
+}
+@media (max-width: 1023px) {
+  .osis-fab {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 679px) {
+  .osis-fab {
+    right: 16px;
+  }
+  .osis-fab-main {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .osis-fab-main .osis-fab-lbl {
+    display: none;
+  }
+  .osis-fab-cnt {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    box-shadow: 1.5px 1.5px 0 var(--sh);
+  }
+}
+
+/* =====================================================================
+   OSIS FORM BOTTOM SHEET 1:1 (from osis2.css .osis-sheet*)
+   ===================================================================== */
+.osis-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 112;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 18px 16px 0;
+  background: transparent;
+  isolation: isolate;
+  pointer-events: none;
+  overflow: hidden;
+}
+.osis-sheet-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(15, 10, 11, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+  transform: translateZ(0);
+  transition: opacity 0.24s ease;
+}
+.osis-sheet.open {
+  pointer-events: auto;
+}
+.osis-sheet.open > .osis-sheet-bg {
+  opacity: 1;
+  pointer-events: auto;
+}
+.osis-sheet.is-dragging > .osis-sheet-bg {
+  transition: none !important;
+}
+.osis-sheet-box {
+  position: relative;
+  z-index: 1;
+  width: min(720px, 100%);
+  max-height: min(89dvh, 860px);
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 3px solid var(--bd);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  box-shadow:
+    6px 0 0 var(--sh),
+    0 -4px 0 rgba(15, 10, 11, 0.14);
+  contain: layout style;
+  will-change: transform;
+  backface-visibility: hidden;
+  transform: translate3d(0, calc(100% + 20px), 0);
+  transition: transform 0.25s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.osis-sheet-box::after {
+  content: "";
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: 100%;
+  height: 72px;
+  background: var(--paper-2);
+  border-left: 3px solid var(--bd);
+  border-right: 3px solid var(--bd);
+  pointer-events: none;
+}
+.osis-sheet-box.is-wide {
+  width: min(960px, 100%);
+}
+.osis-sheet-box.is-compact {
+  width: min(560px, 100%);
+}
+.osis-sheet.open .osis-sheet-box {
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.osis-sheet.is-dragging .osis-sheet-box {
+  transition: none !important;
+  will-change: transform;
+}
+.osis-sheet-top {
+  flex-shrink: 0;
+  background: var(--paper-2);
+  border-radius: 19px 19px 0 0;
+  overflow: hidden;
+  border-bottom: 2.5px solid var(--bd);
+}
+.osis-sheet-drag {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 8px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.osis-sheet-drag:active,
+.osis-sheet.is-dragging .osis-sheet-drag {
+  cursor: grabbing;
+}
+.osis-sheet-stripe {
+  width: 100%;
+  height: 5px;
+  border-bottom: 2px solid var(--bd);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--red) 0 12px,
+    var(--inv-bg) 12px 24px,
+    var(--yellow) 24px 36px,
+    var(--inv-bg) 36px 48px
+  );
+  pointer-events: none;
+}
+.osis-sheet-pill {
+  width: 54px;
+  height: 6px;
+  border-radius: 999px;
+  margin-top: 9px;
+  background: rgba(26, 19, 20, 0.24);
+  border: 1.5px solid rgba(26, 19, 20, 0.2);
+  transition:
+    width 0.16s ease,
+    background-color 0.16s ease,
+    border-color 0.16s ease;
+  pointer-events: none;
+}
+html[data-theme="dark"] .osis-sheet-pill,
+.dark .osis-sheet-pill {
+  background: rgba(255, 253, 250, 0.24);
+  border-color: rgba(255, 253, 250, 0.2);
+}
+.osis-sheet-drag:hover .osis-sheet-pill {
+  width: 68px;
+  background: rgba(26, 19, 20, 0.42);
+}
+html[data-theme="dark"] .osis-sheet-drag:hover .osis-sheet-pill,
+.dark .osis-sheet-drag:hover .osis-sheet-pill {
+  background: rgba(255, 253, 250, 0.42);
+}
+.osis-sheet.is-dragging .osis-sheet-pill {
+  width: 78px;
+  background: var(--red);
+  border-color: var(--bd);
+}
+.osis-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 20px 14px;
+}
+.osis-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px 20px 18px;
+  background: var(--paper);
+}
+.osis-sheet-foot {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 20px calc(13px + env(safe-area-inset-bottom, 0px));
+  background: var(--paper-2);
+  border-top: 2.5px solid var(--bd);
+}
+@media (max-width: 679px) {
+  .osis-sheet {
+    padding: 0;
+  }
+  .osis-sheet-box,
+  .osis-sheet-box.is-wide,
+  .osis-sheet-box.is-compact {
+    width: 100%;
+    max-height: 93dvh;
+    border-left: 0;
+    border-right: 0;
+    box-shadow: 0 -4px 0 rgba(15, 10, 11, 0.16);
+  }
+  .osis-sheet-box::after {
+    left: 0;
+    right: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+  .osis-sheet-head {
+    padding: 4px 14px 12px;
+  }
+  .osis-sheet-body {
+    padding: 12px 14px 16px;
+  }
+  .osis-sheet-foot {
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+}

@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
-  CalendarCheck,
   CalendarDays,
   Clock,
   Copy,
@@ -104,6 +103,31 @@ function fmtTerbitPendek(iso: string | undefined): string {
   } catch {
     return "";
   }
+}
+
+function kunciTanggalTerbit(iso: string | undefined): string {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "";
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  } catch {
+    return "";
+  }
+}
+
+function labelTanggalHari(key: string): string {
+  if (!key) return "Tanpa tanggal";
+  const [y, m, d] = key.split("-").map(Number);
+  if (!y || !m || !d) return key;
+  const dt = new Date(y, m - 1, d, 12, 0, 0);
+  if (isNaN(dt.getTime())) return key;
+  return dt.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 }
 
 function linkUntuk(id: number): string {
@@ -508,10 +532,199 @@ export function InformasiPage() {
   }, [allItems, q, jenis, sort]);
 
   const latestItem = allItems[0] || null;
-  const scheduledItems = React.useMemo(
-    () => allItems.filter((it) => Boolean(it.tanggal?.trim())).slice(0, 5),
-    [allItems],
-  );
+  const useDayGrouping = sort !== "judul";
+  const groupedByDay = React.useMemo(() => {
+    if (!useDayGrouping) return [];
+    const groups: Array<{ key: string; label: string; items: InformasiRow[] }> =
+      [];
+    const idxMap = new Map<string, number>();
+    for (const it of filtered) {
+      const key = kunciTanggalTerbit(it.created_at);
+      const hit = idxMap.get(key);
+      if (hit !== undefined) {
+        groups[hit].items.push(it);
+      } else {
+        idxMap.set(key, groups.length);
+        groups.push({ key, label: labelTanggalHari(key), items: [it] });
+      }
+    }
+    return groups;
+  }, [filtered, useDayGrouping]);
+
+  function renderInfoCard(it: InformasiRow) {
+    const scheduled = punyaJadwal(it);
+    const editable = canManageItem(it);
+    return (
+      <Card
+        key={it.id}
+        className="overflow-hidden"
+        {...bindContextMenu(() => ({
+          title: it.judul || "Informasi OSIS",
+          subtitle: it.kepada || fmtTerbitPendek(it.created_at),
+          badge: scheduled ? "Berjadwal" : "Info",
+          items: [
+            {
+              label: "Buka Pengumuman",
+              icon: BookOpen,
+              tone: "blue",
+              onSelect: () => setSearchParams({ id: String(it.id) }),
+            },
+            {
+              label: "Salin Teks Broadcast WA",
+              icon: Copy,
+              tone: "green",
+              onSelect: () =>
+                void copyText(formatTeksWA(it), "Teks broadcast WA tersalin!"),
+            },
+            {
+              label: "Salin Link",
+              icon: Link2,
+              onSelect: () =>
+                void copyText(linkUntuk(it.id), "Link tersalin!"),
+            },
+            { type: "separator" },
+            {
+              label: "Edit Informasi",
+              icon: Pencil,
+              tone: "yellow",
+              hidden: !editable,
+              onSelect: () => openEdit(it),
+            },
+            {
+              label: "Hapus Informasi",
+              icon: Trash2,
+              danger: true,
+              hidden: !editable,
+              onSelect: () => setDeleteTarget(it),
+            },
+          ],
+        }))}
+      >
+        <CardContent className="p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={scheduled ? "yellow" : "secondary"}>
+                {scheduled ? "Berjadwal" : "Pengumuman"}
+              </Badge>
+              {it.kepada && (
+                <Badge variant="outline">
+                  <Users className="h-3 w-3" />
+                  {it.kepada}
+                </Badge>
+              )}
+            </div>
+            <span className="text-xs font-bold text-[var(--gray)]">
+              {fmtTerbitPendek(it.created_at)}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSearchParams({ id: String(it.id) })}
+            className="block w-full text-left cursor-pointer group"
+          >
+            <h3 className="text-lg font-black group-hover:text-[var(--red)] transition-colors">
+              {it.judul}
+            </h3>
+            {it.subjudul && (
+              <p className="text-xs font-bold text-[var(--gray)]">
+                ({it.subjudul})
+              </p>
+            )}
+            {it.pembuka && (
+              <p className="mt-1.5 line-clamp-2 text-sm font-medium text-[var(--gray)]">
+                {it.pembuka}
+              </p>
+            )}
+          </button>
+
+          {scheduled && (
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              {it.tanggal && (
+                <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
+                  <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
+                  {it.tanggal}
+                </span>
+              )}
+              {it.jam && (
+                <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
+                  <Clock className="h-3.5 w-3.5 text-pink-600" />
+                  {it.jam}
+                </span>
+              )}
+              {it.tempat && (
+                <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
+                  <MapPin className="h-3.5 w-3.5 text-[var(--green)]" />
+                  {it.tempat}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--line)] pt-3">
+            <span className="text-[11px] font-bold text-[var(--gray)]">
+              {it.pengunggah ? `Oleh ${it.pengunggah}` : "OSIS TARPAN ONE"}
+            </span>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSearchParams({ id: String(it.id) })}
+              >
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Buka</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  void copyText(
+                    formatTeksWA(it),
+                    "Teks broadcast WA tersalin!",
+                  )
+                }
+              >
+                <Copy className="h-3.5 w-3.5" />
+                <span>Teks WA</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                title="Salin Link"
+                onClick={() =>
+                  void copyText(linkUntuk(it.id), "Link tersalin!")
+                }
+              >
+                <Link2 className="h-3.5 w-3.5" />
+              </Button>
+              {editable && (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Edit"
+                    onClick={() => openEdit(it)}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    title="Hapus"
+                    className="text-[var(--red)]"
+                    onClick={() => setDeleteTarget(it)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -655,196 +868,42 @@ export function InformasiPage() {
                     </p>
                   </CardContent>
                 </Card>
-              ) : (
-                filtered.map((it) => {
-                  const scheduled = punyaJadwal(it);
-                  const editable = canManageItem(it);
-                  return (
-                    <Card
-                      key={it.id}
-                      className="overflow-hidden"
-                      {...bindContextMenu(() => ({
-                        title: it.judul || "Informasi OSIS",
-                        subtitle: it.kepada || fmtTerbitPendek(it.created_at),
-                        badge: scheduled ? "Berjadwal" : "Info",
-                        items: [
-                          {
-                            label: "Buka Pengumuman",
-                            icon: BookOpen,
-                            tone: "blue",
-                            onSelect: () => setSearchParams({ id: String(it.id) }),
-                          },
-                          {
-                            label: "Salin Teks Broadcast WA",
-                            icon: Copy,
-                            tone: "green",
-                            onSelect: () =>
-                              void copyText(
-                                formatTeksWA(it),
-                                "Teks broadcast WA tersalin!",
-                              ),
-                          },
-                          {
-                            label: "Salin Link",
-                            icon: Link2,
-                            onSelect: () =>
-                              void copyText(linkUntuk(it.id), "Link tersalin!"),
-                          },
-                          { type: "separator" },
-                          {
-                            label: "Edit Informasi",
-                            icon: Pencil,
-                            tone: "yellow",
-                            hidden: !editable,
-                            onSelect: () => openEdit(it),
-                          },
-                          {
-                            label: "Hapus Informasi",
-                            icon: Trash2,
-                            danger: true,
-                            hidden: !editable,
-                            onSelect: () => setDeleteTarget(it),
-                          },
-                        ],
-                      }))}
+              ) : useDayGrouping ? (
+                <div className="agenda-list-wrap">
+                  {groupedByDay.map((group) => (
+                    <div
+                      key={group.key || "__nodate__"}
+                      className="agenda-hari"
                     >
-                      <CardContent className="p-4 sm:p-5 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant={scheduled ? "yellow" : "secondary"}>
-                              {scheduled ? "Berjadwal" : "Pengumuman"}
-                            </Badge>
-                            {it.kepada && (
-                              <Badge variant="outline">
-                                <Users className="h-3 w-3" />
-                                {it.kepada}
-                              </Badge>
-                            )}
-                          </div>
-                          <span className="text-xs font-bold text-[var(--gray)]">
-                            {fmtTerbitPendek(it.created_at)}
+                      <div className="agenda-hari-head">
+                        <span className="agenda-hari-date">
+                          <CalendarDays
+                            className="h-4 w-4 text-[var(--yellow)]"
+                            strokeWidth={2.5}
+                          />
+                          <span>{group.label}</span>
+                        </span>
+                        <div className="agenda-hari-badges">
+                          <span className="agenda-grup-count">
+                            {group.items.length} informasi
                           </span>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setSearchParams({ id: String(it.id) })}
-                          className="block w-full text-left cursor-pointer group"
-                        >
-                          <h3 className="text-lg font-black group-hover:text-[var(--red)] transition-colors">
-                            {it.judul}
-                          </h3>
-                          {it.subjudul && (
-                            <p className="text-xs font-bold text-[var(--gray)]">
-                              ({it.subjudul})
-                            </p>
-                          )}
-                          {it.pembuka && (
-                            <p className="mt-1.5 line-clamp-2 text-sm font-medium text-[var(--gray)]">
-                              {it.pembuka}
-                            </p>
-                          )}
-                        </button>
-
-                        {scheduled && (
-                          <div className="flex flex-wrap gap-2 text-xs font-bold">
-                            {it.tanggal && (
-                              <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
-                                <CalendarDays className="h-3.5 w-3.5 text-blue-600" />
-                                {it.tanggal}
-                              </span>
-                            )}
-                            {it.jam && (
-                              <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
-                                <Clock className="h-3.5 w-3.5 text-pink-600" />
-                                {it.jam}
-                              </span>
-                            )}
-                            {it.tempat && (
-                              <span className="inline-flex items-center gap-1 rounded-[10px] border border-[var(--line)] bg-[var(--paper)] px-2.5 py-1">
-                                <MapPin className="h-3.5 w-3.5 text-[var(--green)]" />
-                                {it.tempat}
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-t-2 border-[var(--line)] pt-3">
-                          <span className="text-[11px] font-bold text-[var(--gray)]">
-                            {it.pengunggah ? `Oleh ${it.pengunggah}` : "OSIS TARPAN ONE"}
-                          </span>
-
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setSearchParams({ id: String(it.id) })
-                              }
-                            >
-                              <BookOpen className="h-3.5 w-3.5" />
-                              <span>Buka</span>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                void copyText(
-                                  formatTeksWA(it),
-                                  "Teks broadcast WA tersalin!",
-                                )
-                              }
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                              <span>Teks WA</span>
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="icon-sm"
-                              title="Salin Link"
-                              onClick={() =>
-                                void copyText(
-                                  linkUntuk(it.id),
-                                  "Link tersalin!",
-                                )
-                              }
-                            >
-                              <Link2 className="h-3.5 w-3.5" />
-                            </Button>
-                            {editable && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  title="Edit"
-                                  onClick={() => openEdit(it)}
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon-sm"
-                                  title="Hapus"
-                                  className="text-[var(--red)]"
-                                  onClick={() => setDeleteTarget(it)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  );
-                })
+                      </div>
+                      <div className="space-y-3">
+                        {group.items.map(renderInfoCard)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3">{filtered.map(renderInfoCard)}</div>
               )}
             </section>
 
-            {/* Kanan 30%: Spotlight + Pengumuman Berjadwal */}
+            {/* Kanan 30%: Spotlight Informasi Terbaru */}
             <aside className="osis-side">
               <OsisPanel
-                title="Broadcast Terbaru"
+                title="Informasi Terbaru"
                 icon={Megaphone}
                 iconTone="red"
                 variant="amber"
@@ -856,103 +915,45 @@ export function InformasiPage() {
                   ) : undefined
                 }
               >
-                  {latestItem ? (
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        {latestItem.kepada && (
-                          <div className="text-[11px] font-extrabold text-[var(--red)]">
-                            {latestItem.kepada}
-                          </div>
-                        )}
-                        <div className="text-base font-black leading-snug">
-                          {latestItem.judul}
+                {latestItem ? (
+                  <div className="space-y-3.5">
+                    <div className="space-y-1">
+                      {latestItem.kepada && (
+                        <div className="text-[11px] font-extrabold text-[var(--red)]">
+                          {latestItem.kepada}
                         </div>
-                        <p className="line-clamp-2 text-xs font-medium text-[var(--gray)]">
-                          {[
-                            latestItem.tanggal,
-                            latestItem.jam,
-                            latestItem.tempat,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ") ||
-                            latestItem.pembuka ||
-                            "Klik buka untuk membaca isi lengkap."}
-                        </p>
+                      )}
+                      <div className="text-base font-black leading-snug">
+                        {latestItem.judul}
                       </div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          size="sm"
-                          className="col-span-2"
-                          onClick={() =>
-                            setSearchParams({ id: String(latestItem.id) })
-                          }
-                        >
-                          <BookOpen className="h-3.5 w-3.5" />
-                          <span>Baca Kartu Lengkap</span>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            void copyText(
-                              linkUntuk(latestItem.id),
-                              "Link tersalin!",
-                            )
-                          }
-                        >
-                          <Link2 className="h-3.5 w-3.5" />
-                          <span>Link</span>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            void copyText(
-                              formatTeksWA(latestItem),
-                              "Teks WA tersalin!",
-                            )
-                          }
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                          <span>Teks WA</span>
-                        </Button>
-                      </div>
+                      <p className="line-clamp-2 text-xs font-medium text-[var(--gray)]">
+                        {[
+                          latestItem.tanggal,
+                          latestItem.jam,
+                          latestItem.tempat,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ") ||
+                          latestItem.pembuka ||
+                          "Klik buka untuk membaca isi lengkap."}
+                      </p>
                     </div>
-                  ) : (
-                    <p className="text-xs font-semibold text-[var(--gray)]">
-                      Belum ada broadcast untuk disorot.
-                    </p>
-                  )}
-              </OsisPanel>
-
-              <OsisPanel
-                title="Pengumuman Berjadwal"
-                icon={CalendarCheck}
-                iconTone="yellow"
-                action={<Badge variant="secondary">{scheduledItems.length}</Badge>}
-                contentClassName="space-y-2"
-              >
-                  {scheduledItems.length === 0 ? (
-                    <p className="text-xs font-semibold text-[var(--gray)]">
-                      Belum ada pengumuman bertanggal kegiatan.
-                    </p>
-                  ) : (
-                    scheduledItems.map((it) => (
-                      <button
-                        key={it.id}
-                        type="button"
-                        onClick={() => setSearchParams({ id: String(it.id) })}
-                        className="flex w-full flex-col rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper)] px-3 py-2 text-left shadow-[2px_2px_0_var(--sh)] transition-colors hover:bg-[var(--paper-2)] cursor-pointer"
-                      >
-                        <span className="truncate text-xs font-black">
-                          {it.judul}
-                        </span>
-                        <span className="truncate text-[11px] font-semibold text-[var(--gray)]">
-                          {[it.tanggal, it.tempat].filter(Boolean).join(" · ")}
-                        </span>
-                      </button>
-                    ))
-                  )}
+                    <Button
+                      size="lg"
+                      className="w-full text-sm font-black"
+                      onClick={() =>
+                        setSearchParams({ id: String(latestItem.id) })
+                      }
+                    >
+                      <BookOpen className="h-4 w-4" />
+                      <span>Baca Kartu Lengkap</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <p className="text-xs font-semibold text-[var(--gray)]">
+                    Belum ada informasi terbaru.
+                  </p>
+                )}
               </OsisPanel>
             </aside>
           </div>

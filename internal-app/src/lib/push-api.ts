@@ -169,6 +169,14 @@ export async function syncExistingPushSubscription(
   }
 }
 
+export interface PushKirimProgress {
+  batch: number;
+  terkirim: number;
+  gagal: number;
+  diproses: number;
+  perkiraanTotal: number;
+}
+
 export interface PushKirimPayload {
   judul: string;
   isi: string;
@@ -177,6 +185,7 @@ export interface PushKirimPayload {
   only_super?: boolean;
   modul?: string;
   kalender_id?: number;
+  onProgress?: (progress: PushKirimProgress) => void;
 }
 
 export interface PushKirimResult {
@@ -185,6 +194,10 @@ export interface PushKirimResult {
   gagal?: number;
   dibersihkan?: number;
   rincian?: Record<string, number>;
+  selesai?: boolean;
+  next_after_id?: number;
+  sisa?: number;
+  tag?: string;
   error?: string;
 }
 
@@ -226,6 +239,9 @@ export async function fetchPushStatus(): Promise<PushStatusResult> {
   return body || {};
 }
 
+const PUSH_BATCH_SIZE = 35;
+const PUSH_MAX_BATCH = 100;
+
 export async function kirimPushManual(
   payload: PushKirimPayload,
 ): Promise<PushKirimResult> {
@@ -237,32 +253,83 @@ export async function kirimPushManual(
   const token = data.session?.access_token || "";
   if (!token) throw new Error("Sesi habis — login ulang dulu.");
 
-  const res = await fetch(APP_CONFIG.PUSH_KIRIM_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      judul,
-      isi,
-      url: String(payload.url || "#/informasi").trim().slice(0, 300),
-      audience: payload.audience || "osis",
-      only_super: Boolean(payload.only_super),
-      modul: payload.modul || undefined,
-      kalender_id: payload.kalender_id ? Number(payload.kalender_id) : undefined,
-    }),
-  });
+  const targetUrl = String(payload.url || "#/informasi").trim().slice(0, 300);
+  const audience = payload.audience || "osis";
+  const onlySuper = Boolean(payload.only_super);
+  const modul = payload.modul || undefined;
+  const kalenderId = payload.kalender_id ? Number(payload.kalender_id) : undefined;
+  const tag = `tarpan-${Date.now()}`;
 
-  let body: PushKirimResult | null = null;
-  try {
-    body = (await res.json()) as PushKirimResult;
-  } catch {
-    body = null;
+  let afterId = 0;
+  let total = 0;
+  let terkirim = 0;
+  let gagal = 0;
+  let dibersihkan = 0;
+  const rincian: Record<string, number> = {};
+
+  for (let batch = 1; batch <= PUSH_MAX_BATCH; batch++) {
+    const res = await fetch(APP_CONFIG.PUSH_KIRIM_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        judul,
+        isi,
+        url: targetUrl,
+        audience,
+        only_super: onlySuper,
+        modul,
+        kalender_id: kalenderId,
+        after_id: afterId,
+        batch_size: PUSH_BATCH_SIZE,
+        tag,
+      }),
+    });
+
+    let body: PushKirimResult | null = null;
+    try {
+      body = (await res.json()) as PushKirimResult;
+    } catch {
+      body = null;
+    }
+
+    if (!res.ok) {
+      const errMsg = body?.error || `Gagal kirim push (${res.status})`;
+      if (total > 0) {
+        throw new Error(
+          `Terhenti di batch ${batch} (${terkirim}/${total} HP sudah terkirim): ${errMsg}`,
+        );
+      }
+      throw new Error(errMsg);
+    }
+
+    const b = body || {};
+    total += Number(b.total || 0);
+    terkirim += Number(b.terkirim || 0);
+    gagal += Number(b.gagal || 0);
+    dibersihkan += Number(b.dibersihkan || 0);
+    if (b.rincian && typeof b.rincian === "object") {
+      for (const [k, v] of Object.entries(b.rincian)) {
+        rincian[k] = (rincian[k] || 0) + Number(v || 0);
+      }
+    }
+
+    const sisa = Math.max(0, Number(b.sisa || 0));
+    payload.onProgress?.({
+      batch,
+      terkirim,
+      gagal,
+      diproses: total,
+      perkiraanTotal: total + sisa,
+    });
+
+    if (b.selesai !== false) break;
+    const nextAfterId = Number(b.next_after_id || 0);
+    if (!Number.isFinite(nextAfterId) || nextAfterId <= afterId) break;
+    afterId = nextAfterId;
   }
 
-  if (!res.ok) {
-    throw new Error(body?.error || `Gagal kirim push (${res.status})`);
-  }
-  return body || {};
+  return { total, terkirim, gagal, dibersihkan, rincian, selesai: true, tag };
 }

@@ -14,6 +14,7 @@ import { fetchAbsensiList } from "./absensi";
 import { fetchKasRingkas, type KasRingkas } from "./keuangan";
 import { fetchTabunganList } from "./tabungan";
 import {
+  fetchAnggotaNamaUntukUser,
   fetchNamaSayaIdentities,
   fetchUangKasConfig,
   fetchUangKasSetoran,
@@ -121,9 +122,11 @@ async function fetchAgendaDatesSince(
 export async function fetchDashboardBundle(params: {
   userId: number;
   userNama?: string | null;
+  userUsername?: string | null;
   angkatanId: number | null;
+  isSimulasi?: boolean;
 }): Promise<DashboardBundle> {
-  const { userId, userNama, angkatanId } = params;
+  const { userId, userNama, userUsername, angkatanId, isSimulasi } = params;
   const since30Ymd = ymdDaysAgo(29);
 
   const [
@@ -208,20 +211,19 @@ export async function fetchDashboardBundle(params: {
       fetchNamaSayaIdentities({
         userId,
         userNama,
+        userUsername,
         angkatanId,
+        isSimulasi,
       }),
       [],
     ),
     safe(
-      supabase
-        .rpc("anggota_saya", {
-          p_user_id: userId,
-          p_angkatan_id: angkatanId,
-        })
-        .then((r) => {
-          const row = r.data as { nama?: string } | null;
-          return row?.nama ? String(row.nama) : null;
-        }),
+      fetchAnggotaNamaUntukUser({
+        userId,
+        userUsername,
+        angkatanId,
+        isSimulasi,
+      }),
       null,
     ),
     safe(

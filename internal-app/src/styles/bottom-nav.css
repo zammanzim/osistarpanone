@@ -1,0 +1,463 @@
+/* =====================================================================
+   COMPACT INVERTED COMMAND PILL — Bottom Nav Internal OSIS (Mobile)
+   Beda dari floating capsule putih index.html root:
+   - Expanded (puncak / scroll atas): dock gelap 58px dengan ikon + label
+   - Compact (scroll bawah): morph super smooth jadi kapsul 46px ikon saja
+   - Gliding Pill 60fps + Hold-Scrub + Velocity Squash-Stretch + Edge Rubber-Band
+   - Hard shadow ikut warna aksen preset (/tema)
+   ===================================================================== */
+.osis-cmd-wrap,
+.osis-cmd-wrap * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+
+.osis-cmd-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 42;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+
+.osis-cmd-dock {
+  pointer-events: auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  max-width: 368px;
+  height: 58px;
+  padding: 5px 6px;
+  border-radius: 20px;
+  border: 2.5px solid var(--bd);
+  background: var(--inv-bg);
+  box-shadow:
+    3.5px 3.5px 0 var(--red),
+    0 10px 24px rgba(26, 19, 20, 0.24);
+  touch-action: none;
+  transform: translate3d(0, 0, 0);
+  will-change: max-width, height, border-radius, transform;
+  transition:
+    max-width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.38s cubic-bezier(0.22, 1.42, 0.36, 1),
+    box-shadow 0.24s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.osis-cmd-dock.is-edge-tug {
+  transition: none !important;
+}
+
+/* Compact state saat halaman di-scroll ke bawah: menyusut halus jadi kapsul ikon saja */
+.osis-cmd-dock.is-compact {
+  max-width: 246px;
+  height: 46px;
+  padding: 4px 5px;
+  gap: 2px;
+  border-radius: 23px;
+  box-shadow:
+    3px 3px 0 var(--red),
+    0 8px 20px rgba(26, 19, 20, 0.22);
+}
+
+/* Monochrome Ink Light: --red hampir sama dengan --inv-bg, pakai --yellow biar tetap kontras */
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock {
+  box-shadow:
+    3.5px 3.5px 0 var(--yellow),
+    0 10px 24px rgba(24, 24, 27, 0.24);
+}
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock.is-compact {
+  box-shadow:
+    3px 3px 0 var(--yellow),
+    0 8px 20px rgba(24, 24, 27, 0.22);
+}
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-glider.is-accent .osis-cmd-glider-body {
+  background: var(--yellow);
+}
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu.is-open,
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu.is-extra,
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock.is-scrub-mode .osis-cmd-menu.scrub-focus {
+  color: var(--on-yellow);
+}
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock:not(.glider-ready) .osis-cmd-menu.is-open,
+html[data-theme-preset="mono"]:not([data-theme="dark"]):not(.dark) .osis-cmd-dock:not(.glider-ready) .osis-cmd-menu.is-extra {
+  background: var(--yellow);
+}
+
+/* Dark mode: elevated charcoal pill biar tetap tegas di atas kanvas gelap */
+html[data-theme="dark"] .osis-cmd-dock,
+.dark .osis-cmd-dock {
+  background: #232027;
+  border-color: var(--bd);
+  box-shadow:
+    3.5px 3.5px 0 var(--red),
+    0 12px 28px rgba(0, 0, 0, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+html[data-theme="dark"] .osis-cmd-dock.is-compact,
+.dark .osis-cmd-dock.is-compact {
+  box-shadow:
+    3px 3px 0 var(--red),
+    0 10px 22px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* =====================================================================
+   GLIDING PILL (.osis-cmd-glider) — 60fps Hold-Scrub & Squash-Stretch
+   ===================================================================== */
+.osis-cmd-glider {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 64px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: transform, opacity;
+  transition:
+    transform 0.4s cubic-bezier(0.22, 1.22, 0.36, 1),
+    width 0.36s cubic-bezier(0.22, 1.18, 0.36, 1),
+    top 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease;
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-glider {
+  top: 4px;
+  bottom: 4px;
+}
+
+.osis-cmd-glider.is-scrubbing {
+  transition: none !important;
+}
+
+.osis-cmd-glider-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  background: var(--yellow);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12);
+  transform: scale3d(1, 1, 1);
+  transform-origin: center center;
+  will-change: transform, background-color, border-radius;
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1.34, 0.36, 1),
+    background-color 0.22s ease,
+    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease;
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-glider-body {
+  border-radius: 17px;
+}
+
+.osis-cmd-glider.is-accent .osis-cmd-glider-body {
+  background: var(--red);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+}
+
+.osis-cmd-glider.is-scrubbing .osis-cmd-glider-body {
+  transition: background-color 0.18s ease !important;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(0, 0, 0, 0.14),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+@keyframes osisCmdStretch {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  38% {
+    transform: scale3d(1.07, 0.92, 1);
+  }
+  78% {
+    transform: scale3d(0.98, 1.02, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.osis-cmd-glider.is-gliding .osis-cmd-glider-body {
+  animation: osisCmdStretch 0.4s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+/* Sudut tajam (/tema -> sharp) & bulat (/tema -> round) */
+html[data-ui-radius="sharp"] .osis-cmd-dock,
+html[data-ui-radius="sharp"] .osis-cmd-dock.is-compact {
+  border-radius: 14px;
+}
+html[data-ui-radius="sharp"] .osis-cmd-tab,
+html[data-ui-radius="sharp"] .osis-cmd-menu,
+html[data-ui-radius="sharp"] .osis-cmd-glider-body,
+html[data-ui-radius="sharp"] .osis-cmd-dock.is-compact .osis-cmd-tab,
+html[data-ui-radius="sharp"] .osis-cmd-dock.is-compact .osis-cmd-menu,
+html[data-ui-radius="sharp"] .osis-cmd-dock.is-compact .osis-cmd-glider-body {
+  border-radius: 9px;
+}
+html[data-ui-radius="round"] .osis-cmd-dock {
+  border-radius: 28px;
+}
+html[data-ui-radius="round"] .osis-cmd-tab,
+html[data-ui-radius="round"] .osis-cmd-menu,
+html[data-ui-radius="round"] .osis-cmd-glider-body {
+  border-radius: 20px;
+}
+
+/* =====================================================================
+   TABS & SEGMEN MENU (z-index 2 di atas glider)
+   ===================================================================== */
+.osis-cmd-tab {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  padding: 0 4px;
+  border-radius: 14px;
+  color: #c8bfba;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-tab {
+  gap: 0;
+  padding: 0 2px;
+  border-radius: 17px;
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab:hover {
+  color: #ffffff;
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab:active {
+  transform: scale(0.94);
+}
+
+.osis-cmd-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition:
+    color 0.16s ease,
+    transform 0.24s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+/* Label bawah ikon: muncul halus saat expanded, memudar duluan sebelum nutup saat compact */
+.osis-cmd-lbl,
+.osis-cmd-menu-lbl {
+  display: block;
+  max-width: 100%;
+  max-height: 14px;
+  opacity: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  transform: translateY(0) scale(1);
+  transform-origin: center top;
+  will-change: opacity, transform, max-height;
+  transition:
+    max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0s,
+    opacity 0.22s ease 0.1s,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-lbl,
+.osis-cmd-dock.is-compact .osis-cmd-menu-lbl {
+  max-height: 0;
+  opacity: 0;
+  transform: translateY(4px) scale(0.84);
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease 0s,
+    transform 0.2s ease 0s,
+    max-height 0.3s cubic-bezier(0.22, 1, 0.36, 1) 0.04s;
+}
+
+/* Warna teks & ikon saat tab aktif (normal) atau disentuh jari saat scrub */
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab.active,
+.osis-cmd-dock.is-scrub-mode .osis-cmd-tab.scrub-focus {
+  color: var(--on-yellow);
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab.active:hover {
+  color: var(--on-yellow);
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab.active .osis-cmd-ico,
+.osis-cmd-dock.is-scrub-mode .osis-cmd-tab.scrub-focus .osis-cmd-ico {
+  transform: translateY(-0.5px) scale(1.07);
+}
+
+.osis-cmd-dock.is-compact:not(.is-scrub-mode) .osis-cmd-tab.active .osis-cmd-ico,
+.osis-cmd-dock.is-compact.is-scrub-mode .osis-cmd-tab.scrub-focus .osis-cmd-ico {
+  transform: scale(1.07);
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-tab.active .osis-cmd-lbl,
+.osis-cmd-dock.is-scrub-mode .osis-cmd-tab.scrub-focus .osis-cmd-lbl {
+  font-weight: 900;
+}
+
+/* Fallback sebelum glider-ready (frame pertama mount) */
+.osis-cmd-dock:not(.glider-ready) .osis-cmd-tab.active {
+  background: var(--yellow);
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12);
+}
+
+/* Garis pemisah tipis di belakang glider (z-index 0 biar glider meluncur mulus di atasnya) */
+.osis-cmd-sep {
+  position: relative;
+  z-index: 0;
+  width: 1.5px;
+  height: 26px;
+  margin: 0 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+  transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-sep {
+  height: 18px;
+}
+
+/* Segmen kanan: tombol Semua Menu / indikator modul di luar 4 tab favorit */
+.osis-cmd-menu {
+  appearance: none;
+  font-family: inherit;
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--yellow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
+    color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
+}
+
+.osis-cmd-dock.is-compact .osis-cmd-menu {
+  gap: 0;
+  padding: 0 2px;
+  border-radius: 17px;
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu:active {
+  transform: scale(0.94);
+}
+
+/* Saat glider aktif duduk di tombol Menu (ekstra / open / scrub-focus), background-nya ditangani glider */
+.osis-cmd-dock.glider-ready:not(.is-scrub-mode) .osis-cmd-menu.is-open,
+.osis-cmd-dock.glider-ready:not(.is-scrub-mode) .osis-cmd-menu.is-extra,
+.osis-cmd-dock.is-scrub-mode .osis-cmd-menu.scrub-focus {
+  background: transparent;
+  color: #ffffff;
+}
+
+.osis-cmd-dock.is-scrub-mode .osis-cmd-menu.scrub-focus .osis-cmd-ico {
+  transform: scale(1.07);
+}
+
+.osis-cmd-dock:not(.glider-ready) .osis-cmd-menu.is-open,
+.osis-cmd-dock:not(.glider-ready) .osis-cmd-menu.is-extra {
+  background: var(--red);
+  color: #ffffff;
+}
+
+.osis-cmd-menu.is-open .osis-cmd-ico {
+  transform: rotate(90deg);
+}
+
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu.is-extra .osis-cmd-menu-lbl,
+.osis-cmd-dock:not(.is-scrub-mode) .osis-cmd-menu.is-open .osis-cmd-menu-lbl,
+.osis-cmd-dock.is-scrub-mode .osis-cmd-menu.scrub-focus .osis-cmd-menu-lbl {
+  font-weight: 900;
+}
+
+/* Layar super sempit (<= 350px) */
+@media (max-width: 350px) {
+  .osis-cmd-dock {
+    height: 54px;
+    padding: 4px 5px;
+    gap: 2px;
+  }
+  .osis-cmd-dock.is-compact {
+    max-width: 226px;
+    height: 44px;
+  }
+  .osis-cmd-glider {
+    top: 4px;
+    bottom: 4px;
+  }
+  .osis-cmd-tab,
+  .osis-cmd-menu {
+    gap: 2px;
+    padding: 0 2px;
+  }
+  .osis-cmd-dock.is-compact .osis-cmd-tab,
+  .osis-cmd-dock.is-compact .osis-cmd-menu {
+    gap: 0;
+  }
+  .osis-cmd-ico {
+    width: 16px;
+    height: 16px;
+  }
+  .osis-cmd-lbl,
+  .osis-cmd-menu-lbl {
+    font-size: 0.56rem;
+  }
+}

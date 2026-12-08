@@ -185,6 +185,34 @@ export function SimulasiDialog({ open, onOpenChange }: SimulasiDialogProps) {
     onOpenChange(false);
   }
 
+  // Enter & Ctrl+Enter = Terapkan Mode Uji
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Enter" || e.isComposing || e.defaultPrevented) return;
+      if (applying) return;
+      const isCtrlEnter = e.ctrlKey || e.metaKey;
+      const tgt = e.target;
+      if (!isCtrlEnter && tgt instanceof HTMLButtonElement) return;
+      if (mode === "user" && !pickedUser) {
+        // Jika hasil cari tersisa 1 user (bukan akun sendiri), langsung masuk saat Enter
+        const candidates = filteredUsers.filter((u) => u.id !== userAsli?.id);
+        if (candidates.length === 1) {
+          e.preventDefault();
+          e.stopPropagation();
+          void applyUserTarget(candidates[0]);
+        }
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      void handleTerapkan();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, applying, mode, pickedUser, filteredUsers, userAsli?.id, selectedHalaman]);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent raw className="max-w-2xl">

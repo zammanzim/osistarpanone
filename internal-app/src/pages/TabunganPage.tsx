@@ -1,30 +1,6 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowDownLeft,
-  ArrowUpRight,
-  CalendarDays,
-  Check,
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Clock,
-  Copy,
-  Eye,
-  Layers,
-  Loader2,
-  Minus,
-  Pencil,
-  PiggyBank,
-  Plus,
-  Printer,
-  RotateCcw,
-  Search,
-  Trash2,
-  UserCheck,
-  Users,
-  X,
-} from "lucide-react";
+import { PiggyBank, Plus, RotateCcw, UserCheck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { fetchAnggotaList } from "@/api/anggota";
 import { formatRupiahInput, parseRupiahInput } from "@/api/keuangan";
@@ -36,10 +12,8 @@ import {
   formatTabunganError,
   groupTabunganByPerson,
   isTabunganKeluar,
-  nilaiTabungan,
   toggleTabunganCek,
   updateTabungan,
-  type TabunganJenis,
   type TabunganPersonGroup,
   type TabunganRow,
   type TabunganRowWithTotal,
@@ -49,94 +23,55 @@ import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { cn, formatRupiah } from "@/lib/utils";
 import {
-  OsisDetailHero,
   OsisHero,
-  OsisKvTile,
-  OsisPanel,
-  OsisStatCard,
   OsisWorkspace,
   type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
-import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisFab } from "@/components/osis/OsisFab";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
-import { bindContextMenu, copyToClipboard } from "@/components/osis/OsisContextMenu";
-import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
-import { OsisSheet } from "@/components/osis/OsisSheet";
-import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-type StatusFilter = "" | "belum" | "lunas";
-type SortMode = "nama" | "saldo" | "belum";
-
-const DEFAULT_HARI_LIMIT = 3;
-
-function hariIni(): string {
-  const d = new Date();
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-function fmtTanggalPendek(ymd: string | null | undefined): string {
-  if (!ymd) return "-";
-  const d = new Date(ymd.slice(0, 10) + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return ymd;
-  const p = (x: number) => String(x).padStart(2, "0");
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
-
-function fmtTanggalHari(ymd: string): string {
-  if (!ymd || ymd === "tanpa-tanggal") return "Tanpa tanggal";
-  const d = new Date(ymd.slice(0, 10) + "T00:00:00");
-  if (Number.isNaN(d.getTime())) return ymd;
-  try {
-    return d.toLocaleDateString("id-ID", {
-      weekday: "long",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return fmtTanggalPendek(ymd);
-  }
-}
-
-function fmtTanggalWaktu(ts: string | null | undefined): string {
-  if (!ts) return "-";
-  try {
-    return new Date(ts).toLocaleDateString("id-ID", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "-";
-  }
-}
+import { TabunganBookPanel } from "@/components/tabungan/TabunganBookPanel";
+import { TabunganDetailDialog } from "@/components/tabungan/TabunganDetailDialog";
+import { TabunganFormSheet } from "@/components/tabungan/TabunganFormSheet";
+import { TabunganPrintReport } from "@/components/tabungan/TabunganPrintReport";
+import {
+  TabunganSaldoCard,
+  TabunganSidebarSummary,
+} from "@/components/tabungan/TabunganSidebarSummary";
+import {
+  buildPickerRosterByYear,
+  computeFormSaldoInfo,
+  computeTabunganPerBulan,
+  computeTabunganStats,
+  fmtTanggalPendek,
+  hariIni,
+  type SortMode,
+  type StatusFilter,
+  type TabunganFormState,
+} from "@/components/tabungan/tabungan-helpers";
 
 export function TabunganPage() {
   const queryClient = useQueryClient();
-  const { user, angkatanAktif, bisa, butuh } = useAuth();
+  const { user, angkatanAktif, isSimulasi, simulasi, bisa, butuh } = useAuth();
+  const isSimulasiUser = Boolean(isSimulasi && simulasi?.mode === "user");
 
   const canManage = bisa("tabungan");
   const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
   // Non-manager default: hanya milik sendiri; pemegang hak: lihat semua
   const [hanyaSaya, setHanyaSaya] = React.useState<boolean>(() => !canManage);
-  const prevCanManageRef = React.useRef(canManage);
+  const prevScopeRef = React.useRef(`${user?.id ?? 0}:${canManage ? 1 : 0}`);
   React.useEffect(() => {
-    if (prevCanManageRef.current !== canManage) {
-      prevCanManageRef.current = canManage;
+    const nextKey = `${user?.id ?? 0}:${canManage ? 1 : 0}`;
+    if (prevScopeRef.current !== nextKey) {
+      prevScopeRef.current = nextKey;
       setHanyaSaya(!canManage);
+      setOrangFilter("");
     }
-  }, [canManage]);
+  }, [user?.id, canManage]);
 
   // Filters
   const [q, setQ] = React.useState("");
@@ -144,11 +79,8 @@ export function TabunganPage() {
   const [sortBy, setSortBy] = React.useState<SortMode>("nama");
   const [orangFilter, setOrangFilter] = React.useState("");
 
-  // Accordion & per-card day expansion state
+  // Accordion open state
   const [openGrups, setOpenGrups] = React.useState<Set<string>>(
-    () => new Set(),
-  );
-  const [expandedHariGrups, setExpandedHariGrups] = React.useState<Set<string>>(
     () => new Set(),
   );
   const [pendingCekIds, setPendingCekIds] = React.useState<Set<number>>(
@@ -163,8 +95,8 @@ export function TabunganPage() {
   const [editingRow, setEditingRow] = React.useState<TabunganRow | null>(null);
   const [namaLocked, setNamaLocked] = React.useState(false);
   const [namaSearch, setNamaSearch] = React.useState("");
-  const [form, setForm] = React.useState({
-    jenis: "masuk" as TabunganJenis,
+  const [form, setForm] = React.useState<TabunganFormState>({
+    jenis: "masuk",
     nama: "",
     tanggal: hariIni(),
     nominalRaw: "",
@@ -192,12 +124,21 @@ export function TabunganPage() {
   });
 
   const namaSayaQuery = useQuery({
-    queryKey: ["tabungan", "nama-saya", user?.id, angkatanAktif],
+    queryKey: [
+      "tabungan",
+      "nama-saya",
+      user?.id,
+      user?.username,
+      isSimulasiUser ? "sim-user" : "real",
+      angkatanAktif,
+    ],
     queryFn: () =>
       fetchNamaSayaIdentities({
         userId: user!.id,
         userNama: user?.nama,
+        userUsername: user?.username,
         angkatanId: angkatanAktif,
+        isSimulasi: isSimulasiUser,
       }),
     enabled: Boolean(user?.id),
   });
@@ -226,72 +167,20 @@ export function TabunganPage() {
   }, [rowsAll, hanyaSaya, milikSaya]);
 
   // Statistics from active scope (matching tabungan.js)
-  const stats = React.useMemo(() => {
-    const orangSet = new Set(
-      rowsLingkup.map((r) => normNama(r.nama)).filter(Boolean),
-    );
-    const penabung = orangSet.size;
-    const totalSaldo = rowsLingkup.reduce((a, r) => a + nilaiTabungan(r), 0);
-    const totalMasuk = rowsLingkup.reduce(
-      (a, r) => a + (!isTabunganKeluar(r) ? Number(r.nominal) || 0 : 0),
-      0,
-    );
-    const totalKeluar = rowsLingkup.reduce(
-      (a, r) => a + (isTabunganKeluar(r) ? Number(r.nominal) || 0 : 0),
-      0,
-    );
-    const sudah = rowsLingkup.filter((r) => Boolean(r.cek)).length;
-    const belum = rowsLingkup.length - sudah;
-    const pctCek = rowsLingkup.length
-      ? Math.round((sudah / rowsLingkup.length) * 100)
-      : 0;
+  const stats = React.useMemo(
+    () => computeTabunganStats(rowsLingkup),
+    [rowsLingkup],
+  );
 
-    // Period breakdown: hari ini, minggu ini (Senin–Minggu), bulan ini
-    const now = new Date();
-    const p2 = (x: number) => String(x).padStart(2, "0");
-    const keStr = (d: Date) =>
-      `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
-    const mundur = (now.getDay() + 6) % 7;
-    const senin = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - mundur,
-    );
-    const minggu = new Date(
-      senin.getFullYear(),
-      senin.getMonth(),
-      senin.getDate() + 6,
-    );
-    const strSenin = keStr(senin);
-    const strMinggu = keStr(minggu);
-    const strHariIni = keStr(now);
-    const blnIni = strHariIni.slice(0, 7);
+  const perBulan = React.useMemo(
+    () => computeTabunganPerBulan(rowsLingkup),
+    [rowsLingkup],
+  );
 
-    let totalBulan = 0;
-    let totalMinggu = 0;
-    let totalHarian = 0;
-    for (const r of rowsLingkup) {
-      const t = String(r.tanggal || "").slice(0, 10);
-      const val = nilaiTabungan(r);
-      if (t.slice(0, 7) === blnIni) totalBulan += val;
-      if (t >= strSenin && t <= strMinggu) totalMinggu += val;
-      if (t === strHariIni) totalHarian += val;
-    }
-
-    return {
-      penabung,
-      totalSaldo,
-      totalMasuk,
-      totalKeluar,
-      sudah,
-      belum,
-      pctCek,
-      totalBulan,
-      totalMinggu,
-      totalHarian,
-      rataRata: penabung > 0 ? Math.round(totalSaldo / penabung) : 0,
-    };
-  }, [rowsLingkup]);
+  const maxBulanVal = React.useMemo(
+    () => Math.max(...perBulan.map((b) => Math.max(b.masuk, b.keluar)), 1),
+    [perBulan],
+  );
 
   // All grouped persons in active scope (for left roster rail)
   const rosterGrups = React.useMemo(() => {
@@ -321,9 +210,13 @@ export function TabunganPage() {
     }
 
     if (sortBy === "saldo") {
-      list.sort((a, b) => b.total - a.total || a.nama.localeCompare(b.nama, "id"));
+      list.sort(
+        (a, b) => b.total - a.total || a.nama.localeCompare(b.nama, "id"),
+      );
     } else if (sortBy === "belum") {
-      list.sort((a, b) => b.belum - a.belum || a.nama.localeCompare(b.nama, "id"));
+      list.sort(
+        (a, b) => b.belum - a.belum || a.nama.localeCompare(b.nama, "id"),
+      );
     } else {
       list.sort(
         (a, b) =>
@@ -335,73 +228,33 @@ export function TabunganPage() {
     return list;
   }, [rowsLingkup, q, orangFilter, statusFilter, sortBy, milikSaya]);
 
+  // User biasa cuma lihat tabungan sendiri -> otomatis terbuka langsung tanpa perlu klik
+  const autoOpenedScopeRef = React.useRef("");
+  React.useEffect(() => {
+    if (!hanyaSaya) {
+      autoOpenedScopeRef.current = "";
+      return;
+    }
+    if (filteredGrups.length === 0) return;
+    const scopeKey = `${user?.id ?? 0}:${angkatanAktif ?? 0}:self`;
+    if (autoOpenedScopeRef.current === scopeKey) return;
+    autoOpenedScopeRef.current = scopeKey;
+    setOpenGrups((prev) => {
+      const next = new Set(prev);
+      for (const g of filteredGrups) next.add(g.kunci);
+      return next;
+    });
+  }, [hanyaSaya, filteredGrups, user?.id, angkatanAktif]);
+
   const hasFilters = Boolean(
     q.trim() || statusFilter || orangFilter || sortBy !== "nama",
   );
 
   // Member picker roster (active periode years, fallback latest year, grouped by year)
-  const pickerRosterByYear = React.useMemo(() => {
-    const raw = (anggotaQuery.data || []).filter((a) =>
-      Boolean(String(a.nama || "").trim()),
-    );
-    const aktifTahuns = (periodeQuery.data || [])
-      .filter((p) => p.aktif)
-      .map((p) => parseInt(String(p.tahun), 10))
-      .filter(Number.isFinite);
-
-    let scoped = raw;
-    if (aktifTahuns.length > 0) {
-      const cocok = raw.filter((a) =>
-        aktifTahuns.includes(parseInt(String(a.tahun), 10)),
-      );
-      if (cocok.length > 0) scoped = cocok;
-    } else {
-      const thns = [
-        ...new Set(
-          raw.map((a) => parseInt(String(a.tahun), 10)).filter(Number.isFinite),
-        ),
-      ].sort((a, b) => b - a);
-      if (thns.length > 0) {
-        scoped = raw.filter((a) => parseInt(String(a.tahun), 10) === thns[0]);
-      }
-    }
-
-    const seen = new Set<string>();
-    const items: Array<{ nama: string; tahun: number | null }> = [];
-    for (const a of scoped) {
-      const nama = String(a.nama).trim();
-      const t = parseInt(String(a.tahun), 10);
-      const key = `${Number.isFinite(t) ? t : "?"}|${nama.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      items.push({ nama, tahun: Number.isFinite(t) ? t : null });
-    }
-
-    const toks = normNama(namaSearch).split(/\s+/).filter(Boolean);
-    const matched = items.filter((o) => {
-      if (!toks.length) return true;
-      const lower = normNama(o.nama);
-      return toks.every((k) => lower.includes(k));
-    });
-
-    const map = new Map<string, string[]>();
-    for (const o of matched) {
-      const key = o.tahun != null ? String(o.tahun) : "Tanpa tahun";
-      let arr = map.get(key);
-      if (!arr) {
-        arr = [];
-        map.set(key, arr);
-      }
-      arr.push(o.nama);
-    }
-
-    return [...map.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([tahun, names]) => ({
-        tahun,
-        names: names.sort((a, b) => a.localeCompare(b, "id")),
-      }));
-  }, [anggotaQuery.data, periodeQuery.data, namaSearch]);
+  const pickerRosterByYear = React.useMemo(
+    () => buildPickerRosterByYear(anggotaQuery.data, periodeQuery.data, namaSearch),
+    [anggotaQuery.data, periodeQuery.data, namaSearch],
+  );
 
   function resetFilters() {
     setQ("");
@@ -412,15 +265,6 @@ export function TabunganPage() {
 
   function toggleCardOpen(kunci: string) {
     setOpenGrups((prev) => {
-      const next = new Set(prev);
-      if (next.has(kunci)) next.delete(kunci);
-      else next.add(kunci);
-      return next;
-    });
-  }
-
-  function toggleHariExpand(kunci: string) {
-    setExpandedHariGrups((prev) => {
       const next = new Set(prev);
       if (next.has(kunci)) next.delete(kunci);
       else next.add(kunci);
@@ -464,43 +308,10 @@ export function TabunganPage() {
     setFormOpen(true);
   }
 
-  const formSaldoInfo = React.useMemo(() => {
-    const targetKey = normNama(form.nama);
-    const nominal = parseRupiahInput(form.nominalRaw);
-    let saldoTanpaEdit = 0;
-    if (targetKey) {
-      for (const r of rowsAll) {
-        if (editingRow && r.id === editingRow.id) continue;
-        if (normNama(r.nama) === targetKey) {
-          saldoTanpaEdit += nilaiTabungan(r);
-        }
-      }
-    }
-    const delta = form.jenis === "keluar" ? -nominal : nominal;
-    const saldoSetelah = saldoTanpaEdit + delta;
-
-    let saldoAsalSetelah = 0;
-    const asalKey = editingRow ? normNama(editingRow.nama) : "";
-    if (editingRow && asalKey && asalKey !== targetKey) {
-      for (const r of rowsAll) {
-        if (r.id === editingRow.id) continue;
-        if (normNama(r.nama) === asalKey) {
-          saldoAsalSetelah += nilaiTabungan(r);
-        }
-      }
-    }
-
-    const saldoKurang =
-      Boolean(targetKey) && (saldoSetelah < 0 || saldoAsalSetelah < 0);
-
-    return {
-      nominal,
-      saldoTanpaEdit,
-      saldoSetelah,
-      saldoAsalSetelah,
-      saldoKurang,
-    };
-  }, [rowsAll, form.nama, form.nominalRaw, form.jenis, editingRow]);
+  const formSaldoInfo = React.useMemo(
+    () => computeFormSaldoInfo(rowsAll, form, editingRow),
+    [rowsAll, form, editingRow],
+  );
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -684,78 +495,8 @@ export function TabunganPage() {
 
   const showLingkupToggle = !canManage && rowsAll.length > 0;
 
-  const saldoCard = (
-    <div className="osis-saldo-dark p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-      <div className="space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-white/80">
-            <PiggyBank className="h-3.5 w-3.5 text-[var(--yellow)]" />
-            Total Saldo {hanyaSaya ? "Tabunganku" : "Tabungan"}
-          </span>
-          <span
-            className={cn(
-              "tabular rounded-full border-2 border-white px-2.5 py-0.5 text-[10.5px] font-black uppercase tracking-[0.04em]",
-              stats.belum === 0 && rowsLingkup.length > 0
-                ? "bg-[#7ee2a0] text-[#0b3b18]"
-                : "bg-[var(--yellow)] text-[var(--on-yellow)]",
-            )}
-          >
-            {stats.pctCek}% Ceklis
-          </span>
-        </div>
-
-        <div className="tabular text-[clamp(1.7rem,2.6vw,2.3rem)] font-black leading-[1.08] tracking-tight text-[var(--yellow)] break-words pt-1">
-          {formatRupiah(stats.totalSaldo)}
-        </div>
-      </div>
-
-      <div className="space-y-2.5">
-        <div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full border-[1.5px] border-white/35 bg-white/15">
-            <div
-              className="h-full bg-[#4cd97b] transition-all duration-300"
-              style={{ width: `${stats.pctCek}%` }}
-            />
-          </div>
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-bold text-white/80 tabular">
-            <span>
-              {stats.sudah} / {rowsLingkup.length} terverifikasi
-            </span>
-            <span>{stats.belum} belum ceklis</span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-1 border-t-[1.5px] border-dashed border-white/25 pt-2.5 text-xs font-bold">
-          <span className="tabular font-black text-[#7ee2a0]">
-            + {formatRupiah(stats.totalMasuk)}
-          </span>
-          <span className="tabular font-black text-[#ff9d9d]">
-            − {formatRupiah(stats.totalKeluar)}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <div className="space-y-5">
-      <style>{`
-        @media print {
-          body * { visibility: hidden !important; }
-          #tabungan-print-area,
-          #tabungan-print-area * { visibility: visible !important; }
-          #tabungan-print-area {
-            display: block !important;
-            position: absolute !important;
-            inset: 0 !important;
-            width: 100% !important;
-            background: #ffffff !important;
-            color: #111111 !important;
-            padding: 18px !important;
-          }
-        }
-      `}</style>
-
       {/* Hero Banner */}
       <OsisHero
         icon={PiggyBank}
@@ -792,161 +533,40 @@ export function TabunganPage() {
         tab={mobileTab}
         onTabChange={setMobileTab}
       >
-        <aside className="osis-side">
-          {saldoCard}
-
-        <div className="osis-side-stats grid grid-cols-2 gap-2.5">
-          <OsisStatCard
-            label="Jumlah Penabung"
-            icon={Users}
-            tone="blue"
-            value={
-              <>
-                {stats.penabung}{" "}
-                <span className="text-xs font-bold text-[var(--gray)]">
-                  orang
-                </span>
-              </>
+        <TabunganSidebarSummary
+          stats={stats}
+          hanyaSaya={hanyaSaya}
+          rowsLingkupCount={rowsLingkup.length}
+          statusFilter={statusFilter}
+          orangFilter={orangFilter}
+          rosterGrups={rosterGrups}
+          perBulan={perBulan}
+          maxBulanVal={maxBulanVal}
+          milikSaya={milikSaya}
+          onToggleStatusFilter={(next) => {
+            setStatusFilter((prev) => (prev === next ? "" : next));
+            setMobileTab("main");
+          }}
+          onSelectOrang={(kunci) => {
+            const next = orangFilter === kunci ? "" : kunci;
+            setOrangFilter(next);
+            if (next) {
+              setOpenGrups((prev) => new Set(prev).add(next));
             }
-            sub={
-              stats.penabung > 0 ? (
-                <span className="tabular">
-                  Rata-rata {formatRupiah(stats.rataRata)}
-                </span>
-              ) : (
-                "Pengurus aktif"
-              )
-            }
-          />
-
-          <OsisStatCard
-            label="Belum Verifikasi"
-            icon={Clock}
-            tone="red"
-            active={statusFilter === "belum"}
-            onClick={() => {
-              setStatusFilter((prev) => (prev === "belum" ? "" : "belum"));
-              setMobileTab("main");
-            }}
-            value={
-              <>
-                {stats.belum}{" "}
-                <span className="text-xs font-bold text-[var(--gray)]">
-                  baris
-                </span>
-              </>
-            }
-            valueClassName="text-[var(--red)]"
-            sub={
-              stats.belum > 0
-                ? `${100 - stats.pctCek}% menunggu ceklis`
-                : "Semua sudah terverifikasi"
-            }
-          />
-
-          <OsisStatCard
-            label="Total Transaksi"
-            icon={Layers}
-            tone="yellow"
-            value={rowsLingkup.length}
-            sub={
-              <span className="tabular">
-                {stats.sudah} sudah ceklis · {stats.pctCek}%
-              </span>
-            }
-          />
-
-          <OsisStatCard
-            label="Bulan Ini"
-            icon={CheckCircle2}
-            tone="green"
-            surface="mint"
-            active={statusFilter === "lunas"}
-            onClick={() => {
-              setStatusFilter((prev) => (prev === "lunas" ? "" : "lunas"));
-              setMobileTab("main");
-            }}
-            value={formatRupiah(stats.totalBulan)}
-            valueClassName="text-[var(--green)] text-lg sm:text-xl"
-            sub={
-              <span className="tabular">
-                Mgg: {formatRupiah(stats.totalMinggu)} · Hari:{" "}
-                {formatRupiah(stats.totalHarian)}
-              </span>
-            }
-          />
-        </div>
-          <OsisPanel
-            title="Daftar Penabung"
-            subtitle="Ketuk nama untuk fokus riwayat"
-            icon={PiggyBank}
-            iconTone="yellow"
-            action={
-              <Badge variant="secondary" className="tabular">
-                {rosterGrups.length}
-              </Badge>
-            }
-            contentClassName="space-y-1.5"
-          >
-            {rosterGrups.length === 0 ? (
-              <p className="text-xs font-semibold text-[var(--gray)] text-center py-4">
-                Belum ada penabung.
-              </p>
-            ) : (
-              rosterGrups.map((g) => {
-                const active = orangFilter === g.kunci;
-                const lunas = g.belum === 0;
-                return (
-                  <button
-                    key={g.kunci}
-                    type="button"
-                    onClick={() => {
-                      const next = active ? "" : g.kunci;
-                      setOrangFilter(next);
-                      if (next) {
-                        setOpenGrups((prev) => new Set(prev).add(next));
-                      }
-                      setMobileTab("main");
-                    }}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-left transition-all cursor-pointer",
-                      active
-                        ? "border-[var(--bd)] bg-[var(--yellow)]/30 shadow-[2px_2px_0_var(--sh)]"
-                        : "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)]/70",
-                    )}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-black">
-                        {g.nama}
-                        {milikSaya(g.nama) ? " · Saya" : ""}
-                      </div>
-                      <div className="tabular text-[11px] font-semibold text-[var(--gray)]">
-                        {g.rows.length} transaksi
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="tabular text-xs font-black">
-                        {formatRupiah(g.total)}
-                      </div>
-                      <div
-                        className={cn(
-                          "tabular text-[10px] font-extrabold",
-                          lunas ? "text-[var(--green)]" : "text-[var(--red)]",
-                        )}
-                      >
-                        {lunas ? "Lunas ✓" : `${g.belum} blm`}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })
-            )}
-          </OsisPanel>
-        </aside>
+            setMobileTab("main");
+          }}
+        />
 
         {/* Kiri 70%: Buku Tabungan Pengurus */}
         <section className="osis-main">
-          <div className="min-[960px]:hidden">{saldoCard}</div>
+          <div className="min-[960px]:hidden">
+            <TabunganSaldoCard
+              stats={stats}
+              hanyaSaya={hanyaSaya}
+              rowsLingkupCount={rowsLingkup.length}
+            />
+          </div>
+
           {/* Top-Nav Integrated Search & Filter Drawer */}
           <OsisSearchBar
             value={q}
@@ -974,7 +594,10 @@ export function TabunganPage() {
                   <button
                     key={st.key || "all"}
                     type="button"
-                    className={cn("osis-sb-pill", statusFilter === st.key && "on")}
+                    className={cn(
+                      "osis-sb-pill",
+                      statusFilter === st.key && "on",
+                    )}
                     aria-pressed={statusFilter === st.key}
                     onClick={() => setStatusFilter(st.key)}
                   >
@@ -1062,886 +685,63 @@ export function TabunganPage() {
           </div>
 
           {/* Person Cards Panel */}
-          <OsisPanel
-            title="Buku Tabungan Pengurus"
-            subtitle="Ketuk kartu pengurus untuk rincian transaksi per hari & ceklis"
-            icon={PiggyBank}
-            iconTone="yellow"
-            action={
-              canManage ? (
-                <Button
-                  size="sm"
-                  variant="yellow"
-                  onClick={() => openCreateForm()}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Catat
-                </Button>
-              ) : undefined
-            }
-            contentClassName="space-y-3"
-          >
-            {tabunganQuery.isLoading ? (
-              <ListRowsSkeleton rows={6} />
-            ) : tabunganQuery.error ? (
-              <div className="p-8 text-center text-sm font-bold text-[var(--red)]">
-                Gagal memuat tabungan. Cek koneksi internet.
-              </div>
-            ) : rowsAll.length === 0 ? (
-              <div className="py-10 text-center space-y-2.5">
-                <PiggyBank className="mx-auto h-10 w-10 text-[var(--red)] opacity-80" />
-                <div className="text-base font-extrabold">
-                  Belum ada data tabungan
-                </div>
-                <p className="text-xs font-semibold text-[var(--gray)]">
-                  Catat setoran tabungan per pengurus OSIS.
-                </p>
-                {canManage && (
-                  <Button size="sm" onClick={() => openCreateForm()}>
-                    <Plus className="h-3.5 w-3.5" />
-                    Catat Tabungan
-                  </Button>
-                )}
-              </div>
-            ) : filteredGrups.length === 0 ? (
-              <div className="py-10 text-center space-y-2.5">
-                <PiggyBank className="mx-auto h-9 w-9 text-[var(--gray)] opacity-60" />
-                <div className="text-base font-extrabold">
-                  {hanyaSaya && !hasFilters
-                    ? "Belum ada tabungan atas namamu"
-                    : "Tidak ada data yang cocok dengan filter"}
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {hasFilters && (
-                    <Button variant="outline" size="sm" onClick={resetFilters}>
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Reset Filter
-                    </Button>
-                  )}
-                  {showLingkupToggle && hanyaSaya && (
-                    <Button variant="yellow" size="sm" onClick={toggleLingkup}>
-                      <Users className="h-3.5 w-3.5" />
-                      Lihat Tabungan Semua Pengurus
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <>
-                {filteredGrups.map((g) => {
-                  const isOpen = openGrups.has(g.kunci);
-                  const isHariExpanded = expandedHariGrups.has(g.kunci);
-                  const sudahSemua = g.rows.length > 0 && g.belum === 0;
-                  const isMine = milikSaya(g.nama);
-                  const canCollapseDays = g.hariGroups.length > DEFAULT_HARI_LIMIT;
-                  const visibleHari =
-                    !canCollapseDays || isHariExpanded
-                      ? g.hariGroups
-                      : g.hariGroups.slice(0, DEFAULT_HARI_LIMIT);
-
-                  return (
-                    <div
-                      key={g.kunci}
-                      className={cn(
-                        "overflow-hidden rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--paper)] shadow-[3px_3px_0_var(--sh)]",
-                        isMine && "ring-2 ring-[var(--green)]/70",
-                      )}
-                    >
-                      {/* Accordion Header */}
-                      <div
-                        role="button"
-                        tabIndex={0}
-                        aria-expanded={isOpen}
-                        onClick={() => toggleCardOpen(g.kunci)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            toggleCardOpen(g.kunci);
-                          }
-                        }}
-                        className="flex items-center justify-between gap-3 p-3.5 sm:p-4 cursor-pointer transition-colors hover:bg-[var(--paper-2)]/60"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <div
-                            className={cn(
-                              "flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border-2 border-[var(--bd)] shadow-[2px_2px_0_var(--sh)]",
-                              sudahSemua
-                                ? "bg-[var(--tone-green-bg)] text-[var(--tone-green-fg)]"
-                                : "bg-[var(--yellow)] text-[var(--on-yellow)]",
-                            )}
-                          >
-                            <PiggyBank className="h-5 w-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <h3 className="truncate text-sm font-black">
-                                {g.nama}
-                              </h3>
-                              {isMine && (
-                                <Badge
-                                  variant="green"
-                                  className="px-1.5 py-0 text-[9px]"
-                                >
-                                  Saya
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--gray)]">
-                              <span className="tabular">
-                                {g.rows.length} transaksi ·{" "}
-                                {g.hariGroups.length} hari
-                              </span>
-                              <span
-                                className={cn(
-                                  "tabular font-extrabold",
-                                  sudahSemua
-                                    ? "text-[var(--green)]"
-                                    : "text-[var(--red)]",
-                                )}
-                              >
-                                {sudahSemua
-                                  ? "Lunas ceklis ✓"
-                                  : `${g.belum} blm ceklis`}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Badge
-                            variant={g.total >= 0 ? "yellow" : "default"}
-                            className="tabular text-xs font-black px-3 py-1"
-                          >
-                            {formatRupiah(g.total)}
-                            {sudahSemua ? " ✓" : ""}
-                          </Badge>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            title={`Cetak / PDF tabungan ${g.nama}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handlePrintGroup(g);
-                            }}
-                          >
-                            <Printer className="h-4 w-4" />
-                          </Button>
-                          {isOpen ? (
-                            <ChevronUp className="h-4 w-4 text-[var(--gray)]" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4 text-[var(--gray)]" />
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Accordion Body */}
-                      {isOpen && (
-                        <div className="border-t-2 border-[var(--line)] bg-[var(--paper-2)]/40 p-3.5 sm:p-4 space-y-3">
-                          {/* Submeta */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className="tabular text-[10px]"
-                            >
-                              {g.rows.length} transaksi
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              className="tabular text-[10px]"
-                            >
-                              {g.hariGroups.length} hari
-                            </Badge>
-                            <Badge
-                              variant={sudahSemua ? "green" : "default"}
-                              className="tabular text-[10px]"
-                            >
-                              {sudahSemua
-                                ? "Semua sudah ceklis"
-                                : `${g.belum} belum ceklis`}
-                            </Badge>
-                            {canCollapseDays && !isHariExpanded && (
-                              <Badge
-                                variant="secondary"
-                                className="tabular text-[10px]"
-                              >
-                                Menampilkan {visibleHari.length} hari terbaru
-                              </Badge>
-                            )}
-                          </div>
-
-                          {/* Grouped by Date */}
-                          <div className="space-y-2.5">
-                            {visibleHari.map((h) => {
-                              const netPos = h.net >= 0;
-                              return (
-                                <section
-                                  key={h.tanggal}
-                                  className="overflow-hidden rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)]"
-                                >
-                                  <header className="flex items-center justify-between gap-2 border-b-2 border-[var(--line)] bg-[var(--paper-2)]/70 px-3 py-2 text-xs font-black">
-                                    <span className="inline-flex items-center gap-1.5 truncate">
-                                      <CalendarDays className="h-3.5 w-3.5 text-[var(--red)] shrink-0" />
-                                      <span className="truncate">
-                                        {fmtTanggalHari(h.tanggal)}
-                                      </span>
-                                    </span>
-                                    <span className="flex items-center gap-2 shrink-0">
-                                      <span
-                                        className={cn(
-                                          "tabular",
-                                          netPos
-                                            ? "text-[var(--green)]"
-                                            : "text-[var(--red)]",
-                                        )}
-                                      >
-                                        {netPos ? "+" : "−"}{" "}
-                                        {formatRupiah(Math.abs(h.net))}
-                                      </span>
-                                      <Badge
-                                        variant="outline"
-                                        className="tabular px-1.5 py-0 text-[10px]"
-                                      >
-                                        {h.items.length}×
-                                      </Badge>
-                                    </span>
-                                  </header>
-
-                                  <div className="divide-y divide-[var(--line)]">
-                                    {h.items.map((r) => {
-                                      const keluar = isTabunganKeluar(r);
-                                      const canToggle =
-                                        canManage || milikSaya(r.nama);
-                                      const isToggling = pendingCekIds.has(r.id);
-
-                                      return (
-                                        <div
-                                          key={r.id}
-                                          role="button"
-                                          tabIndex={0}
-                                          onClick={() => setDetailRow(r)}
-                                          {...bindContextMenu(() => ({
-                                            title: r.nama,
-                                            subtitle: `${keluar ? "−" : "+"} ${formatRupiah(r.nominal)} · ${fmtTanggalPendek(r.tanggal)}`,
-                                            badge: keluar ? "Tarik" : "Setor",
-                                            items: [
-                                              {
-                                                label: "Lihat Detail",
-                                                icon: Eye,
-                                                tone: "blue",
-                                                onSelect: () => setDetailRow(r),
-                                              },
-                                              {
-                                                label: r.cek
-                                                  ? "Batal Ceklis"
-                                                  : "Tandai Ceklis",
-                                                icon: Check,
-                                                tone: "green",
-                                                hidden: !canToggle,
-                                                disabled: isToggling,
-                                                onSelect: () => handleToggleCek(r),
-                                              },
-                                              {
-                                                label: "Salin Ringkasan",
-                                                icon: Copy,
-                                                onSelect: () =>
-                                                  copyToClipboard(
-                                                    `${r.nama} — ${keluar ? "-" : "+"}${formatRupiah(r.nominal)} (${fmtTanggalPendek(r.tanggal)})`,
-                                                    "Ringkasan tabungan disalin!",
-                                                  ),
-                                              },
-                                              { type: "separator" },
-                                              {
-                                                label: "Edit Transaksi",
-                                                icon: Pencil,
-                                                tone: "yellow",
-                                                hidden: !canManage,
-                                                onSelect: () => openEditForm(r),
-                                              },
-                                              {
-                                                label: "Hapus Transaksi",
-                                                icon: Trash2,
-                                                danger: true,
-                                                hidden: !canManage,
-                                                onSelect: () => setDeleteTarget(r),
-                                              },
-                                            ],
-                                          }))}
-                                          onKeyDown={(e) => {
-                                            if (
-                                              e.key === "Enter" ||
-                                              e.key === " "
-                                            ) {
-                                              e.preventDefault();
-                                              setDetailRow(r);
-                                            }
-                                          }}
-                                          className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-[var(--paper-2)]/50 cursor-pointer"
-                                        >
-                                          <div className="flex items-center gap-2.5 min-w-0">
-                                            <button
-                                              type="button"
-                                              disabled={
-                                                !canToggle || isToggling
-                                              }
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleToggleCek(r);
-                                              }}
-                                              title={
-                                                canToggle
-                                                  ? r.cek
-                                                    ? "Sudah diceklis — klik untuk batalkan"
-                                                    : "Belum diceklis — klik untuk tandai"
-                                                  : r.cek
-                                                    ? "Sudah diceklis"
-                                                    : "Belum diceklis"
-                                              }
-                                              className={cn(
-                                                "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-2 transition-all",
-                                                r.cek
-                                                  ? "border-[var(--green)] bg-[var(--green)] text-white"
-                                                  : "border-[var(--bd)] bg-[var(--surface)] text-[var(--gray)]",
-                                                canToggle
-                                                  ? "cursor-pointer hover:scale-105"
-                                                  : "cursor-default opacity-75",
-                                              )}
-                                            >
-                                              {isToggling ? (
-                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                              ) : r.cek ? (
-                                                <Check className="h-4 w-4" />
-                                              ) : (
-                                                <Minus className="h-3.5 w-3.5" />
-                                              )}
-                                            </button>
-
-                                            <div className="min-w-0">
-                                              <div className="flex flex-wrap items-center gap-2">
-                                                <span
-                                                  className={cn(
-                                                    "tabular text-sm font-black",
-                                                    keluar
-                                                      ? "text-[var(--red)]"
-                                                      : "text-[var(--green)]",
-                                                  )}
-                                                >
-                                                  {keluar ? "−" : "+"}{" "}
-                                                  {formatRupiah(r.nominal)}
-                                                </span>
-                                                <span className="text-xs font-semibold text-[var(--gray)]">
-                                                  Saldo:{" "}
-                                                  <b className="tabular text-[var(--ink)]">
-                                                    {formatRupiah(r._total)}
-                                                  </b>
-                                                </span>
-                                              </div>
-                                              {r.pengunggah && (
-                                                <div className="text-[11px] font-semibold text-[var(--gray)]">
-                                                  oleh {r.pengunggah}
-                                                </div>
-                                              )}
-                                            </div>
-                                          </div>
-
-                                          {canManage && (
-                                            <div
-                                              className="flex items-center gap-1 shrink-0"
-                                              onClick={(e) =>
-                                                e.stopPropagation()
-                                              }
-                                            >
-                                              <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                title="Edit"
-                                                onClick={() => openEditForm(r)}
-                                              >
-                                                <Pencil className="h-3.5 w-3.5" />
-                                              </Button>
-                                              <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                title="Hapus"
-                                                className="text-[var(--red)] hover:text-[var(--red)]"
-                                                onClick={() =>
-                                                  setDeleteTarget(r)
-                                                }
-                                              >
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                              </Button>
-                                            </div>
-                                          )}
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                </section>
-                              );
-                            })}
-                          </div>
-
-                          {/* Card Footer Actions */}
-                          {(canManage || isMine || canCollapseDays) && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {canManage && (
-                                  <Button
-                                    type="button"
-                                    variant="yellow"
-                                    size="sm"
-                                    onClick={() => openCreateForm(g.nama)}
-                                  >
-                                    <Plus className="h-3.5 w-3.5" />
-                                    Setor
-                                  </Button>
-                                )}
-                                {canCollapseDays && (
-                                  <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => toggleHariExpand(g.kunci)}
-                                  >
-                                    {isHariExpanded
-                                      ? `Ringkas (${DEFAULT_HARI_LIMIT} hari)`
-                                      : `Lihat semua (${g.hariGroups.length} hari)`}
-                                  </Button>
-                                )}
-                              </div>
-
-                              {isMine && (
-                                <Badge variant="green">
-                                  <UserCheck className="h-3 w-3" />
-                                  Milik sendiri
-                                </Badge>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-
-                {showLingkupToggle && (
-                  <div className="flex justify-center pt-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={toggleLingkup}
-                    >
-                      {hanyaSaya ? (
-                        <>
-                          <Users className="h-4 w-4" />
-                          <span>Lihat tabungan semua pengurus</span>
-                        </>
-                      ) : (
-                        <>
-                          <UserCheck className="h-4 w-4" />
-                          <span>Kembali ke tabunganku</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </OsisPanel>
+          <TabunganBookPanel
+            isLoading={tabunganQuery.isLoading}
+            hasError={Boolean(tabunganQuery.error)}
+            rowsAllCount={rowsAll.length}
+            filteredGrups={filteredGrups}
+            hanyaSaya={hanyaSaya}
+            hasFilters={hasFilters}
+            showLingkupToggle={showLingkupToggle}
+            canManage={canManage}
+            openGrups={openGrups}
+            pendingCekIds={pendingCekIds}
+            milikSaya={milikSaya}
+            onResetFilters={resetFilters}
+            onToggleLingkup={toggleLingkup}
+            onToggleCardOpen={toggleCardOpen}
+            onPrintGroup={handlePrintGroup}
+            onSelectDetail={setDetailRow}
+            onToggleCek={handleToggleCek}
+            onOpenCreate={openCreateForm}
+            onOpenEdit={openEditForm}
+            onRequestDelete={setDeleteTarget}
+          />
         </section>
       </OsisWorkspace>
 
       {/* Transaction Detail Modal */}
-      <OsisDetailDialog
-        open={Boolean(detailRow)}
-        onOpenChange={(o) => !o && setDetailRow(null)}
-        title="Detail Tabungan"
-        subtitle={
-          detailRow
-            ? `${detailRow.nama} · ${fmtTanggalPendek(detailRow.tanggal)}`
-            : undefined
-        }
-        icon={PiggyBank}
-        iconTone={
-          detailRow && isTabunganKeluar(detailRow) ? "red" : "green"
-        }
-        size="sm"
-        footer={
-          detailRow
-            ? (() => {
-                const canToggle = canManage || milikSaya(detailRow.nama);
-                return (
-                  <>
-                    {canToggle && (
-                      <Button
-                        size="sm"
-                        variant={detailRow.cek ? "outline" : "yellow"}
-                        disabled={pendingCekIds.has(detailRow.id)}
-                        onClick={() => handleToggleCek(detailRow)}
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        {detailRow.cek ? "Batal Ceklis" : "Ceklis"}
-                      </Button>
-                    )}
-                    {canManage && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="yellow"
-                          onClick={() => openEditForm(detailRow)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => setDeleteTarget(detailRow)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Hapus
-                        </Button>
-                      </>
-                    )}
-                  </>
-                );
-              })()
-            : undefined
-        }
-      >
-        {detailRow && (() => {
-          const keluar = isTabunganKeluar(detailRow);
-          return (
-            <>
-              <OsisDetailHero
-                tone={keluar ? "keluar" : "masuk"}
-                chips={
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant={keluar ? "default" : "green"}>
-                      {keluar ? "Penarikan" : "Setoran"}
-                    </Badge>
-                    <Badge variant={detailRow.cek ? "green" : "yellow"}>
-                      {detailRow.cek ? "Sudah diceklis ✓" : "Belum diceklis"}
-                    </Badge>
-                  </div>
-                }
-                title={detailRow.nama}
-                subtitle={fmtTanggalPendek(detailRow.tanggal)}
-              >
-                  <div
-                    className={cn(
-                      "tabular text-2xl font-black tracking-tight pt-0.5",
-                      keluar
-                        ? "text-[var(--tone-red-fg)]"
-                        : "text-[var(--tone-green-fg)]",
-                    )}
-                  >
-                    {keluar ? "−" : "+"} {formatRupiah(detailRow.nominal)}
-                  </div>
-                </OsisDetailHero>
-
-                <div className="grid grid-cols-2 gap-2.5">
-                  <OsisKvTile
-                    icon={CalendarDays}
-                    tone="blue"
-                    label="Tanggal"
-                    value={fmtTanggalPendek(detailRow.tanggal)}
-                  />
-                  <OsisKvTile
-                    icon={PiggyBank}
-                    tone="yellow"
-                    label="Saldo Jalan"
-                    value={
-                      <span className="tabular">
-                        {formatRupiah(detailRow._total)}
-                      </span>
-                    }
-                  />
-                  <OsisKvTile
-                    icon={Clock}
-                    tone="green"
-                    label="Dibuat"
-                    value={fmtTanggalWaktu(detailRow.created_at)}
-                  />
-                  <OsisKvTile
-                    icon={UserCheck}
-                    tone="purple"
-                    label="Diupload Oleh"
-                    value={detailRow.pengunggah || "-"}
-                  />
-                </div>
-              </>
-            );
-          })()}
-      </OsisDetailDialog>
+      <TabunganDetailDialog
+        detailRow={detailRow}
+        canManage={canManage}
+        pendingCekIds={pendingCekIds}
+        milikSaya={milikSaya}
+        onClose={() => setDetailRow(null)}
+        onToggleCek={handleToggleCek}
+        onEdit={openEditForm}
+        onRequestDelete={setDeleteTarget}
+      />
 
       {/* Add / Edit Form Bottom Sheet */}
-      <OsisSheet
+      <TabunganFormSheet
         open={formOpen}
-        onOpenChange={(o) => {
-          if (!o) {
-            setFormOpen(false);
-            setEditingRow(null);
-          }
+        editingRow={editingRow}
+        form={form}
+        setForm={setForm}
+        namaLocked={namaLocked}
+        onUnlockNama={() => setNamaLocked(false)}
+        namaSearch={namaSearch}
+        onNamaSearchChange={setNamaSearch}
+        anggotaLoading={anggotaQuery.isLoading}
+        pickerRosterByYear={pickerRosterByYear}
+        formSaldoInfo={formSaldoInfo}
+        isSaving={saveMutation.isPending}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingRow(null);
         }}
-        title={editingRow ? "Edit Transaksi Tabungan" : "Tambah Transaksi Tabungan"}
-        subtitle="Pilih jenis setoran atau penarikan dan nama pengurus dari daftar anggota."
-        icon={PiggyBank}
-        iconTone={form.jenis === "keluar" ? "red" : "green"}
-        footer={
-          <>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setFormOpen(false);
-                setEditingRow(null);
-              }}
-              disabled={saveMutation.isPending}
-            >
-              Batal
-            </Button>
-            <Button
-              type="submit"
-              form="tabungan-form"
-              disabled={saveMutation.isPending || formSaldoInfo.saldoKurang}
-            >
-              {saveMutation.isPending && (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              )}
-              <span>
-                {editingRow
-                  ? "Simpan Perubahan"
-                  : form.jenis === "keluar"
-                    ? "Simpan Penarikan"
-                    : "Simpan Setoran"}
-              </span>
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="tabungan-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            saveMutation.mutate();
-          }}
-          className="space-y-4"
-        >
-          {/* Jenis Toggle */}
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() => setForm((p) => ({ ...p, jenis: "masuk" }))}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-[14px] border-[2.5px] py-2.5 text-sm font-black transition-all cursor-pointer",
-                form.jenis === "masuk"
-                  ? "border-[var(--bd)] bg-[var(--green)] text-white shadow-[3px_3px_0_var(--sh)]"
-                  : "border-[var(--line)] bg-[var(--paper-2)] text-[var(--gray)] hover:border-[var(--bd)]",
-              )}
-            >
-              <ArrowDownLeft className="h-4 w-4" />
-              Setoran (+)
-            </button>
-            <button
-              type="button"
-              onClick={() => setForm((p) => ({ ...p, jenis: "keluar" }))}
-              className={cn(
-                "flex items-center justify-center gap-2 rounded-[14px] border-[2.5px] py-2.5 text-sm font-black transition-all cursor-pointer",
-                form.jenis === "keluar"
-                  ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[3px_3px_0_var(--sh)]"
-                  : "border-[var(--line)] bg-[var(--paper-2)] text-[var(--gray)] hover:border-[var(--bd)]",
-              )}
-            >
-              <ArrowUpRight className="h-4 w-4" />
-              Penarikan (−)
-            </button>
-          </div>
-
-          {/* Searchable Member Picker */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>Nama Penabung *</Label>
-              {namaLocked && !editingRow && (
-                <button
-                  type="button"
-                  onClick={() => setNamaLocked(false)}
-                  className="text-xs font-bold text-[var(--red)] hover:underline cursor-pointer"
-                >
-                  Ganti penabung
-                </button>
-              )}
-            </div>
-
-            <div
-              className={cn(
-                "flex items-center justify-between gap-2 rounded-[14px] border-2 px-3 py-2 text-xs font-extrabold",
-                form.nama
-                  ? "border-[var(--bd)] bg-[var(--yellow)]/25"
-                  : "border-dashed border-[var(--bd)] bg-[var(--paper-2)]/60 text-[var(--gray)]",
-              )}
-            >
-              <span className="truncate">
-                {form.nama || "Belum dipilih — ketuk nama di bawah"}
-              </span>
-              {form.nama && (
-                <Badge variant="dark" className="text-[10px]">
-                  Terpilih
-                </Badge>
-              )}
-            </div>
-
-            {!namaLocked && (
-              <div className="space-y-1.5">
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--gray)]" />
-                  <Input
-                    value={namaSearch}
-                    onChange={(e) => setNamaSearch(e.target.value)}
-                    placeholder="Cari nama dari daftar anggota..."
-                    className="h-9 pl-8 text-xs"
-                  />
-                </div>
-
-                <div className="max-h-44 overflow-y-auto rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)]">
-                  {anggotaQuery.isLoading ? (
-                    <div className="p-4 text-center text-xs font-semibold text-[var(--gray)]">
-                      Memuat daftar anggota...
-                    </div>
-                  ) : pickerRosterByYear.length === 0 ? (
-                    <div className="p-4 text-center text-xs font-semibold text-[var(--gray)]">
-                      Tidak ada nama yang cocok.
-                    </div>
-                  ) : (
-                    pickerRosterByYear.map((group) => (
-                      <div key={group.tahun}>
-                        <div className="sticky top-0 flex items-center justify-between border-y border-[var(--line)] bg-[var(--paper-2)] px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[var(--gray)] first:border-t-0">
-                          <span>Periode {group.tahun}</span>
-                          <span>{group.names.length}</span>
-                        </div>
-                        <div className="divide-y divide-[var(--line)]">
-                          {group.names.map((n) => {
-                            const selected =
-                              normNama(n) === normNama(form.nama);
-                            return (
-                              <button
-                                key={`${group.tahun}-${n}`}
-                                type="button"
-                                onClick={() =>
-                                  setForm((p) => ({ ...p, nama: n }))
-                                }
-                                className={cn(
-                                  "flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold transition-colors cursor-pointer",
-                                  selected
-                                    ? "bg-[var(--yellow)]/35 font-black"
-                                    : "hover:bg-[var(--paper-2)]/70",
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[var(--bd)]",
-                                    selected
-                                      ? "bg-[var(--ink)] text-[var(--paper)]"
-                                      : "bg-transparent",
-                                  )}
-                                >
-                                  {selected && (
-                                    <Check className="h-2.5 w-2.5" />
-                                  )}
-                                </span>
-                                <span className="truncate">{n}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Tanggal & Nominal */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="tabTanggal">Tanggal *</Label>
-              <OsisDatePicker
-                id="tabTanggal"
-                type="date"
-                required
-                value={form.tanggal}
-                onChange={(v) =>
-                  setForm((p) => ({ ...p, tanggal: v }))
-                }
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="tabNominal">Nominal (Rp) *</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-black text-[var(--gray)]">
-                  Rp
-                </span>
-                <Input
-                  id="tabNominal"
-                  inputMode="numeric"
-                  required
-                  placeholder="0"
-                  value={form.nominalRaw}
-                  onChange={(e) =>
-                    setForm((p) => ({
-                      ...p,
-                      nominalRaw: formatRupiahInput(e.target.value),
-                    }))
-                  }
-                  className="pl-9 font-black tabular"
-                />
-              </div>
-            </div>
-          </div>
-
-          {form.nama.trim() && (
-            <div
-              className={cn(
-                "rounded-[14px] border-2 px-3 py-2.5 text-xs font-bold space-y-1",
-                formSaldoInfo.saldoKurang
-                  ? "border-[var(--bd)] bg-[var(--tone-red-bg)] text-[var(--tone-red-fg)]"
-                  : "border-dashed border-[var(--bd)] bg-[var(--paper-2)]/70 text-[var(--ink)]",
-              )}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  Saldo tersedia {form.nama.trim()}:{" "}
-                  <b className="tabular">
-                    {formatRupiah(formSaldoInfo.saldoTanpaEdit)}
-                  </b>
-                </span>
-                {formSaldoInfo.nominal > 0 && (
-                  <span className="tabular font-black">
-                    Sesudah: {formatRupiah(formSaldoInfo.saldoSetelah)}
-                  </span>
-                )}
-              </div>
-              {formSaldoInfo.saldoSetelah < 0 && (
-                <p className="text-[11px] font-extrabold">
-                  Penarikan melebihi saldo tersedia — saldo tabungan tidak boleh
-                  minus.
-                </p>
-              )}
-              {formSaldoInfo.saldoAsalSetelah < 0 && (
-                <p className="text-[11px] font-extrabold">
-                  Memindahkan setoran ini membuat saldo {editingRow?.nama}{" "}
-                  menjadi minus ({formatRupiah(formSaldoInfo.saldoAsalSetelah)}
-                  ).
-                </p>
-              )}
-            </div>
-          )}
-        </form>
-      </OsisSheet>
+        onSubmit={() => saveMutation.mutate()}
+      />
 
       {/* Delete Confirmation */}
       <ConfirmDialog
@@ -1961,156 +761,7 @@ export function TabunganPage() {
       />
 
       {/* Hidden Printable Per-Person Statement */}
-      <div id="tabungan-print-area" className="hidden">
-        {printGroup && (() => {
-          const masukRows = printGroup.rows.filter((r) => !isTabunganKeluar(r));
-          const keluarRows = printGroup.rows.filter((r) => isTabunganKeluar(r));
-          const masukSum = masukRows.reduce(
-            (a, r) => a + (Number(r.nominal) || 0),
-            0,
-          );
-          const keluarSum = keluarRows.reduce(
-            (a, r) => a + (Number(r.nominal) || 0),
-            0,
-          );
-          return (
-            <div
-              style={{
-                fontFamily: "Arial, Helvetica, sans-serif",
-                color: "#111",
-                maxWidth: "700px",
-                margin: "0 auto",
-              }}
-            >
-              <div
-                style={{
-                  textAlign: "center",
-                  borderBottom: "3px solid #111",
-                  paddingBottom: "10px",
-                  marginBottom: "14px",
-                }}
-              >
-                <div style={{ fontSize: "18px", fontWeight: 900 }}>
-                  TABUNGAN PENGURUS OSIS
-                </div>
-                <div style={{ fontSize: "12px" }}>
-                  SMK Taruna Harapan 1 Cipatat — {printGroup.nama}
-                </div>
-              </div>
-              <table
-                style={{
-                  fontSize: "13px",
-                  marginBottom: "12px",
-                  width: "100%",
-                }}
-              >
-                <tbody>
-                  <tr>
-                    <td>Total Setoran ({masukRows.length})</td>
-                    <td style={{ textAlign: "right", fontWeight: 700 }}>
-                      {formatRupiah(masukSum)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Total Penarikan ({keluarRows.length})</td>
-                    <td style={{ textAlign: "right", fontWeight: 700 }}>
-                      {formatRupiah(keluarSum)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style={{ fontWeight: 900 }}>Saldo Akhir</td>
-                    <td style={{ textAlign: "right", fontWeight: 900 }}>
-                      {formatRupiah(printGroup.total)}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td>Verifikasi Ceklis</td>
-                    <td style={{ textAlign: "right" }}>
-                      {printGroup.sudah}/{printGroup.rows.length} sudah diceklis
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-              <table
-                style={{
-                  width: "100%",
-                  fontSize: "12px",
-                  borderCollapse: "collapse",
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th style={{ border: "1px solid #333", padding: "6px" }}>
-                      No
-                    </th>
-                    <th style={{ border: "1px solid #333", padding: "6px" }}>
-                      Ceklis
-                    </th>
-                    <th style={{ border: "1px solid #333", padding: "6px" }}>
-                      Tanggal
-                    </th>
-                    <th style={{ border: "1px solid #333", padding: "6px", textAlign: "right" }}>
-                      Setoran
-                    </th>
-                    <th style={{ border: "1px solid #333", padding: "6px", textAlign: "right" }}>
-                      Penarikan
-                    </th>
-                    <th style={{ border: "1px solid #333", padding: "6px", textAlign: "right" }}>
-                      Saldo Jalan
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {printGroup.rows.map((r, i) => (
-                    <tr key={r.id}>
-                      <td style={{ border: "1px solid #333", padding: "6px" }}>
-                        {i + 1}
-                      </td>
-                      <td style={{ border: "1px solid #333", padding: "6px" }}>
-                        {r.cek ? "Sudah" : "Belum"}
-                      </td>
-                      <td style={{ border: "1px solid #333", padding: "6px" }}>
-                        {fmtTanggalPendek(r.tanggal)}
-                      </td>
-                      <td
-                        style={{
-                          border: "1px solid #333",
-                          padding: "6px",
-                          textAlign: "right",
-                        }}
-                      >
-                        {isTabunganKeluar(r) ? "-" : formatRupiah(r.nominal)}
-                      </td>
-                      <td
-                        style={{
-                          border: "1px solid #333",
-                          padding: "6px",
-                          textAlign: "right",
-                        }}
-                      >
-                        {isTabunganKeluar(r) ? formatRupiah(r.nominal) : "-"}
-                      </td>
-                      <td
-                        style={{
-                          border: "1px solid #333",
-                          padding: "6px",
-                          textAlign: "right",
-                        }}
-                      >
-                        {formatRupiah(r._total)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p style={{ fontSize: "11px", color: "#555", marginTop: "12px" }}>
-                Dicetak {new Date().toLocaleString("id-ID")} dari Portal
-                Internal OSIS Tarpan One.
-              </p>
-            </div>
-          );
-        })()}
-      </div>
+      <TabunganPrintReport printGroup={printGroup} />
     </div>
   );
 }

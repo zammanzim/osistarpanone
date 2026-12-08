@@ -1,6 +1,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { Info, X, type LucideIcon } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -145,17 +146,19 @@ export function OsisDetailDialog({
   // Body scroll lock aman dengan modal/sheet lain
   React.useEffect(() => {
     if (!rendered) return;
-    const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       if (
         !document.querySelector(".osis-sheet.open") &&
         !document.querySelector(".osis-det-modal.open")
       ) {
-        document.body.style.overflow = prev;
+        document.body.style.overflow = "";
       }
     };
   }, [rendered]);
+
+  // Tombol Back HP / browser nutup modal detail kayak Esc
+  useOverlayBackClose(open, () => onOpenChange(false));
 
   // Tutup dengan tombol Escape (hormati overlay yang lebih tinggi: ConfirmDialog, Lightbox, Dropdown, DatePicker)
   React.useEffect(() => {

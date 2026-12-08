@@ -2,6 +2,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { Plus, X, type LucideIcon } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export interface OsisFabAction {
@@ -42,7 +43,9 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
     if (activeItems.length <= 1 && open) setOpen(false);
   }, [activeItems.length, open]);
 
-  // Escape nutup Speed-Dial
+  // Back HP & Escape nutup Speed-Dial
+  useOverlayBackClose(open, () => setOpen(false));
+
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {

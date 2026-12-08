@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router-dom";
 import { FlaskConical, RefreshCw, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePreferences } from "@/contexts/PreferencesContext";
 import { aktivitasCatat, aktivitasHeartbeat } from "@/lib/aktivitas";
 import { findModuleByPath } from "@/lib/menu";
 import { preloadAllActiveRoutesIdle } from "@/lib/route-preload";
@@ -12,31 +13,16 @@ import { Header } from "./Header";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { Sidebar } from "./Sidebar";
 
-const RAIL_STORAGE_KEY = "osis_internal_sidebar_collapsed";
-
 export function AppShell() {
-  const { userAsli, simulasi, isSimulasi, clearSimulasi } = useAuth();
+  const { user, userAsli, simulasi, isSimulasi, clearSimulasi } = useAuth();
+  const { sidebar, setSidebarPrefs } = usePreferences();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [collapsed, setCollapsed] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem(RAIL_STORAGE_KEY) === "1";
-    } catch {
-      return false;
-    }
-  });
+  const collapsed = Boolean(sidebar.collapsed);
 
   const handleToggleCollapse = React.useCallback(() => {
-    setCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem(RAIL_STORAGE_KEY, next ? "1" : "0");
-      } catch {
-        // Abaikan
-      }
-      return next;
-    });
-  }, []);
+    setSidebarPrefs({ collapsed: !collapsed });
+  }, [collapsed, setSidebarPrefs]);
 
   const handleCloseMobile = React.useCallback(() => {
     setMobileOpen(false);
@@ -94,7 +80,7 @@ export function AppShell() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onOpenMobile={() => setMobileOpen(true)} />
-        <main className="osis-app-main mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-3.5 pt-4 pb-36 sm:px-5 sm:pt-5 lg:pb-24">
+        <main className="osis-app-main mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-3.5 pt-4 pb-28 sm:px-5 sm:pt-5 lg:pb-24">
           {/* Banner permanen saat Mode Uji OSIS aktif (Mobile & Desktop) */}
           {isSimulasi && simulasi && (
             <div
@@ -162,7 +148,10 @@ export function AppShell() {
           )}
 
           <React.Suspense fallback={<PageRouteSkeleton />}>
-            <div key={location.pathname} className="osis-view-enter min-w-0">
+            <div
+              key={`${location.pathname}:${user?.id ?? 0}:${isSimulasi ? simulasi?.mode || "sim" : "real"}`}
+              className="osis-view-enter min-w-0"
+            >
               <Outlet />
             </div>
           </React.Suspense>

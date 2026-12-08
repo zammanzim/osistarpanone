@@ -1,0 +1,400 @@
+/* =====================================================================
+   HEADER 1:1 (top-nav, user-chip, visitor-trigger, titik-tiga menu)
+   ===================================================================== */
+.osis-top-ctrl {
+  transition:
+    transform 0.12s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
+}
+.osis-top-ctrl:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4px 4px 0 var(--sh);
+}
+.osis-top-ctrl:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--sh);
+}
+
+.osis-more-btn {
+  transition:
+    transform 0.22s cubic-bezier(0.34, 1.3, 0.64, 1),
+    box-shadow 0.12s ease,
+    background-color 0.12s ease;
+}
+.osis-more-btn:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4px 4px 0 var(--sh);
+}
+.osis-more-btn.active {
+  transform: rotate(90deg);
+}
+.osis-more-btn.active:hover {
+  transform: rotate(90deg) translate(-1px, 1px);
+}
+
+.osis-more-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 278px;
+  max-width: calc(100vw - 20px);
+  background: var(--surface);
+  border: 2.5px solid var(--bd);
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 var(--sh);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 95;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-10px) scale(0.95);
+  transform-origin: top right;
+  pointer-events: none;
+  will-change: opacity, transform;
+  transition:
+    opacity 0.16s ease-in,
+    transform 0.16s ease-in,
+    visibility 0s linear 0.16s;
+}
+.osis-more-menu::before {
+  content: "";
+  display: block;
+  height: 5px;
+  width: 100%;
+  flex-shrink: 0;
+  border-bottom: 2px solid var(--bd);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--red) 0 10px,
+    var(--inv-bg) 10px 20px,
+    var(--yellow) 20px 30px,
+    var(--inv-bg) 30px 40px
+  );
+}
+.osis-more-menu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  transition:
+    opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s;
+}
+.osis-more-menu .osis-more-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.osis-more-menu.open .osis-more-item {
+  opacity: 1;
+  transform: none;
+}
+.osis-more-menu.open .osis-more-item:hover {
+  transition-delay: 0s !important;
+}
+
+/* 1. Header Angkatan */
+.osis-more-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 12px 12px;
+  background: var(--paper);
+  border-bottom: 2px dashed var(--line);
+}
+.osis-more-sec-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.64rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--gray);
+}
+.osis-more-lock-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: var(--paper-2);
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--gray);
+}
+.osis-more-ang-locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  border: 2px solid var(--bd);
+  background: var(--surface);
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--sh);
+}
+
+/* 2. Quick Tiles (Mobile: Beranda & Visitor) */
+.osis-more-quick {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 10px 4px;
+}
+.osis-more-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--bd);
+  background: var(--paper);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 var(--sh);
+}
+.osis-more-tile:hover {
+  background: var(--paper-2);
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 var(--sh);
+}
+.osis-more-tile-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.osis-more-tile-num {
+  font-size: 0.92rem;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1;
+}
+.osis-more-tile-title {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.osis-more-tile-sub {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--gray);
+  line-height: 1.2;
+}
+
+/* 3. Preferensi rows */
+.osis-more-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 8px 6px;
+}
+.osis-more-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 12px;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  font-family: inherit;
+  color: var(--ink);
+  text-align: left;
+}
+.osis-more-row:hover {
+  background: var(--paper-2);
+}
+.osis-more-row.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+/* Icon chip */
+.osis-more-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  border: 1.8px solid var(--bd);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--paper-2);
+  color: var(--ink);
+}
+.osis-more-ico.tone-red {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-fg);
+}
+.osis-more-ico.tone-green {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+.osis-more-ico.tone-blue {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+.osis-more-ico.tone-amber {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+}
+.osis-more-ico.tone-purple {
+  background: var(--tone-purple-bg);
+  color: var(--tone-purple-fg);
+}
+.osis-more-ico.tone-muted {
+  background: var(--paper-2);
+  color: var(--gray);
+}
+
+.osis-more-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.osis-more-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.osis-more-sub {
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: var(--gray);
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.osis-more-sub.is-on {
+  color: var(--green);
+  font-weight: 700;
+}
+.osis-more-sub.is-alert {
+  color: var(--red);
+  font-weight: 700;
+}
+
+/* Clean Unwrapped Toggle Switch (tanpa bungkus kapsul ganda) */
+.osis-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.osis-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.osis-switch-track {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid var(--bd);
+  background: var(--paper-2);
+  position: relative;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.osis-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--bd);
+  background: var(--surface);
+  box-shadow: 0 1px 0 var(--sh);
+  transition: transform 0.22s cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+.osis-switch input:checked + .osis-switch-track {
+  background: var(--red);
+}
+.osis-switch input:checked + .osis-switch-track::after {
+  transform: translateX(18px);
+  background: #ffffff;
+}
+.osis-switch input:focus-visible + .osis-switch-track {
+  box-shadow: 0 0 0 2.5px var(--yellow);
+}
+.osis-switch input:disabled + .osis-switch-track {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 4. Footer Keluar */
+.osis-more-foot {
+  padding: 8px;
+  background: var(--paper);
+  border-top: 2px dashed var(--line);
+}
+.osis-more-logout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: left;
+}
+.osis-more-logout .osis-more-title {
+  color: var(--red-dark);
+}
+.osis-more-logout:hover {
+  background: var(--red);
+  border-color: var(--bd);
+  box-shadow: 2.5px 2.5px 0 var(--sh);
+  transform: translate(-1px, -1px) !important;
+}
+.osis-more-logout:hover .osis-more-title,
+.osis-more-logout:hover .osis-more-sub {
+  color: #ffffff;
+}
+.osis-more-logout:hover .osis-more-sub {
+  opacity: 0.88;
+}
+.osis-more-logout:hover .osis-more-ico {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+}

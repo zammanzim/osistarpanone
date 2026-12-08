@@ -1,0 +1,342 @@
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  /* OSIS TARPAN ONE — Neo-Brutalism Light Tokens */
+  --red: #e11d2e;
+  --red-dark: #b3121f;
+  --red-deep: #7f0d16;
+  --ink: #1a1314;
+  --bd: #1a1314;
+  --sh: #1a1314;
+  --inv-bg: #1a1314;
+  --inv-fg: #ffffff;
+  --on-yellow: #1a1314;
+  --paper: #fffdfa;
+  --paper-2: #f5efea;
+  --yellow: #ffd11a;
+  --green: #1a7f37;
+  --green-bg: #e7f8ec;
+  --surface: #ffffff;
+  --gray: #6f6668;
+  --line: #e8e0da;
+
+  /* Semantic soft tint tokens (Light) */
+  --tone-red-bg: #ffe4e6;
+  --tone-red-fg: #b3121f;
+  --tone-green-bg: #def5e3;
+  --tone-green-fg: #146314;
+  --tone-blue-bg: #dbeafe;
+  --tone-blue-fg: #1d4ed8;
+  --tone-amber-bg: #fef3c7;
+  --tone-amber-fg: #b45309;
+  --tone-purple-bg: #ede9fe;
+  --tone-purple-fg: #6d28d9;
+  --tone-orange-bg: #ffedd6;
+  --tone-orange-fg: #7c2d12;
+
+  /* shadcn/ui semantic mapping */
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--red);
+  --primary-foreground: #ffffff;
+  --secondary: var(--paper-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--paper-2);
+  --muted-foreground: var(--gray);
+  --accent: var(--yellow);
+  --accent-foreground: var(--on-yellow);
+  --destructive: var(--red-dark);
+  --destructive-foreground: #ffffff;
+  --border: var(--bd);
+  --input: var(--bd);
+  --ring: var(--red);
+
+  --radius: 22px;
+  --shadow-hard: 5px 5px 0 var(--sh);
+  --shadow-hard-sm: 3px 3px 0 var(--sh);
+  --shadow-hard-lg: 7px 7px 0 var(--sh);
+
+  /* Ambient glow kanvas (Light) */
+  --glow-1: rgba(255, 209, 26, 0.24);
+  --glow-2: rgba(225, 29, 46, 0.11);
+  --glow-3: rgba(255, 180, 60, 0.1);
+}
+
+html[data-theme="dark"],
+.dark {
+  color-scheme: dark;
+  --red: #f03042;
+  --red-dark: #ff6e7c;
+  --red-deep: #b81526;
+  --ink: #f4efe9;
+  --bd: #4a444d;
+  --sh: #050406;
+  --inv-bg: #0b0a0c;
+  --inv-fg: #f4efe9;
+  --on-yellow: #171213;
+  --paper: #111012;
+  --paper-2: #252227;
+  --yellow: #ffd11a;
+  --green: #38d97c;
+  --green-bg: #122d1f;
+  --surface: #1b191d;
+  --gray: #a59d99;
+  --line: #302c33;
+
+  /* Semantic soft tint tokens (Dark — Warm Charcoal Neo-Brutalism) */
+  --tone-red-bg: #34161e;
+  --tone-red-fg: #ff8c99;
+  --tone-green-bg: #122d1f;
+  --tone-green-fg: #7ce8a8;
+  --tone-blue-bg: #14243d;
+  --tone-blue-fg: #8ab8ff;
+  --tone-amber-bg: #2a2112;
+  --tone-amber-fg: #ffd666;
+  --tone-purple-bg: #261a3b;
+  --tone-purple-fg: #c4a5ff;
+  --tone-orange-bg: #331f12;
+  --tone-orange-fg: #ffaf66;
+
+  /* Ambient glow kanvas (Dark) */
+  --glow-1: rgba(255, 209, 26, 0.14);
+  --glow-2: rgba(240, 48, 66, 0.16);
+  --glow-3: rgba(147, 51, 234, 0.11);
+}
+
+/* =====================================================================
+   PRESET WARNA AKSEN (/tema) — Light & Dark Neo-Brutalism
+   ===================================================================== */
+
+/* Ocean Cobalt */
+html[data-theme-preset="ocean"] {
+  --red: #2563eb;
+  --red-dark: #1d4ed8;
+  --red-deep: #1e3a8a;
+  --yellow: #38bdf8;
+  --on-yellow: #082f49;
+  --glow-1: rgba(56, 189, 248, 0.25);
+  --glow-2: rgba(37, 99, 235, 0.14);
+  --glow-3: rgba(99, 102, 241, 0.11);
+}
+html[data-theme="dark"][data-theme-preset="ocean"],
+.dark[data-theme-preset="ocean"] {
+  --red: #3b82f6;
+  --red-dark: #60a5fa;
+  --red-deep: #1d4ed8;
+  --yellow: #38bdf8;
+  --on-yellow: #082f49;
+  --glow-1: rgba(56, 189, 248, 0.15);
+  --glow-2: rgba(59, 130, 246, 0.18);
+  --glow-3: rgba(99, 102, 241, 0.13);
+}
+
+/* Emerald Forest */
+html[data-theme-preset="emerald"] {
+  --red: #059669;
+  --red-dark: #047857;
+  --red-deep: #065f46;
+  --yellow: #bef264;
+  --on-yellow: #14532d;
+  --glow-1: rgba(190, 242, 100, 0.26);
+  --glow-2: rgba(5, 150, 105, 0.14);
+  --glow-3: rgba(20, 184, 166, 0.11);
+}
+html[data-theme="dark"][data-theme-preset="emerald"],
+.dark[data-theme-preset="emerald"] {
+  --red: #10b981;
+  --red-dark: #34d399;
+  --red-deep: #047857;
+  --yellow: #bef264;
+  --on-yellow: #14532d;
+  --glow-1: rgba(190, 242, 100, 0.13);
+  --glow-2: rgba(16, 185, 129, 0.18);
+  --glow-3: rgba(20, 184, 166, 0.12);
+}
+
+/* Royal Violet */
+html[data-theme-preset="violet"] {
+  --red: #7c3aed;
+  --red-dark: #6d28d9;
+  --red-deep: #4c1d95;
+  --yellow: #ffd11a;
+  --on-yellow: #1a1314;
+  --glow-1: rgba(255, 209, 26, 0.22);
+  --glow-2: rgba(124, 58, 237, 0.15);
+  --glow-3: rgba(236, 72, 153, 0.1);
+}
+html[data-theme="dark"][data-theme-preset="violet"],
+.dark[data-theme-preset="violet"] {
+  --red: #9333ea;
+  --red-dark: #c084fc;
+  --red-deep: #6b21a8;
+  --yellow: #ffd11a;
+  --on-yellow: #171213;
+  --glow-1: rgba(255, 209, 26, 0.13);
+  --glow-2: rgba(147, 51, 234, 0.2);
+  --glow-3: rgba(236, 72, 153, 0.12);
+}
+
+/* Sunset Orange */
+html[data-theme-preset="sunset"] {
+  --red: #ea580c;
+  --red-dark: #c2410c;
+  --red-deep: #7c2d12;
+  --yellow: #fde047;
+  --on-yellow: #1c1411;
+  --glow-1: rgba(253, 224, 71, 0.26);
+  --glow-2: rgba(234, 88, 12, 0.15);
+  --glow-3: rgba(244, 63, 94, 0.1);
+}
+html[data-theme="dark"][data-theme-preset="sunset"],
+.dark[data-theme-preset="sunset"] {
+  --red: #f97316;
+  --red-dark: #fb923c;
+  --red-deep: #c2410c;
+  --yellow: #fde047;
+  --on-yellow: #171213;
+  --glow-1: rgba(253, 224, 71, 0.14);
+  --glow-2: rgba(249, 115, 22, 0.18);
+  --glow-3: rgba(244, 63, 94, 0.12);
+}
+
+/* Sakura Rose */
+html[data-theme-preset="sakura"] {
+  --red: #db2777;
+  --red-dark: #be185d;
+  --red-deep: #831843;
+  --yellow: #fde047;
+  --on-yellow: #1a1314;
+  --glow-1: rgba(244, 114, 182, 0.24);
+  --glow-2: rgba(219, 39, 119, 0.13);
+  --glow-3: rgba(253, 224, 71, 0.14);
+}
+html[data-theme="dark"][data-theme-preset="sakura"],
+.dark[data-theme-preset="sakura"] {
+  --red: #ec4899;
+  --red-dark: #f472b6;
+  --red-deep: #be185d;
+  --yellow: #fde047;
+  --on-yellow: #171213;
+  --glow-1: rgba(244, 114, 182, 0.16);
+  --glow-2: rgba(236, 72, 153, 0.17);
+  --glow-3: rgba(253, 224, 71, 0.11);
+}
+
+/* Monochrome Ink */
+html[data-theme-preset="mono"] {
+  --red: #18181b;
+  --red-dark: #09090b;
+  --red-deep: #09090b;
+  --yellow: #facc15;
+  --on-yellow: #18181b;
+  --glow-1: rgba(24, 24, 27, 0.08);
+  --glow-2: rgba(250, 204, 21, 0.16);
+  --glow-3: rgba(113, 113, 122, 0.08);
+}
+html[data-theme="dark"][data-theme-preset="mono"],
+.dark[data-theme-preset="mono"] {
+  --red: #52525b;
+  --red-dark: #a1a1aa;
+  --red-deep: #27272a;
+  --yellow: #facc15;
+  --on-yellow: #171213;
+  --glow-1: rgba(255, 255, 255, 0.08);
+  --glow-2: rgba(250, 204, 21, 0.11);
+  --glow-3: rgba(161, 161, 170, 0.09);
+}
+
+/* =====================================================================
+   GAYA UI (/tema): Skala Teks, Sudut Kartu, Reduce Motion
+   ===================================================================== */
+html[data-ui-font="sm"] {
+  font-size: 14.5px;
+}
+html[data-ui-font="lg"] {
+  font-size: 17.5px;
+}
+
+html[data-ui-radius="sharp"] {
+  --radius: 8px;
+}
+html[data-ui-radius="sharp"] .osis-hero-surface,
+html[data-ui-radius="sharp"] .osis-saldo-dark,
+html[data-ui-radius="sharp"] [class*="rounded-[22px]"],
+html[data-ui-radius="sharp"] [class*="rounded-[20px]"],
+html[data-ui-radius="sharp"] [class*="rounded-[18px]"] {
+  border-radius: 9px !important;
+}
+html[data-ui-radius="sharp"] [class*="rounded-[16px]"],
+html[data-ui-radius="sharp"] [class*="rounded-[15px]"],
+html[data-ui-radius="sharp"] [class*="rounded-[14px]"] {
+  border-radius: 6px !important;
+}
+
+html[data-ui-radius="round"] {
+  --radius: 28px;
+}
+html[data-ui-radius="round"] .osis-hero-surface,
+html[data-ui-radius="round"] .osis-saldo-dark,
+html[data-ui-radius="round"] [class*="rounded-[22px]"],
+html[data-ui-radius="round"] [class*="rounded-[20px]"],
+html[data-ui-radius="round"] [class*="rounded-[18px]"] {
+  border-radius: 28px !important;
+}
+html[data-ui-radius="round"] [class*="rounded-[16px]"],
+html[data-ui-radius="round"] [class*="rounded-[15px]"],
+html[data-ui-radius="round"] [class*="rounded-[14px]"] {
+  border-radius: 20px !important;
+}
+
+html[data-reduce-motion="1"],
+html[data-reduce-motion="1"] *,
+html[data-reduce-motion="1"] *::before,
+html[data-reduce-motion="1"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@theme inline {
+  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-brand-red: var(--red);
+  --color-brand-red-dark: var(--red-dark);
+  --color-brand-yellow: var(--yellow);
+  --color-brand-green: var(--green);
+  --color-brand-green-bg: var(--green-bg);
+  --color-paper: var(--paper);
+  --color-paper-2: var(--paper-2);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+
+  --radius-bento: 22px;
+  --radius-control: 14px;
+  --shadow-hard: 5px 5px 0 var(--sh);
+  --shadow-hard-sm: 3px 3px 0 var(--sh);
+  --shadow-hard-lg: 7px 7px 0 var(--sh);
+}

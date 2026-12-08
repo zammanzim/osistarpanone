@@ -199,8 +199,8 @@
     }
   }
 
-  // Dipanggil dari dashboard OSIS: judul + isi + url + target.
-  // url: hash-route publik mis. "#/informasi" atau path "polling" / "osis/informasi?id=3".
+  // Dipanggil dari dashboard / situs publik: judul + isi + url + target.
+  // Otomatis mencicil per batch (cursor after_id) agar aman dari limit 50 subrequest Worker.
   async function kirimManual(o) {
     o = o || {};
     var judul = String(o.judul || "").trim().slice(0, 80);
@@ -214,27 +214,68 @@
       token = (s && s.data && s.data.session && s.data.session.access_token) || "";
     } catch {}
     if (!token) throw new Error("Sesi habis — login ulang dulu.");
-    var res = await fetch(PUSH_KIRIM_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-      body: JSON.stringify({
-        judul: judul,
-        isi: isi,
-        url: url,
-        audience: audience,
-        // Halaman broadcast super admin (osis/notifikasi) kirim true;
-        // Worker lalu wajibkan pengirim super admin (403 kalau bukan).
-        only_super: !!(o && o.only_super),
-        modul: o && o.modul ? String(o.modul) : undefined,
-        kalender_id: o && o.kalender_id ? Number(o.kalender_id) : undefined,
-      }),
-    });
-    var body = null;
-    try {
-      body = await res.json();
-    } catch {}
-    if (!res.ok) throw new Error((body && body.error) || ("Gagal kirim (" + res.status + ")"));
-    return body || { ok: true };
+
+    var BATCH_SIZE = 35;
+    var MAX_BATCH = 100;
+    var tag = "tarpan-" + Date.now();
+    var afterId = 0;
+    var total = 0, terkirim = 0, gagal = 0, dibersihkan = 0;
+    var rincian = {};
+
+    for (var batch = 1; batch <= MAX_BATCH; batch++) {
+      var res = await fetch(PUSH_KIRIM_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          judul: judul,
+          isi: isi,
+          url: url,
+          audience: audience,
+          only_super: !!(o && o.only_super),
+          modul: o && o.modul ? String(o.modul) : undefined,
+          kalender_id: o && o.kalender_id ? Number(o.kalender_id) : undefined,
+          after_id: afterId,
+          batch_size: BATCH_SIZE,
+          tag: tag,
+        }),
+      });
+      var body = null;
+      try {
+        body = await res.json();
+      } catch {}
+      if (!res.ok) {
+        var msg = (body && body.error) || ("Gagal kirim (" + res.status + ")");
+        if (total > 0) throw new Error("Terhenti di batch " + batch + " (" + terkirim + "/" + total + " HP terkirim): " + msg);
+        throw new Error(msg);
+      }
+      var b = body || {};
+      total += Number(b.total || 0);
+      terkirim += Number(b.terkirim || 0);
+      gagal += Number(b.gagal || 0);
+      dibersihkan += Number(b.dibersihkan || 0);
+      if (b.rincian && typeof b.rincian === "object") {
+        Object.keys(b.rincian).forEach(function (k) {
+          rincian[k] = (rincian[k] || 0) + Number(b.rincian[k] || 0);
+        });
+      }
+      var sisa = Math.max(0, Number(b.sisa || 0));
+      if (typeof o.onProgress === "function") {
+        try {
+          o.onProgress({
+            batch: batch,
+            terkirim: terkirim,
+            gagal: gagal,
+            diproses: total,
+            perkiraanTotal: total + sisa,
+          });
+        } catch {}
+      }
+      if (b.selesai !== false) break;
+      var nextAfterId = Number(b.next_after_id || 0);
+      if (!isFinite(nextAfterId) || nextAfterId <= afterId) break;
+      afterId = nextAfterId;
+    }
+    return { ok: true, total: total, terkirim: terkirim, gagal: gagal, dibersihkan: dibersihkan, rincian: rincian, selesai: true, tag: tag };
   }
 
   // ---- Tombol lonceng: desktop pill + item titik-tiga (mobile) ----
@@ -618,7 +659,17 @@
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Mengirim...';
       hasil.textContent = "Mengirim ke HP subscriber...";
       try {
-        var r = await kirimManual({ judul: judul, isi: isi, url: urlV, audience: aud });
+        var r = await kirimManual({
+          judul: judul,
+          isi: isi,
+          url: urlV,
+          audience: aud,
+          onProgress: function (p) {
+            if (p.perkiraanTotal > p.diproses || p.batch > 1) {
+              hasil.textContent = "Mengirim batch " + p.batch + " (" + p.diproses + "/" + p.perkiraanTotal + " HP)...";
+            }
+          },
+        });
         var total = Number(r.total || 0);
         hasil.textContent = total
           ? ("Terkirim ke " + (r.terkirim || 0) + " dari " + total + " HP" + (r.gagal ? (" (" + r.gagal + " gagal)") : "") + (r.dibersihkan ? ", " + r.dibersihkan + " basi dibersihkan." : ".") + teksRincian(r.rincian))

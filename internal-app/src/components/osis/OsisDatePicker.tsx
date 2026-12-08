@@ -10,6 +10,7 @@ import {
   Minus,
   Plus,
 } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export type OsisDatePickerType = "date" | "datetime-local" | "time";
@@ -324,6 +325,7 @@ export function OsisDatePicker({
   className,
 }: OsisDatePickerProps) {
   const [open, setOpen] = React.useState(false);
+  useOverlayBackClose(open, () => setOpen(false));
   const [rendered, setRendered] = React.useState(false);
   const [shown, setShown] = React.useState(false);
   const [mode, setMode] = React.useState<"hari" | "bulan" | "tahun" | "jam">(

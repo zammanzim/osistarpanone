@@ -8,6 +8,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
 
 export interface OsisSearchBarProps {
@@ -48,6 +49,13 @@ export function OsisSearchBar({
   const [mobOpen, setMobOpen] = React.useState(false);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+
+  // Back HP: tutup filter panel dulu, lalu tutup bar pencarian mobile
+  useOverlayBackClose(mobOpen, () => {
+    setFilterOpen(false);
+    setMobOpen(false);
+  });
+  useOverlayBackClose(filterOpen, () => setFilterOpen(false));
 
   React.useLayoutEffect(() => {
     if (!mountInHeader) {

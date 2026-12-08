@@ -487,7 +487,11 @@ function endpointPushValid(epUrl) {
   return PUSH_HOST_SUFFIX_BOLEH.some((suf) => h === suf || h.endsWith("." + suf));
 }
 
-async function kirimSatuPush(sub, payloadObj, env) {
+const PUSH_BATCH_DEFAULT = 35;
+const PUSH_BATCH_MAX = 38;
+const PUSH_FETCH_LIMIT = 1000;
+
+async function kirimSatuPush(sub, payloadObj, env, jwtCache) {
   const ep = new URL(sub.endpoint);
   if (!endpointPushValid(ep)) {
     throw new Error("Endpoint push tidak diizinkan.");
@@ -495,7 +499,12 @@ async function kirimSatuPush(sub, payloadObj, env) {
   const asal = ep.origin;
   const payloadBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
   const body = await enkripsiPush(sub.p256dh, sub.auth, payloadBytes);
-  const jwt = await vapidJwt(asal, env);
+  let jwtPromise = jwtCache && jwtCache.get(asal);
+  if (!jwtPromise) {
+    jwtPromise = vapidJwt(asal, env);
+    if (jwtCache) jwtCache.set(asal, jwtPromise);
+  }
+  const jwt = await jwtPromise;
   const res = await fetch(sub.endpoint, {
     method: "POST",
     headers: {
@@ -516,8 +525,10 @@ async function kirimSatuPush(sub, payloadObj, env) {
 async function kirimBatchPush(subs, payload, env) {
   const base = String(env.SUPABASE_URL).replace(/\/$/, "");
   const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
+  const jwtCache = new Map(); // Cache VAPID JWT per origin dalam 1 batch (hemat CPU)
   let terkirim = 0, gagal = 0;
-  const basi = [];
+  const basiIds = [];
+  const basiEp = [];
   const rincian = {};
   function catatRincian(kunci) {
     kunci = String(kunci);
@@ -526,7 +537,7 @@ async function kirimBatchPush(subs, payload, env) {
   const BATCH = 25;
   for (let i = 0; i < subs.length; i += BATCH) {
     const pot = subs.slice(i, i + BATCH);
-    const hasil = await Promise.allSettled(pot.map((s) => kirimSatuPush(s, payload, env)));
+    const hasil = await Promise.allSettled(pot.map((s) => kirimSatuPush(s, payload, env, jwtCache)));
     hasil.forEach((hsl, k) => {
       if (hsl.status === "fulfilled" && hsl.value >= 200 && hsl.value < 300) terkirim++;
       else {
@@ -534,7 +545,12 @@ async function kirimBatchPush(subs, payload, env) {
         let kunci = "ERR_UNKNOWN";
         if (hsl.status === "fulfilled") {
           kunci = String(hsl.value);
-          if (hsl.value === 404 || hsl.value === 410) basi.push(pot[k].endpoint);
+          if (hsl.value === 404 || hsl.value === 410) {
+            const subItem = pot[k];
+            const sid = subItem && Number(subItem.id);
+            if (Number.isFinite(sid) && sid > 0) basiIds.push(sid);
+            else if (subItem && subItem.endpoint) basiEp.push(subItem.endpoint);
+          }
         } else {
           const m = String((hsl.reason && hsl.reason.message) || hsl.reason || "unknown").slice(0, 80);
           kunci = "ERR:" + m;
@@ -543,16 +559,24 @@ async function kirimBatchPush(subs, payload, env) {
       }
     });
   }
-  if (basi.length) {
+  // Bulk delete subscription basi dalam 1 subrequest saja
+  const dibersihkan = basiIds.length + basiEp.length;
+  if (basiIds.length) {
     try {
-      await Promise.allSettled(basi.slice(0, 100).map((ep) =>
+      await fetch(`${base}/rest/v1/push_subscriptions?id=in.(${basiIds.join(",")})`, {
+        method: "DELETE", headers: h,
+      });
+    } catch {}
+  } else if (basiEp.length) {
+    try {
+      await Promise.allSettled(basiEp.slice(0, 5).map((ep) =>
         fetch(`${base}/rest/v1/push_subscriptions?endpoint=eq.${encodeURIComponent(ep)}`, {
           method: "DELETE", headers: h,
         }),
       ));
     } catch {}
   }
-  return { total: subs.length, terkirim, gagal, dibersihkan: basi.length, rincian };
+  return { total: subs.length, terkirim, gagal, dibersihkan, rincian };
 }
 
 async function tanganiPushKirim(req, env) {
@@ -612,22 +636,36 @@ async function tanganiPushKirim(req, env) {
   if (!["publik", "osis", "semua"].includes(aud)) aud = "publik";
   if (!judul || !isi) return jsonResponse({ error: "Judul + isi wajib diisi." }, 400, env, req);
 
+  const rawAfterId = Number(body.after_id || 0);
+  const afterId = Number.isFinite(rawAfterId) && rawAfterId > 0 ? Math.floor(rawAfterId) : 0;
+  const rawBatch = Number(body.batch_size || PUSH_BATCH_DEFAULT);
+  const batchSize = Number.isFinite(rawBatch) && rawBatch > 0
+    ? Math.min(Math.floor(rawBatch), PUSH_BATCH_MAX)
+    : PUSH_BATCH_DEFAULT;
+  const tagPush = String(body.tag || "").trim().slice(0, 64) || ("tarpan-" + Date.now());
+
   let filterAud = "";
   if (aud === "publik") filterAud = "&audience=in.(publik,semua)";
   else if (aud === "osis") filterAud = "&audience=in.(osis,semua)";
-  let subs = [];
+  const filterCursor = afterId > 0 ? `&id=gt.${afterId}` : "";
+  let rawSubs = [];
   try {
-    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,user_key${filterAud}&limit=1000`, { headers: h });
+    const r = await fetch(
+      `${base}/rest/v1/push_subscriptions?select=id,endpoint,p256dh,auth,user_key${filterAud}${filterCursor}&order=id.asc&limit=${PUSH_FETCH_LIMIT}`,
+      { headers: h },
+    );
     if (!r.ok) throw new Error("DB " + r.status);
-    subs = await r.json();
+    rawSubs = await r.json();
+    if (!Array.isArray(rawSubs)) rawSubs = [];
   } catch {
     return jsonResponse({ error: "Gagal ambil daftar subscriber." }, 500, env, req);
   }
 
-  if (kalRow && Array.isArray(subs) && subs.length) {
+  let cocok = rawSubs;
+  if (kalRow && cocok.length) {
     const allowed = await ambilTargetKeysKalender(env, kalRow.angkatan_id, kalRow.sekbid_id);
     if (allowed) {
-      subs = subs.filter((s) => {
+      cocok = cocok.filter((s) => {
         const uk = String((s && s.user_key) || "").trim();
         if (!uk && !kalRow.sekbid_id) return true;
         return allowed.has(uk);
@@ -635,13 +673,46 @@ async function tanganiPushKirim(req, env) {
     }
   }
 
-  if (!Array.isArray(subs) || !subs.length) {
-    return jsonResponse({ ok: true, total: 0, terkirim: 0, gagal: 0, info: "Belum ada HP target yang aktifkan notif." }, 200, env, req);
+  const potongan = cocok.slice(0, batchSize);
+  const adaLagiDiCocok = cocok.length > batchSize;
+  const mungkinAdaHalamanBerikut = rawSubs.length >= PUSH_FETCH_LIMIT;
+  const selesai = !adaLagiDiCocok && !mungkinAdaHalamanBerikut;
+  let nextAfterId = afterId;
+  if (adaLagiDiCocok && potongan.length) {
+    nextAfterId = Number(potongan[potongan.length - 1].id) || afterId;
+  } else if (mungkinAdaHalamanBerikut && rawSubs.length) {
+    nextAfterId = Number(rawSubs[rawSubs.length - 1].id) || afterId;
+  } else if (potongan.length) {
+    nextAfterId = Number(potongan[potongan.length - 1].id) || afterId;
+  }
+  const sisa = Math.max(0, cocok.length - potongan.length);
+
+  if (!potongan.length) {
+    return jsonResponse({
+      ok: true,
+      total: 0,
+      terkirim: 0,
+      gagal: 0,
+      dibersihkan: 0,
+      rincian: {},
+      selesai,
+      next_after_id: nextAfterId,
+      sisa,
+      tag: tagPush,
+      ...(selesai && afterId === 0 ? { info: "Belum ada HP target yang aktifkan notif." } : {}),
+    }, 200, env, req);
   }
 
-  const payload = { judul, isi, url: urlTarget, tag: "tarpan-" + Date.now() };
-  const stat = await kirimBatchPush(subs, payload, env);
-  return jsonResponse({ ok: true, ...stat }, 200, env, req);
+  const payload = { judul, isi, url: urlTarget, tag: tagPush };
+  const stat = await kirimBatchPush(potongan, payload, env);
+  return jsonResponse({
+    ok: true,
+    ...stat,
+    selesai,
+    next_after_id: nextAfterId,
+    sisa,
+    tag: tagPush,
+  }, 200, env, req);
 }
 
 // =========================================================================
@@ -708,7 +779,7 @@ async function jalankanCronKalender(env) {
   let allOsisSubs = [];
   try {
     const rSub = await fetch(
-      `${base}/rest/v1/push_subscriptions?select=endpoint,p256dh,auth,user_key&audience=in.(osis,semua)&limit=1000`,
+      `${base}/rest/v1/push_subscriptions?select=id,endpoint,p256dh,auth,user_key&audience=in.(osis,semua)&order=id.asc&limit=1000`,
       { headers: h }
     );
     if (!rSub.ok) return;
@@ -718,7 +789,12 @@ async function jalankanCronKalender(env) {
   }
   if (!Array.isArray(allOsisSubs) || !allOsisSubs.length) return;
 
+  // Jaga budget subrequest Workers Free (50/invokasi; 3 sudah terpakai di atas)
+  let sisaSub = 44;
+  let sudahKirimDiSiklus = 0;
+
   for (const row of kandidat) {
+    if (sisaSub < 4) break;
     if (angkatanAktifSet && row.angkatan_id && !angkatanAktifSet.has(Number(row.angkatan_id))) {
       continue;
     }
@@ -743,6 +819,22 @@ async function jalankanCronKalender(env) {
 
     if (!jenisKirim) continue;
 
+    const allowed = await ambilTargetKeysKalender(env, row.angkatan_id, row.sekbid_id);
+    sisaSub -= 1;
+    const targetSubs = allowed
+      ? allOsisSubs.filter((s) => {
+          const uk = String((s && s.user_key) || "").trim();
+          if (!uk && !row.sekbid_id) return true;
+          return allowed.has(uk);
+        })
+      : (row.sekbid_id ? [] : allOsisSubs);
+
+    const maksPushJadwal = Math.max(0, sisaSub - 2); // sisakan 1 PATCH + 1 bulk DELETE
+    if (sudahKirimDiSiklus > 0 && targetSubs.length > maksPushJadwal) {
+      // Budget tinggal sedikit — tunda jadwal berikutnya ke siklus cron selanjutnya
+      break;
+    }
+
     // Tandai terkirim lebih dulu untuk mencegah duplikasi
     const patchBody = jenisKirim === "h1"
       ? { notif_h1_at: new Date().toISOString() }
@@ -753,21 +845,26 @@ async function jalankanCronKalender(env) {
         headers: h,
         body: JSON.stringify(patchBody),
       });
+      sisaSub -= 1;
       if (!rp.ok) continue;
     } catch {
       continue;
     }
 
-    const allowed = await ambilTargetKeysKalender(env, row.angkatan_id, row.sekbid_id);
-    const targetSubs = allowed
-      ? allOsisSubs.filter((s) => {
-          const uk = String((s && s.user_key) || "").trim();
-          if (!uk && !row.sekbid_id) return true;
-          return allowed.has(uk);
-        })
-      : (row.sekbid_id ? [] : allOsisSubs);
-
     if (!targetSubs.length) continue;
+
+    const targetKirim = targetSubs.length > maksPushJadwal
+      ? targetSubs.slice(0, maksPushJadwal)
+      : targetSubs;
+    if (targetKirim.length < targetSubs.length) {
+      console.warn(JSON.stringify({
+        event: "cron_kalender_push_truncated",
+        kalender_id: row.id,
+        dikirim: targetKirim.length,
+        total_target: targetSubs.length,
+      }));
+    }
+    if (!targetKirim.length) break;
 
     const jamInfo = row.jam_mulai
       ? `Pukul ${row.jam_mulai}${row.jam_selesai ? "–" + row.jam_selesai : ""} WIB`
@@ -775,11 +872,13 @@ async function jalankanCronKalender(env) {
     const judul = (jenisKirim === "h1" ? `🔔 Besok: ${row.judul}` : `⏰ Hari Ini: ${row.judul}`).slice(0, 80);
     const isi = `${jenisKirim === "h1" ? "Besok · " : ""}${jamInfo}${row.lokasi ? " · 📍 " + row.lokasi : ""}`.slice(0, 180);
 
-    await kirimBatchPush(
-      targetSubs,
+    const stat = await kirimBatchPush(
+      targetKirim,
       { judul, isi, url: `osis/kalender?id=${row.id}`, tag: `tarpan-kal-${row.id}-${jenisKirim}` },
       env
     );
+    sisaSub -= targetKirim.length + (stat.dibersihkan > 0 ? 1 : 0);
+    sudahKirimDiSiklus++;
   }
 }
 

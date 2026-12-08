@@ -122,6 +122,52 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          // Biarkan library QR tetap terisolasi di chunk lazy dinamisnya
+          if (id.includes("/jsqr/") || id.includes("\\jsqr\\")) return "vendor-jsqr";
+          if (
+            id.includes("/qrcode/") ||
+            id.includes("\\qrcode\\") ||
+            id.includes("/dijkstrajs/") ||
+            id.includes("\\dijkstrajs\\") ||
+            id.includes("/encode-utf8/") ||
+            id.includes("\\encode-utf8\\")
+          ) {
+            return "vendor-qrcode";
+          }
+          if (
+            id.includes("/react/") ||
+            id.includes("\\react\\") ||
+            id.includes("/react-dom/") ||
+            id.includes("\\react-dom\\") ||
+            id.includes("/scheduler/") ||
+            id.includes("\\scheduler\\") ||
+            id.includes("/react-router") ||
+            id.includes("\\react-router")
+          ) {
+            return "vendor-react";
+          }
+          if (id.includes("@supabase")) return "vendor-supabase";
+          if (id.includes("@tanstack")) return "vendor-query";
+          if (id.includes("lucide-react")) return "vendor-icons";
+          if (
+            id.includes("@radix-ui") ||
+            id.includes("sonner") ||
+            id.includes("class-variance-authority") ||
+            id.includes("tailwind-merge") ||
+            id.includes("/clsx/") ||
+            id.includes("\\clsx\\")
+          ) {
+            return "vendor-ui";
+          }
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
   },

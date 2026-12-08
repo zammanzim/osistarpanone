@@ -386,6 +386,29 @@ export function AnggotaPage() {
     (jabatanFilter ? 1 : 0) +
     (sortBy !== "nama" ? 1 : 0);
 
+  const periodeSwitcher = (
+    <div className="rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-3.5 shadow-[3.5px_3.5px_0_var(--sh)] space-y-2">
+      <div className="text-[11px] font-black uppercase tracking-wider text-[var(--gray)]">
+        Periode Roster
+      </div>
+      <Select
+        value={String(activeTahun)}
+        onValueChange={(v) => setSelectedTahun(Number(v))}
+      >
+        <SelectTrigger className="h-9 bg-[var(--yellow)] text-[var(--on-yellow)] text-xs font-black">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {tahunList.map((t) => (
+            <SelectItem key={t} value={String(t)}>
+              Periode {t}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* Top-Nav Integrated Search & Filter Drawer */}
@@ -500,30 +523,8 @@ export function AnggotaPage() {
         onTabChange={setMobileTab}
       >
         <aside className="osis-side">
-          {/* Periode Switcher */}
-          <div className="rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-3.5 shadow-[3.5px_3.5px_0_var(--sh)] space-y-2">
-            <div className="text-[11px] font-black uppercase tracking-wider text-[var(--gray)]">
-              Periode Roster
-            </div>
-            <Select
-              value={String(activeTahun)}
-              onValueChange={(v) => {
-                setSelectedTahun(Number(v));
-                setMobileTab("main");
-              }}
-            >
-              <SelectTrigger className="h-9 bg-[var(--yellow)] text-[var(--on-yellow)] text-xs font-black">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {tahunList.map((t) => (
-                  <SelectItem key={t} value={String(t)}>
-                    Periode {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          {/* Periode Switcher (Desktop di sidebar kanan; Mobile dipindah ke tab Daftar Anggota) */}
+          <div className="hidden min-[960px]:block">{periodeSwitcher}</div>
 
           {/* KPI Cards */}
           <div className="osis-side-stats grid grid-cols-3 gap-2.5">
@@ -628,6 +629,9 @@ export function AnggotaPage() {
         </aside>
 
         <section className="osis-main">
+          {/* Periode Switcher khusus mobile di tab pertama (Daftar Anggota) */}
+          <div className="min-[960px]:hidden">{periodeSwitcher}</div>
+
           {/* Toolbar Ringkas: Counter + Mode Tampilan */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--gray)]">

@@ -348,7 +348,16 @@ export function ProfilPage() {
             iconTone="yellow"
             action={<Badge variant={fotoStatus.variant}>{fotoStatus.label}</Badge>}
           >
-            <form onSubmit={handleSaveProfil} className="space-y-5">
+            <form
+              onSubmit={handleSaveProfil}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  e.currentTarget.requestSubmit();
+                }
+              }}
+              className="space-y-5"
+            >
               {isSimulasi && (
                 <div className="flex items-center gap-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs font-bold text-[var(--tone-amber-fg)]">
                   <AlertCircle className="h-4 w-4 shrink-0" />
@@ -542,7 +551,16 @@ export function ProfilPage() {
             icon={AtSign}
             iconTone="red"
           >
-              <form onSubmit={handleSaveUsername} className="flex gap-2">
+              <form
+                onSubmit={handleSaveUsername}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    e.currentTarget.requestSubmit();
+                  }
+                }}
+                className="flex gap-2"
+              >
                 <Input
                   value={username}
                   maxLength={30}
@@ -571,7 +589,16 @@ export function ProfilPage() {
             icon={KeyRound}
             iconTone="ink"
           >
-              <form onSubmit={handleSavePassword} className="space-y-3">
+              <form
+                onSubmit={handleSavePassword}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    e.currentTarget.requestSubmit();
+                  }
+                }}
+                className="space-y-3"
+              >
                 {(
                   [
                     {
