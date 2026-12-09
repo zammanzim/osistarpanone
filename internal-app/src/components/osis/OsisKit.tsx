@@ -448,7 +448,7 @@ export function OsisWorkspace({
         <div
           role="tablist"
           aria-label="Pilih tampilan konten atau ringkasan"
-          className="osis-mob-tabs grid grid-cols-2 gap-1 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)]/95 p-1 shadow-[3.5px_3.5px_0_var(--sh)] backdrop-blur-sm"
+          className="osis-mob-tabs grid grid-cols-2 gap-1 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1 shadow-[3.5px_3.5px_0_var(--sh)]"
         >
           <button
             type="button"

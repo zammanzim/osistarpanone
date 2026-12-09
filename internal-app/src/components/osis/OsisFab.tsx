@@ -1,9 +1,19 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, X, type LucideIcon } from "lucide-react";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
+
+const OVERLAY_OPEN_SEL =
+  '.osis-sheet.open, .osis-det-modal.open, [role="dialog"][data-state="open"], [data-osis-ctx-menu="open"], [data-osis-dd-portal="open"], [data-osis-dp-portal="open"], [data-radix-select-viewport]';
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+  return target.isContentEditable || Boolean(target.closest('[contenteditable="true"]'));
+}
 
 export interface OsisFabAction {
   id?: string;
@@ -26,10 +36,11 @@ interface OsisFabProps {
 /**
  * Smart FAB + Speed-Dial 1:1 (paritas OsisFab di osis-sidebar.js & osis2.css):
  * - 0 aksi -> otomatis sembunyi
- * - 1 aksi -> tombol merah langsung jalan (pill di desktop, bulat 56px di mobile)
- * - >1 aksi -> tombol "Aksi Cepat" + badge angka kuning; diklik mekar Speed-Dial ke atas
+ * - 1 aksi -> tombol utama langsung jalan (Ctrl+Enter langsung eksekusi)
+ * - >1 aksi -> tombol "Aksi Cepat" (Ctrl+Enter buka/tutup, lalu tekan 1-9 pilih aksi)
  */
 export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
+  const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
 
   const activeItems = React.useMemo(() => {
@@ -38,22 +49,82 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
     return [...visible].sort((a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary)));
   }, [actions]);
 
+  const executeAction = React.useCallback(
+    (item: OsisFabAction) => {
+      setOpen(false);
+      if (item.to) {
+        navigate(item.to);
+        return;
+      }
+      if (item.href) {
+        window.open(item.href, "_blank", "noopener,noreferrer");
+        return;
+      }
+      item.onClick?.();
+    },
+    [navigate],
+  );
+
   // Tutup otomatis kalau jumlah aksi turun <= 1
   React.useEffect(() => {
     if (activeItems.length <= 1 && open) setOpen(false);
   }, [activeItems.length, open]);
 
-  // Back HP & Escape nutup Speed-Dial
+  // Back HP nutup Speed-Dial
   useOverlayBackClose(open, () => setOpen(false));
 
+  // Global Ctrl+Enter: eksekusi langsung jika 1 aksi, atau toggle Speed-Dial jika >1 aksi
+  React.useEffect(() => {
+    if (activeItems.length === 0) return;
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key !== "Enter" || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) {
+        return;
+      }
+      if (document.querySelector(OVERLAY_OPEN_SEL)) return;
+      if (isTypingTarget(e.target)) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (activeItems.length === 1) {
+        executeAction(activeItems[0]);
+      } else {
+        setOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, [activeItems, executeAction]);
+
+  // Saat Speed-Dial terbuka: Esc nutup, angka 1-9 pilih aksi sesuai urutan atas->bawah
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.defaultPrevented || e.isComposing) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(false);
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTypingTarget(e.target)) return;
+
+      if (/^[1-9]$/.test(e.key)) {
+        const num = parseInt(e.key, 10);
+        // .osis-fab-menu pakai flex-direction: column-reverse, jadi nomor 1 paling atas = idx terakhir
+        const targetIdx = activeItems.length - num;
+        if (targetIdx >= 0 && targetIdx < activeItems.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          executeAction(activeItems[targetIdx]);
+        }
+      }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, activeItems, executeAction]);
 
   if (activeItems.length === 0) return null;
 
@@ -75,7 +146,7 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
         {item.to ? (
           <Link
             to={item.to}
-            title={item.label}
+            title={`${item.label} (Ctrl+Enter)`}
             aria-label={item.label}
             className="osis-fab-main"
           >
@@ -86,7 +157,7 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
             href={item.href}
             target="_blank"
             rel="noreferrer"
-            title={item.label}
+            title={`${item.label} (Ctrl+Enter)`}
             aria-label={item.label}
             className="osis-fab-main"
           >
@@ -96,7 +167,7 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
           <button
             type="button"
             onClick={item.onClick}
-            title={item.label}
+            title={`${item.label} (Ctrl+Enter)`}
             aria-label={item.label}
             className="osis-fab-main"
           >
@@ -126,6 +197,7 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
           {activeItems.map((it, idx) => {
             const ItemIcon = it.icon;
             const key = it.id || `${it.label}-${idx}`;
+            const shortcutNum = activeItems.length - idx;
             const style: React.CSSProperties = {
               transitionDelay: open ? `${(idx * 0.03).toFixed(2)}s` : "0s",
             };
@@ -136,6 +208,15 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
                   <ItemIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
                 </span>
                 <span className="truncate">{it.label}</span>
+                {shortcutNum <= 9 && (
+                  <kbd
+                    className="osis-fab-kbd"
+                    aria-hidden="true"
+                    title={`Tekan ${shortcutNum}`}
+                  >
+                    {shortcutNum}
+                  </kbd>
+                )}
               </>
             );
 
@@ -190,7 +271,7 @@ export function OsisFab({ actions, multiLabel = "Aksi Cepat" }: OsisFabProps) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          title={mainLabel}
+          title={`${mainLabel} (Ctrl+Enter)`}
           aria-label={mainLabel}
           aria-expanded={open}
           className="osis-fab-main"

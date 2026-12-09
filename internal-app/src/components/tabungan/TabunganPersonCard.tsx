@@ -66,49 +66,42 @@ export function TabunganPersonCard({
   // State animasi buka/tutup halus (mount saat buka, unmount setelah animasi tutup selesai)
   const [mounted, setMounted] = React.useState(isOpen);
   const [expanded, setExpanded] = React.useState(isOpen);
-  const closeTimerRef = React.useRef<number | null>(null);
-  const raf1Ref = React.useRef<number | null>(null);
-  const raf2Ref = React.useRef<number | null>(null);
+  const bodyWrapRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     setShowAllHari(false);
   }, [g.kunci]);
 
+  // 1. Mount saat dibuka, unmount setelah animasi tutup benar-benar selesai
   React.useEffect(() => {
-    const clearTimers = () => {
-      if (closeTimerRef.current !== null) {
-        window.clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
-      }
-      if (raf1Ref.current !== null) {
-        window.cancelAnimationFrame(raf1Ref.current);
-        raf1Ref.current = null;
-      }
-      if (raf2Ref.current !== null) {
-        window.cancelAnimationFrame(raf2Ref.current);
-        raf2Ref.current = null;
-      }
-    };
-
-    clearTimers();
-
     if (isOpen) {
       setMounted(true);
-      raf1Ref.current = window.requestAnimationFrame(() => {
-        raf2Ref.current = window.requestAnimationFrame(() => {
-          setExpanded(true);
-        });
-      });
-    } else {
-      setExpanded(false);
-      closeTimerRef.current = window.setTimeout(() => {
-        closeTimerRef.current = null;
-        setMounted(false);
-      }, 260);
+      return;
     }
-
-    return clearTimers;
+    setExpanded(false);
+    const t = window.setTimeout(() => {
+      setMounted(false);
+    }, 280);
+    return () => window.clearTimeout(t);
   }, [isOpen]);
+
+  // 2. Jalankan animasi masuk HANYA setelah DOM benar-benar ter-mount & layout 0fr ter-flush
+  React.useEffect(() => {
+    if (!mounted || !isOpen) return;
+    let raf2 = 0;
+    const raf1 = window.requestAnimationFrame(() => {
+      if (bodyWrapRef.current) {
+        void bodyWrapRef.current.getBoundingClientRect();
+      }
+      raf2 = window.requestAnimationFrame(() => {
+        setExpanded(true);
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+    };
+  }, [mounted, isOpen]);
 
   const sudahSemua = g.rows.length > 0 && g.belum === 0;
   const canCollapseDays = g.hariGroups.length > DEFAULT_HARI_LIMIT;
@@ -208,6 +201,7 @@ export function TabunganPersonCard({
       {/* Isi Accordion dengan Animasi Buka/Tutup Halus */}
       {mounted && (
         <div
+          ref={bodyWrapRef}
           aria-hidden={!expanded}
           className={cn(
             "grid transition-[grid-template-rows,opacity] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)]",

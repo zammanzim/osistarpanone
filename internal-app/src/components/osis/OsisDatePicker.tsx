@@ -5,10 +5,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
   Clock,
-  Minus,
-  Plus,
 } from "lucide-react";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { cn } from "@/lib/utils";
@@ -186,118 +183,380 @@ function tanggalDalamBatas(
   return true;
 }
 
-interface SpinProps {
+function shiftYearMonth(y: number, m: number, delta: number): { y: number; m: number } {
+  const dt = new Date(y, m + delta, 1, 12, 0, 0);
+  return { y: dt.getFullYear(), m: dt.getMonth() };
+}
+
+interface DayCellItem {
+  y: number;
+  m: number;
+  d: number;
+  luar: boolean;
+  minggu: boolean;
+  valid: boolean;
+}
+
+function buildDayCellsForMonth(
+  viewY: number,
+  viewM: number,
+  min?: string,
+  max?: string,
+): DayCellItem[] {
+  const firstDow = (new Date(viewY, viewM, 1).getDay() + 6) % 7;
+  const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
+  const prevDays = new Date(viewY, viewM, 0).getDate();
+  // Selalu 42 sel (6 baris) agar tinggi bulan kiri, tengah, & kanan seragam saat swipe
+  const total = 42;
+  const cells: DayCellItem[] = [];
+
+  for (let i = 0; i < total; i++) {
+    let cy = viewY;
+    let cm = viewM;
+    let cd = 1;
+    let luar = false;
+    if (i < firstDow) {
+      luar = true;
+      cd = prevDays - firstDow + i + 1;
+      cm = viewM - 1;
+      if (cm < 0) {
+        cm = 11;
+        cy--;
+      }
+    } else if (i >= firstDow + daysInMonth) {
+      luar = true;
+      cd = i - firstDow - daysInMonth + 1;
+      cm = viewM + 1;
+      if (cm > 11) {
+        cm = 0;
+        cy++;
+      }
+    } else {
+      cd = i - firstDow + 1;
+    }
+    cells.push({
+      y: cy,
+      m: cm,
+      d: cd,
+      luar,
+      minggu: i % 7 === 6,
+      valid: tanggalDalamBatas(cy, cm, cd, min, max),
+    });
+  }
+  return cells;
+}
+
+interface WheelProps {
   nilai: number;
   maks: number;
   label: string;
-  inline: boolean;
+  compact: boolean;
   onSet: (n: number) => void;
   onEnterClose: () => void;
 }
 
-function TimeSpin({
+/**
+ * Clock-app style vertical scroll drum picker (Jam 00–23 / Menit 00–59):
+ * - Geser atas-bawah halus (touch inertia, mouse wheel, & mouse drag desktop)
+ * - Looping tak terbatas (tanpa mentok 00 ↔ 23 / 00 ↔ 59) + snap otomatis ke tengah
+ * - Ketuk angka terdekat untuk langsung menggulir ke angka tersebut
+ */
+function TimeWheel({
   nilai,
   maks,
   label,
-  inline,
+  compact,
   onSet,
   onEnterClose,
-}: SpinProps) {
-  const [draft, setDraft] = React.useState(pad2(nilai));
+}: WheelProps) {
+  const count = maks + 1;
+  const cycles = count <= 24 ? 5 : 3;
+  const midCycle = Math.floor(cycles / 2);
+  const totalItems = count * cycles;
+  const itemH = compact ? 28 : 36;
+
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const settleTimerRef = React.useRef<number | null>(null);
+  const progTimerRef = React.useRef<number | null>(null);
+  const lastEmittedRef = React.useRef(nilai);
+  const isProgRef = React.useRef(false);
+  const dragRef = React.useRef<{
+    active: boolean;
+    pointerId: number;
+    startY: number;
+    startTop: number;
+    moved: boolean;
+  }>({ active: false, pointerId: -1, startY: 0, startTop: 0, moved: false });
+  const suppressClickRef = React.useRef(false);
+
+  const [activeIdx, setActiveIdx] = React.useState(midCycle * count + nilai);
+  const [dragging, setDragging] = React.useState(false);
+
+  // Posisikan langsung di siklus tengah saat mount pertama (tanpa loncatan)
+  React.useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const initIdx = midCycle * count + nilai;
+    lastEmittedRef.current = nilai;
+    el.scrollTop = initIdx * itemH;
+    setActiveIdx(initIdx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [count, midCycle, itemH]);
 
   React.useEffect(() => {
-    setDraft(pad2(nilai));
-  }, [nilai]);
+    return () => {
+      if (settleTimerRef.current !== null) {
+        window.clearTimeout(settleTimerRef.current);
+      }
+      if (progTimerRef.current !== null) {
+        window.clearTimeout(progTimerRef.current);
+      }
+    };
+  }, []);
 
-  const commit = (raw: string) => {
-    const n = parseInt(raw, 10);
-    if (Number.isNaN(n)) {
-      setDraft(pad2(nilai));
-      return;
+  // Sinkron saat nilai berubah dari luar (preset jam / tombol Sekarang)
+  React.useEffect(() => {
+    if (nilai === lastEmittedRef.current) return;
+    lastEmittedRef.current = nilai;
+    const el = listRef.current;
+    if (!el) return;
+
+    const curIdx = Math.round(el.scrollTop / itemH);
+    const curVal = ((curIdx % count) + count) % count;
+    let delta = nilai - curVal;
+    if (delta > count / 2) delta -= count;
+    if (delta < -count / 2) delta += count;
+
+    let targetIdx = curIdx + delta;
+    if (targetIdx < count || targetIdx >= totalItems - count) {
+      targetIdx = midCycle * count + nilai;
     }
-    const clamped = Math.max(0, Math.min(maks, n));
-    setDraft(pad2(clamped));
-    onSet(clamped);
+
+    isProgRef.current = true;
+    if (progTimerRef.current !== null) window.clearTimeout(progTimerRef.current);
+    setActiveIdx(targetIdx);
+    el.scrollTo({ top: targetIdx * itemH, behavior: "smooth" });
+    progTimerRef.current = window.setTimeout(() => {
+      progTimerRef.current = null;
+      isProgRef.current = false;
+    }, 320);
+  }, [nilai, count, midCycle, totalItems, itemH]);
+
+  const scheduleSettle = React.useCallback(() => {
+    if (settleTimerRef.current !== null) {
+      window.clearTimeout(settleTimerRef.current);
+    }
+    settleTimerRef.current = window.setTimeout(() => {
+      settleTimerRef.current = null;
+      if (dragRef.current.active) return;
+      const el = listRef.current;
+      if (!el) return;
+
+      const idx = Math.max(
+        0,
+        Math.min(totalItems - 1, Math.round(el.scrollTop / itemH)),
+      );
+      const val = ((idx % count) + count) % count;
+      const centeredIdx = midCycle * count + val;
+
+      isProgRef.current = false;
+
+      if (centeredIdx !== idx) {
+        el.style.scrollSnapType = "none";
+        el.scrollTop = centeredIdx * itemH;
+        setActiveIdx(centeredIdx);
+        requestAnimationFrame(() => {
+          if (listRef.current) listRef.current.style.scrollSnapType = "";
+        });
+      } else {
+        const exactTop = idx * itemH;
+        if (Math.abs(el.scrollTop - exactTop) > 1) {
+          el.scrollTo({ top: exactTop, behavior: "smooth" });
+        }
+      }
+
+      if (val !== lastEmittedRef.current) {
+        lastEmittedRef.current = val;
+        onSet(val);
+      }
+    }, 140);
+  }, [count, midCycle, totalItems, itemH, onSet]);
+
+  const cancelProg = () => {
+    isProgRef.current = false;
+    if (progTimerRef.current !== null) {
+      window.clearTimeout(progTimerRef.current);
+      progTimerRef.current = null;
+    }
   };
 
-  const decBtn = (
-    <button
-      type="button"
-      className="dp-spin-btn"
-      aria-label={`Kurangi ${label}`}
-      onClick={() => onSet((nilai - 1 + maks + 1) % (maks + 1))}
-    >
-      {inline ? (
-        <Minus className="h-3 w-3" strokeWidth={2.8} />
-      ) : (
-        <ChevronDown className="h-3.5 w-3.5" strokeWidth={2.8} />
-      )}
-    </button>
-  );
+  const handleScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    if (isProgRef.current && progTimerRef.current !== null) {
+      window.clearTimeout(progTimerRef.current);
+      progTimerRef.current = null;
+    }
+    const idx = Math.max(
+      0,
+      Math.min(totalItems - 1, Math.round(el.scrollTop / itemH)),
+    );
+    setActiveIdx(idx);
+    const val = ((idx % count) + count) % count;
+    if (!isProgRef.current && val !== lastEmittedRef.current) {
+      lastEmittedRef.current = val;
+      onSet(val);
+    }
+    scheduleSettle();
+  };
 
-  const incBtn = (
-    <button
-      type="button"
-      className="dp-spin-btn"
-      aria-label={`Tambah ${label}`}
-      onClick={() => onSet((nilai + 1) % (maks + 1))}
-    >
-      {inline ? (
-        <Plus className="h-3 w-3" strokeWidth={2.8} />
-      ) : (
-        <ChevronUp className="h-3.5 w-3.5" strokeWidth={2.8} />
-      )}
-    </button>
-  );
+  // Mouse drag desktop agar angka bisa diseret atas-bawah pakai kursor juga
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    cancelProg();
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    const el = listRef.current;
+    if (!el) return;
+    dragRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startY: e.clientY,
+      startTop: el.scrollTop,
+      moved: false,
+    };
+  };
 
-  const inpEl = (
-    <input
-      type="text"
-      inputMode="numeric"
-      maxLength={2}
-      className="dp-spin-inp"
-      aria-label={label}
-      value={draft}
-      onFocus={(e) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dy = e.clientY - st.startY;
+    const el = listRef.current;
+    if (!el) return;
+
+    if (!st.moved) {
+      if (Math.abs(dy) < 4) return;
+      st.moved = true;
+      suppressClickRef.current = true;
+      setDragging(true);
+      el.style.scrollSnapType = "none";
+      try {
+        el.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore
+      }
+    }
+
+    el.scrollTop = st.startTop - dy;
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = dragRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const wasMoved = st.moved;
+    st.active = false;
+    st.moved = false;
+
+    if (wasMoved) {
+      const el = listRef.current;
+      setDragging(false);
+      if (el) {
         try {
-          e.currentTarget.select();
+          if (el.hasPointerCapture(e.pointerId)) {
+            el.releasePointerCapture(e.pointerId);
+          }
         } catch {
           // ignore
         }
-      }}
-      onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 2))}
-      onBlur={() => commit(draft)}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowUp") {
-          e.preventDefault();
-          onSet((nilai + 1) % (maks + 1));
-        } else if (e.key === "ArrowDown") {
-          e.preventDefault();
-          onSet((nilai - 1 + maks + 1) % (maks + 1));
-        } else if (e.key === "Enter") {
-          e.preventDefault();
-          commit(draft);
-          onEnterClose();
-        }
-      }}
-    />
-  );
+        el.style.scrollSnapType = "";
+        const snapIdx = Math.max(
+          0,
+          Math.min(totalItems - 1, Math.round(el.scrollTop / itemH)),
+        );
+        el.scrollTo({ top: snapIdx * itemH, behavior: "smooth" });
+        scheduleSettle();
+      }
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 90);
+    }
+  };
+
+  const stepBy = (delta: number) => {
+    cancelProg();
+    const el = listRef.current;
+    if (!el) return;
+    const nextIdx = Math.max(
+      0,
+      Math.min(totalItems - 1, Math.round(el.scrollTop / itemH) + delta),
+    );
+    el.scrollTo({ top: nextIdx * itemH, behavior: "smooth" });
+  };
 
   return (
-    <div className="dp-spin">
-      {inline ? (
-        <>
-          {decBtn}
-          {inpEl}
-          {incBtn}
-        </>
-      ) : (
-        <>
-          {incBtn}
-          {inpEl}
-          {decBtn}
-        </>
-      )}
+    <div className={cn("dp-wheel-col", compact && "is-compact")}>
+      {!compact && <span className="dp-wheel-cap">{label}</span>}
+      <div className={cn("dp-wheel", compact && "is-compact")}>
+        <div className="dp-wheel-band" aria-hidden="true" />
+        <div className="dp-wheel-fade dp-wheel-fade-top" aria-hidden="true" />
+        <div className="dp-wheel-fade dp-wheel-fade-bot" aria-hidden="true" />
+
+        <div
+          ref={listRef}
+          role="listbox"
+          tabIndex={0}
+          aria-label={label}
+          className={cn("dp-wheel-list", dragging && "is-dragging")}
+          onScroll={handleScroll}
+          onWheel={cancelProg}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowUp") {
+              e.preventDefault();
+              stepBy(-1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              stepBy(1);
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              onEnterClose();
+            }
+          }}
+        >
+          <div className="dp-wheel-spacer" aria-hidden="true" />
+          {Array.from({ length: totalItems }, (_, idx) => {
+            const val = idx % count;
+            const dist = Math.abs(idx - activeIdx);
+            return (
+              <button
+                key={idx}
+                type="button"
+                tabIndex={-1}
+                role="option"
+                aria-selected={dist === 0}
+                className={cn(
+                  "dp-wheel-item",
+                  dist === 0
+                    ? "is-active"
+                    : dist === 1
+                      ? "is-near"
+                      : "is-far",
+                )}
+                onClick={() => {
+                  if (suppressClickRef.current) return;
+                  const el = listRef.current;
+                  if (!el) return;
+                  el.scrollTo({ top: idx * itemH, behavior: "smooth" });
+                }}
+              >
+                {pad2(val)}
+              </button>
+            );
+          })}
+          <div className="dp-wheel-spacer" aria-hidden="true" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -342,6 +601,48 @@ export function OsisDatePicker({
     m: initNow.m,
     d: initNow.d,
   });
+  const [offsetPx, setOffsetPx] = React.useState(0);
+  const [isSwiping, setIsSwiping] = React.useState(false);
+  const [noTransition, setNoTransition] = React.useState(false);
+  const [slidingDir, setSlidingDir] = React.useState<-1 | 1 | null>(null);
+
+  const calViewportRef = React.useRef<HTMLDivElement>(null);
+  const pendingDeltaRef = React.useRef<-1 | 1 | null>(null);
+  const commitTimerRef = React.useRef<number | null>(null);
+  const resetRafRef = React.useRef<number | null>(null);
+  const wheelRef = React.useRef<{
+    active: boolean;
+    accX: number;
+    cooldown: boolean;
+    lastAbsDx: number;
+    endTimer: number | null;
+    cooldownTimer: number | null;
+  }>({
+    active: false,
+    accX: 0,
+    cooldown: false,
+    lastAbsDx: 0,
+    endTimer: null,
+    cooldownTimer: null,
+  });
+  const calSwipeRef = React.useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    startTs: number;
+    axis: "none" | "x" | "y";
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    startTs: 0,
+    axis: "none",
+  });
+  const suppressCalClickRef = React.useRef(false);
 
   const [pos, setPos] = React.useState<{
     left: number;
@@ -368,10 +669,10 @@ export function OsisDatePicker({
       return;
     }
     const rect = btn.getBoundingClientRect();
-    const popW = popRef.current?.offsetWidth || (type === "time" ? 256 : 292);
+    const popW = popRef.current?.offsetWidth || (type === "time" ? 264 : 292);
     const popH =
       popRef.current?.offsetHeight ||
-      (type === "datetime-local" ? 390 : type === "time" ? 275 : 326);
+      (type === "datetime-local" ? 425 : type === "time" ? 280 : 326);
     const margin = 10;
     const gap = 6;
     const spaceBelow = vh - rect.bottom - margin;
@@ -419,6 +720,19 @@ export function OsisDatePicker({
     setJam(cur?.h ?? now.h);
     setMenit(cur?.min ?? now.min);
     setFokus({ y, m, d });
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+    }
+    if (resetRafRef.current !== null) {
+      cancelAnimationFrame(resetRafRef.current);
+      resetRafRef.current = null;
+    }
+    pendingDeltaRef.current = null;
+    setSlidingDir(null);
+    setNoTransition(false);
+    setOffsetPx(0);
+    setIsSwiping(false);
     computePosition();
     setRendered(true);
     setOpen(true);
@@ -552,9 +866,9 @@ export function OsisDatePicker({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      const inSpin =
+      const inWheel =
         e.target instanceof HTMLElement &&
-        e.target.classList.contains("dp-spin-inp");
+        Boolean(e.target.closest(".dp-wheel-list"));
 
       if (e.key === "Escape") {
         e.preventDefault();
@@ -562,7 +876,7 @@ export function OsisDatePicker({
         closePop(true);
         return;
       }
-      if (inSpin || type === "time" || mode !== "hari") return;
+      if (inWheel || type === "time" || mode !== "hari") return;
 
       const shiftDay = (delta: number) => {
         const dt = new Date(fokus.y, fokus.m, fokus.d + delta);
@@ -636,96 +950,318 @@ export function OsisDatePicker({
   const todayAllowed =
     type === "time" || tanggalDalamBatas(now.y, now.m, now.d, min, max);
 
-  // Build day cells for current month
-  const dayCells = React.useMemo(() => {
-    if (type === "time" || mode !== "hari") return [];
-    const firstDow = (new Date(viewY, viewM, 1).getDay() + 6) % 7;
-    const daysInMonth = new Date(viewY, viewM + 1, 0).getDate();
-    const prevDays = new Date(viewY, viewM, 0).getDate();
-    const total = firstDow + daysInMonth > 35 ? 42 : 35;
-    const cells: Array<{
-      y: number;
-      m: number;
-      d: number;
-      luar: boolean;
-      minggu: boolean;
-      valid: boolean;
-    }> = [];
+  const prevYM = React.useMemo(
+    () => shiftYearMonth(viewY, viewM, -1),
+    [viewY, viewM],
+  );
+  const nextYM = React.useMemo(
+    () => shiftYearMonth(viewY, viewM, 1),
+    [viewY, viewM],
+  );
 
-    for (let i = 0; i < total; i++) {
-      let cy = viewY;
-      let cm = viewM;
-      let cd = 1;
-      let luar = false;
-      if (i < firstDow) {
-        luar = true;
-        cd = prevDays - firstDow + i + 1;
-        cm = viewM - 1;
-        if (cm < 0) {
-          cm = 11;
-          cy--;
-        }
-      } else if (i >= firstDow + daysInMonth) {
-        luar = true;
-        cd = i - firstDow - daysInMonth + 1;
-        cm = viewM + 1;
-        if (cm > 11) {
-          cm = 0;
-          cy++;
-        }
-      } else {
-        cd = i - firstDow + 1;
-      }
-      cells.push({
-        y: cy,
-        m: cm,
-        d: cd,
-        luar,
-        minggu: i % 7 === 6,
-        valid: tanggalDalamBatas(cy, cm, cd, min, max),
-      });
-    }
-    return cells;
-  }, [type, mode, viewY, viewM, min, max]);
+  // Build 3 bulan bersebelahan (kiri | tengah | kanan) untuk swipe live carousel
+  const prevDayCells = React.useMemo(
+    () =>
+      type === "time" || mode !== "hari"
+        ? []
+        : buildDayCellsForMonth(prevYM.y, prevYM.m, min, max),
+    [type, mode, prevYM.y, prevYM.m, min, max],
+  );
+  const curDayCells = React.useMemo(
+    () =>
+      type === "time" || mode !== "hari"
+        ? []
+        : buildDayCellsForMonth(viewY, viewM, min, max),
+    [type, mode, viewY, viewM, min, max],
+  );
+  const nextDayCells = React.useMemo(
+    () =>
+      type === "time" || mode !== "hari"
+        ? []
+        : buildDayCellsForMonth(nextYM.y, nextYM.m, min, max),
+    [type, mode, nextYM.y, nextYM.m, min, max],
+  );
+
+  const displayYM =
+    slidingDir === -1 ? prevYM : slidingDir === 1 ? nextYM : { y: viewY, m: viewM };
+  const displayYearForBulan = viewY + (slidingDir ?? 0);
+  const displayYearBase = yearBase + (slidingDir ?? 0) * 12;
 
   const headerTitle =
     mode === "hari"
-      ? `${BULAN_NAMA[viewM]} ${viewY}`
+      ? `${BULAN_NAMA[displayYM.m]} ${displayYM.y}`
       : mode === "bulan"
-        ? String(viewY)
-        : `${yearBase} – ${yearBase + 11}`;
+        ? String(displayYearForBulan)
+        : `${displayYearBase} – ${displayYearBase + 11}`;
 
-  const handlePrev = () => {
-    if (mode === "hari") {
-      if (viewM === 0) {
-        setViewM(11);
-        setViewY((y) => y - 1);
-      } else {
-        setViewM((m) => m - 1);
+  React.useEffect(() => {
+    const wState = wheelRef.current;
+    return () => {
+      if (commitTimerRef.current !== null) {
+        window.clearTimeout(commitTimerRef.current);
       }
-    } else if (mode === "bulan") {
-      setViewY((y) => y - 1);
-    } else {
-      setYearBase((b) => b - 12);
-    }
-  };
+      if (resetRafRef.current !== null) {
+        cancelAnimationFrame(resetRafRef.current);
+      }
+      if (wState.endTimer !== null) {
+        window.clearTimeout(wState.endTimer);
+      }
+      if (wState.cooldownTimer !== null) {
+        window.clearTimeout(wState.cooldownTimer);
+      }
+    };
+  }, []);
 
-  const handleNext = () => {
-    if (mode === "hari") {
-      if (viewM === 11) {
-        setViewM(0);
-        setViewY((y) => y + 1);
-      } else {
-        setViewM((m) => m + 1);
+  const applyViewShift = React.useCallback(
+    (delta: number) => {
+      if (mode === "hari") {
+        const target = shiftYearMonth(viewY, viewM, delta);
+        setViewY(target.y);
+        setViewM(target.m);
+      } else if (mode === "bulan") {
+        setViewY((y) => y + delta);
+      } else if (mode === "tahun") {
+        setYearBase((b) => b + delta * 12);
       }
-    } else if (mode === "bulan") {
-      setViewY((y) => y + 1);
-    } else {
-      setYearBase((b) => b + 12);
+    },
+    [mode, viewY, viewM],
+  );
+
+  const scheduleRestoreTransition = React.useCallback(() => {
+    if (resetRafRef.current !== null) {
+      cancelAnimationFrame(resetRafRef.current);
     }
-  };
+    resetRafRef.current = requestAnimationFrame(() => {
+      resetRafRef.current = requestAnimationFrame(() => {
+        resetRafRef.current = null;
+        setNoTransition(false);
+      });
+    });
+  }, []);
+
+  const finalizePendingSlide = React.useCallback(() => {
+    const delta = pendingDeltaRef.current;
+    if (delta === null) return;
+    pendingDeltaRef.current = null;
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+    }
+    setSlidingDir(null);
+    setNoTransition(true);
+    setOffsetPx(0);
+    applyViewShift(delta);
+    scheduleRestoreTransition();
+  }, [applyViewShift, scheduleRestoreTransition]);
+
+  const cancelCalMotion = React.useCallback(() => {
+    if (commitTimerRef.current !== null) {
+      window.clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = null;
+    }
+    if (resetRafRef.current !== null) {
+      cancelAnimationFrame(resetRafRef.current);
+      resetRafRef.current = null;
+    }
+    const wState = wheelRef.current;
+    if (wState.endTimer !== null) {
+      window.clearTimeout(wState.endTimer);
+      wState.endTimer = null;
+    }
+    if (wState.cooldownTimer !== null) {
+      window.clearTimeout(wState.cooldownTimer);
+      wState.cooldownTimer = null;
+    }
+    wState.active = false;
+    wState.accX = 0;
+    wState.cooldown = false;
+    wState.lastAbsDx = 0;
+    pendingDeltaRef.current = null;
+    setSlidingDir(null);
+    setIsSwiping(false);
+    setNoTransition(false);
+    setOffsetPx(0);
+  }, []);
+
+  const finalizeSlideRef = React.useRef(finalizePendingSlide);
+  finalizeSlideRef.current = finalizePendingSlide;
+  const applyShiftRef = React.useRef(applyViewShift);
+  applyShiftRef.current = applyViewShift;
+
+  // Geser 2 jari trackpad kanan/kiri pada desktop (non-passive wheel agar bisa cegah back/forward browser)
+  const hasCalViewport = rendered && Boolean(pos) && type !== "time";
+  React.useEffect(() => {
+    if (!hasCalViewport) return;
+    const el = calViewportRef.current;
+    if (!el) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || calSwipeRef.current.active) return;
+      const rawDx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+      const rawDy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      const absDx = Math.abs(rawDx);
+      const absDy = Math.abs(rawDy);
+
+      if (absDx <= absDy * 1.15 || absDx < 0.5) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      const wState = wheelRef.current;
+
+      if (wState.cooldown) {
+        if (wState.cooldownTimer !== null) {
+          window.clearTimeout(wState.cooldownTimer);
+        }
+        const isFreshIntent =
+          pendingDeltaRef.current === null &&
+          wState.lastAbsDx <= 8 &&
+          absDx >= 24 &&
+          absDx > wState.lastAbsDx * 2.2;
+        wState.lastAbsDx = absDx;
+        if (!isFreshIntent) {
+          wState.cooldownTimer = window.setTimeout(() => {
+            wState.cooldown = false;
+            wState.cooldownTimer = null;
+            wState.lastAbsDx = 0;
+          }, 135);
+          return;
+        }
+        wState.cooldown = false;
+        wState.cooldownTimer = null;
+      }
+
+      if (pendingDeltaRef.current !== null) {
+        wState.lastAbsDx = absDx;
+        return;
+      }
+
+      const w = el.clientWidth || 276;
+      if (!wState.active) {
+        wState.active = true;
+        wState.accX = 0;
+        if (resetRafRef.current !== null) {
+          cancelAnimationFrame(resetRafRef.current);
+          resetRafRef.current = null;
+        }
+        setNoTransition(false);
+        setIsSwiping(true);
+      }
+
+      wState.accX = Math.max(-w, Math.min(w, wState.accX - rawDx));
+      wState.lastAbsDx = absDx;
+      setOffsetPx(wState.accX);
+
+      if (wState.endTimer !== null) {
+        window.clearTimeout(wState.endTimer);
+        wState.endTimer = null;
+      }
+
+      const threshold = Math.max(56, Math.min(90, w * 0.24));
+      if (Math.abs(wState.accX) >= threshold) {
+        const delta: -1 | 1 = wState.accX < 0 ? 1 : -1;
+        const targetPx = delta > 0 ? -w : w;
+        const curPx = wState.accX;
+        wState.active = false;
+        wState.accX = 0;
+        wState.cooldown = true;
+        wState.cooldownTimer = window.setTimeout(() => {
+          wState.cooldown = false;
+          wState.cooldownTimer = null;
+          wState.lastAbsDx = 0;
+        }, 150);
+
+        const reduced =
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+        if (reduced) {
+          setIsSwiping(false);
+          setNoTransition(false);
+          setOffsetPx(0);
+          applyShiftRef.current(delta);
+          return;
+        }
+
+        setIsSwiping(false);
+        setNoTransition(false);
+        pendingDeltaRef.current = delta;
+        setSlidingDir(delta);
+        setOffsetPx(targetPx);
+        const alreadyAtEdge = Math.abs(targetPx - curPx) < 2;
+        commitTimerRef.current = window.setTimeout(
+          () => {
+            finalizeSlideRef.current();
+          },
+          alreadyAtEdge ? 20 : 260,
+        );
+        return;
+      }
+
+      wState.endTimer = window.setTimeout(() => {
+        wState.active = false;
+        wState.accX = 0;
+        wState.endTimer = null;
+        wState.lastAbsDx = 0;
+        setIsSwiping(false);
+        setNoTransition(false);
+        setOffsetPx(0);
+      }, 115);
+    };
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, [hasCalViewport]);
+
+  const triggerSlide = React.useCallback(
+    (delta: -1 | 1) => {
+      // Kalau sedang meluncur dari klik/swipe sebelumnya, langsung commit cepat agar spam-klik tetap gesit
+      if (pendingDeltaRef.current !== null) {
+        const prevDelta = pendingDeltaRef.current;
+        pendingDeltaRef.current = null;
+        if (commitTimerRef.current !== null) {
+          window.clearTimeout(commitTimerRef.current);
+          commitTimerRef.current = null;
+        }
+        setSlidingDir(null);
+        setNoTransition(true);
+        setOffsetPx(0);
+        applyViewShift(prevDelta + delta);
+        scheduleRestoreTransition();
+        return;
+      }
+
+      const w = calViewportRef.current?.clientWidth || 276;
+      const reduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) {
+        applyViewShift(delta);
+        return;
+      }
+
+      if (resetRafRef.current !== null) {
+        cancelAnimationFrame(resetRafRef.current);
+        resetRafRef.current = null;
+      }
+      setNoTransition(false);
+      setIsSwiping(false);
+      pendingDeltaRef.current = delta;
+      setSlidingDir(delta);
+      setOffsetPx(delta > 0 ? -w : w);
+      commitTimerRef.current = window.setTimeout(() => {
+        finalizePendingSlide();
+      }, 260);
+    },
+    [applyViewShift, finalizePendingSlide, scheduleRestoreTransition],
+  );
+
+  const handlePrev = () => triggerSlide(-1);
+  const handleNext = () => triggerSlide(1);
 
   const handleTitleClick = () => {
+    cancelCalMotion();
     if (mode === "hari") {
       setMode("bulan");
     } else if (mode === "bulan") {
@@ -735,6 +1271,253 @@ export function OsisDatePicker({
       setMode("hari");
     }
   };
+
+  // Swipe kiri/kanan live carousel (panel prev | current | next ikut jari)
+  const onCalPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const wState = wheelRef.current;
+    if (wState.endTimer !== null) {
+      window.clearTimeout(wState.endTimer);
+      wState.endTimer = null;
+    }
+    wState.active = false;
+    wState.accX = 0;
+    if (pendingDeltaRef.current !== null) {
+      finalizePendingSlide();
+    }
+    calSwipeRef.current = {
+      active: true,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      startTs: performance.now(),
+      axis: "none",
+    };
+  };
+
+  const onCalPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const st = calSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const dx = e.clientX - st.startX;
+    const dy = e.clientY - st.startY;
+    st.lastX = e.clientX;
+
+    if (st.axis === "none") {
+      if (Math.abs(dx) < 7 && Math.abs(dy) < 7) return;
+      if (Math.abs(dx) > Math.abs(dy) * 1.15) {
+        st.axis = "x";
+        suppressCalClickRef.current = true;
+        if (resetRafRef.current !== null) {
+          cancelAnimationFrame(resetRafRef.current);
+          resetRafRef.current = null;
+        }
+        setNoTransition(false);
+        setIsSwiping(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore
+        }
+      } else {
+        st.axis = "y";
+        st.active = false;
+        return;
+      }
+    }
+
+    if (st.axis === "x") {
+      const w = calViewportRef.current?.clientWidth || 276;
+      const clamped = Math.max(-w, Math.min(w, dx));
+      setOffsetPx(clamped);
+    }
+  };
+
+  const finishCalSwipe = (
+    e: React.PointerEvent<HTMLDivElement>,
+    cancelled = false,
+  ) => {
+    const st = calSwipeRef.current;
+    if (!st.active || st.pointerId !== e.pointerId) return;
+    const wasX = st.axis === "x";
+    const dx = (e.clientX || st.lastX) - st.startX;
+    const dt = Math.max(1, performance.now() - st.startTs);
+    const vx = Math.abs(dx) / dt;
+
+    st.active = false;
+    st.axis = "none";
+
+    if (wasX) {
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // ignore
+      }
+
+      const w = calViewportRef.current?.clientWidth || 276;
+      const clampedCur = Math.max(-w, Math.min(w, dx));
+      const threshold = Math.max(44, w * 0.22);
+      const shouldCommit =
+        !cancelled &&
+        (Math.abs(dx) >= threshold || (Math.abs(dx) >= 20 && vx >= 0.32));
+
+      setIsSwiping(false);
+      setNoTransition(false);
+
+      if (shouldCommit) {
+        const delta: -1 | 1 = dx < 0 ? 1 : -1;
+        const targetPx = delta > 0 ? -w : w;
+        pendingDeltaRef.current = delta;
+        setSlidingDir(delta);
+        setOffsetPx(targetPx);
+        const alreadyAtEdge = Math.abs(targetPx - clampedCur) < 2;
+        commitTimerRef.current = window.setTimeout(
+          () => {
+            finalizePendingSlide();
+          },
+          alreadyAtEdge ? 20 : 260,
+        );
+      } else {
+        setOffsetPx(0);
+      }
+
+      window.setTimeout(() => {
+        suppressCalClickRef.current = false;
+      }, 90);
+    }
+  };
+
+  const onCalClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (suppressCalClickRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+
+  const renderDaysPane = (
+    cells: DayCellItem[],
+    paneKey: string,
+    interactive: boolean,
+  ) => (
+    <div
+      key={paneKey}
+      className={cn("dp-cal-pane", !interactive && "pointer-events-none")}
+      aria-hidden={!interactive || undefined}
+    >
+      <div className="dp-days">
+        {cells.map((c) => {
+          const isToday = c.y === now.y && c.m === now.m && c.d === now.d;
+          const isSelected =
+            parsed?.y === c.y && parsed?.m === c.m && parsed?.d === c.d;
+          const isFocused =
+            interactive &&
+            fokus.y === c.y &&
+            fokus.m === c.m &&
+            fokus.d === c.d;
+          return (
+            <button
+              key={`${c.y}-${c.m}-${c.d}`}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              disabled={!c.valid}
+              aria-selected={isSelected || undefined}
+              className={cn(
+                "dp-day",
+                c.luar && "luar",
+                c.minggu && "minggu",
+                isToday && "hari-ini",
+                isSelected && "pilih",
+                isFocused && "fokus",
+              )}
+              onClick={interactive ? () => pickDate(c.y, c.m, c.d) : undefined}
+            >
+              {c.d}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderMonthsPane = (y: number, interactive: boolean) => (
+    <div
+      key={`m-${y}`}
+      className={cn("dp-cal-pane", !interactive && "pointer-events-none")}
+      aria-hidden={!interactive || undefined}
+    >
+      <div className="dp-grid3">
+        {BULAN_SINGKAT.map((nama, idx) => {
+          const isTodayM = y === now.y && idx === now.m;
+          const isSelM = parsed?.y === y && parsed?.m === idx;
+          return (
+            <button
+              key={`${y}-${nama}`}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              className={cn(
+                "dp-cell",
+                isTodayM && "hari-ini",
+                isSelM && "pilih",
+                !isSelM && y === viewY && idx === viewM && "sorot",
+              )}
+              onClick={
+                interactive
+                  ? () => {
+                      cancelCalMotion();
+                      setViewM(idx);
+                      setMode("hari");
+                    }
+                  : undefined
+              }
+            >
+              {nama}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderYearsPane = (base: number, interactive: boolean) => (
+    <div
+      key={`y-${base}`}
+      className={cn("dp-cal-pane", !interactive && "pointer-events-none")}
+      aria-hidden={!interactive || undefined}
+    >
+      <div className="dp-grid3">
+        {Array.from({ length: 12 }, (_, idx) => base + idx).map((yy) => {
+          const isTodayY = yy === now.y;
+          const isSelY = parsed?.y === yy;
+          return (
+            <button
+              key={yy}
+              type="button"
+              tabIndex={interactive ? undefined : -1}
+              className={cn(
+                "dp-cell",
+                isTodayY && "hari-ini",
+                isSelY && "pilih",
+                !isSelY && yy === viewY && "sorot",
+              )}
+              onClick={
+                interactive
+                  ? () => {
+                      cancelCalMotion();
+                      setViewY(yy);
+                      setMode("bulan");
+                    }
+                  : undefined
+              }
+            >
+              {yy}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   const curJamStr = `${pad2(jam)}:${pad2(menit)}`;
 
@@ -841,21 +1624,21 @@ export function OsisDatePicker({
                     <Clock className="h-3.5 w-3.5" strokeWidth={2.6} />
                     <span>Pilih Jam</span>
                   </div>
-                  <div className="dp-time-ctrls">
-                    <TimeSpin
+                  <div className="dp-wheel-pair">
+                    <TimeWheel
                       nilai={jam}
                       maks={23}
                       label="Jam"
-                      inline={false}
+                      compact={false}
                       onSet={(nh) => updateTime(nh, menit)}
                       onEnterClose={() => closePop(true)}
                     />
-                    <span className="dp-time-sep">:</span>
-                    <TimeSpin
+                    <span className="dp-wheel-sep">:</span>
+                    <TimeWheel
                       nilai={menit}
                       maks={59}
                       label="Menit"
-                      inline={false}
+                      compact={false}
                       onSet={(nm) => updateTime(jam, nm)}
                       onEnterClose={() => closePop(true)}
                     />
@@ -873,7 +1656,6 @@ export function OsisDatePicker({
                           const pw = parseWaktu(jStr);
                           if (pw) {
                             updateTime(pw.h, pw.min);
-                            closePop(true);
                           }
                         }}
                       >
@@ -912,109 +1694,84 @@ export function OsisDatePicker({
                   </div>
 
                   {mode === "hari" && (
-                    <>
-                      <div className="dp-wk">
-                        {HARI_HEADER.map((nama, idx) => (
-                          <span
-                            key={nama}
-                            className={idx === 6 ? "dp-wk-sun" : undefined}
-                          >
-                            {nama}
-                          </span>
-                        ))}
-                      </div>
-                      <div className="dp-days">
-                        {dayCells.map((c) => {
-                          const isToday =
-                            c.y === now.y && c.m === now.m && c.d === now.d;
-                          const isSelected =
-                            parsed?.y === c.y &&
-                            parsed?.m === c.m &&
-                            parsed?.d === c.d;
-                          const isFocused =
-                            fokus.y === c.y &&
-                            fokus.m === c.m &&
-                            fokus.d === c.d;
-                          return (
-                            <button
-                              key={`${c.y}-${c.m}-${c.d}`}
-                              type="button"
-                              disabled={!c.valid}
-                              aria-selected={isSelected || undefined}
-                              className={cn(
-                                "dp-day",
-                                c.luar && "luar",
-                                c.minggu && "minggu",
-                                isToday && "hari-ini",
-                                isSelected && "pilih",
-                                isFocused && "fokus",
-                              )}
-                              onClick={() => pickDate(c.y, c.m, c.d)}
-                            >
-                              {c.d}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
-
-                  {mode === "bulan" && (
-                    <div className="dp-grid3">
-                      {BULAN_SINGKAT.map((nama, idx) => {
-                        const isTodayM = viewY === now.y && idx === now.m;
-                        const isSelM =
-                          parsed?.y === viewY && parsed?.m === idx;
-                        return (
-                          <button
-                            key={nama}
-                            type="button"
-                            className={cn(
-                              "dp-cell",
-                              isTodayM && "hari-ini",
-                              isSelM && "pilih",
-                              !isSelM && idx === viewM && "sorot",
-                            )}
-                            onClick={() => {
-                              setViewM(idx);
-                              setMode("hari");
-                            }}
-                          >
-                            {nama}
-                          </button>
-                        );
-                      })}
+                    <div className="dp-wk">
+                      {HARI_HEADER.map((nama, idx) => (
+                        <span
+                          key={nama}
+                          className={idx === 6 ? "dp-wk-sun" : undefined}
+                        >
+                          {nama}
+                        </span>
+                      ))}
                     </div>
                   )}
 
-                  {mode === "tahun" && (
-                    <div className="dp-grid3">
-                      {Array.from({ length: 12 }, (_, idx) => yearBase + idx).map(
-                        (yy) => {
-                          const isTodayY = yy === now.y;
-                          const isSelY = parsed?.y === yy;
-                          return (
-                            <button
-                              key={yy}
-                              type="button"
-                              className={cn(
-                                "dp-cell",
-                                isTodayY && "hari-ini",
-                                isSelY && "pilih",
-                                !isSelY && yy === viewY && "sorot",
-                              )}
-                              onClick={() => {
-                                setViewY(yy);
-                                setMode("bulan");
-                              }}
-                            >
-                              {yy}
-                            </button>
-                          );
-                        },
+                  <div
+                    ref={calViewportRef}
+                    className="dp-cal-viewport"
+                    onPointerDown={onCalPointerDown}
+                    onPointerMove={onCalPointerMove}
+                    onPointerUp={(e) => finishCalSwipe(e, false)}
+                    onPointerCancel={(e) => finishCalSwipe(e, true)}
+                    onClickCapture={onCalClickCapture}
+                  >
+                    <div
+                      className={cn(
+                        "dp-cal-track",
+                        (isSwiping || noTransition) && "is-instant",
+                      )}
+                      style={{
+                        transform:
+                          offsetPx === 0
+                            ? "translate3d(-33.333333%, 0, 0)"
+                            : `translate3d(calc(-33.333333% + ${offsetPx}px), 0, 0)`,
+                      }}
+                      onTransitionEnd={(e) => {
+                        if (
+                          e.target === e.currentTarget &&
+                          e.propertyName === "transform"
+                        ) {
+                          finalizePendingSlide();
+                        }
+                      }}
+                    >
+                      {mode === "hari" && (
+                        <>
+                          {renderDaysPane(
+                            prevDayCells,
+                            `d-${prevYM.y}-${prevYM.m}`,
+                            false,
+                          )}
+                          {renderDaysPane(
+                            curDayCells,
+                            `d-${viewY}-${viewM}`,
+                            true,
+                          )}
+                          {renderDaysPane(
+                            nextDayCells,
+                            `d-${nextYM.y}-${nextYM.m}`,
+                            false,
+                          )}
+                        </>
+                      )}
+
+                      {mode === "bulan" && (
+                        <>
+                          {renderMonthsPane(viewY - 1, false)}
+                          {renderMonthsPane(viewY, true)}
+                          {renderMonthsPane(viewY + 1, false)}
+                        </>
+                      )}
+
+                      {mode === "tahun" && (
+                        <>
+                          {renderYearsPane(yearBase - 12, false)}
+                          {renderYearsPane(yearBase, true)}
+                          {renderYearsPane(yearBase + 12, false)}
+                        </>
                       )}
                     </div>
-                  )}
+                  </div>
 
                   {type === "datetime-local" && (
                     <div className="dp-time-bar">
@@ -1022,21 +1779,21 @@ export function OsisDatePicker({
                         <Clock className="h-3.5 w-3.5" strokeWidth={2.6} />
                         Jam
                       </span>
-                      <div className="dp-time-ctrls">
-                        <TimeSpin
+                      <div className="dp-wheel-pair is-compact">
+                        <TimeWheel
                           nilai={jam}
                           maks={23}
                           label="Jam"
-                          inline={true}
+                          compact={true}
                           onSet={(nh) => updateTime(nh, menit)}
                           onEnterClose={() => closePop(true)}
                         />
-                        <span className="dp-time-sep">:</span>
-                        <TimeSpin
+                        <span className="dp-wheel-sep is-compact">:</span>
+                        <TimeWheel
                           nilai={menit}
                           maks={59}
                           label="Menit"
-                          inline={true}
+                          compact={true}
                           onSet={(nm) => updateTime(jam, nm)}
                           onEnterClose={() => closePop(true)}
                         />

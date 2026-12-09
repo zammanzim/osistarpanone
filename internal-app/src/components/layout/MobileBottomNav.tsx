@@ -65,7 +65,7 @@ function getShortLabel(id: string, fallback: string): string {
  * Compact Inverted Command Pill (khusus portal internal OSIS):
  * - Expanded (puncak / scroll ke atas): dock gelap 58px dengan ikon + label
  * - Compact (scroll ke bawah): morph halus jadi kapsul 46px ikon saja
- * - Isi otomatis: Dashboard + 3 Menu Favorit teratas user (sinkron DB)
+ * - Isi otomatis: Dashboard + 4 Menu Favorit teratas user (sinkron DB)
  * - Gliding Pill + Hold-Scrub 60fps: tekan tahan (~115ms) atau langsung geser jari
  *   sepanjang dock, pill meluncur elastis dengan velocity squash-stretch & edge rubber-band!
  */
@@ -100,7 +100,7 @@ export function MobileBottomNav({
       .filter((id) => id !== "index")
       .map((id) => available.find((m) => m.id === id))
       .filter((m): m is MenuItemDef => Boolean(m))
-      .slice(0, 3);
+      .slice(0, 4);
 
     const mods: MenuItemDef[] = [DASHBOARD_ITEM, ...favMods];
     return mods.map((m) => ({
@@ -346,17 +346,23 @@ export function MobileBottomNav({
     let rafId = 0;
 
     let startX = 0;
+    let startY = 0;
     let lastX = 0;
     let latestX = 0;
+    let latestY = 0;
     let latestVx = 0;
     let lastTime = 0;
     let lastFrameTs = 0;
     let smoothRelX = 0;
+    let smoothRelY = 0;
     let smoothVx = 0;
     let currentCenter = 0;
+    let currentY = 0;
 
     let cachedDockLeft = 0;
+    let cachedDockTop = 0;
     let cachedDockWidth = 0;
+    let cachedDockHeight = 58;
     let baseGliderWidth = 64;
     let gliderHeight = 44;
 
@@ -380,15 +386,16 @@ export function MobileBottomNav({
     const resetEdgeTug = () => {
       dockEl.classList.remove("is-edge-tug");
       dockEl.style.transform = "";
-      dockEl.style.transformOrigin = "";
     };
 
     const snapshotGeometry = () => {
       const gliderEl = gliderRef.current;
       const rect = dockEl.getBoundingClientRect();
-      cachedDockLeft = rect.left;
+      cachedDockLeft = rect.left + (dockEl.clientLeft || 0);
+      cachedDockTop = rect.top + (dockEl.clientTop || 0);
       cachedDockWidth = dockEl.clientWidth || rect.width;
-      const dockH = dockEl.clientHeight || rect.height;
+      cachedDockHeight = dockEl.clientHeight || rect.height;
+      const dockH = cachedDockHeight;
 
       cachedSlots = Array.from(
         dockEl.querySelectorAll<HTMLElement>("[data-cmd-key]"),
@@ -430,9 +437,11 @@ export function MobileBottomNav({
       lastFrameTs = now;
 
       const targetRelX = latestX - cachedDockLeft;
-      const alpha = 1 - Math.pow(1 - 0.38, dt / 16.67);
+      const targetRelY = latestY - cachedDockTop;
+      const alpha = 1 - Math.pow(1 - 0.42, dt / 16.67);
       const prevSmoothX = smoothRelX;
       smoothRelX += (targetRelX - smoothRelX) * alpha;
+      smoothRelY += (targetRelY - smoothRelY) * alpha;
       smoothVx = (smoothRelX - prevSmoothX) / dt;
       latestVx *= 0.84;
 
@@ -446,42 +455,69 @@ export function MobileBottomNav({
         }
       }
 
-      if (nearest !== focusedSlot) {
-        focusedSlot?.el.classList.remove("scrub-focus");
+      // Hysteresis tipis (4px) khusus fokus label biar gak kedip saat jari diam tepat di tengah
+      if (!focusedSlot) {
         nearest.el.classList.add("scrub-focus");
         focusedSlot = nearest;
         if (nearest.to) preloadRoute(nearest.to);
+      } else if (nearest !== focusedSlot) {
+        const curDist = Math.abs(smoothRelX - focusedSlot.center);
+        if (curDist - bestDist > 4) {
+          focusedSlot.el.classList.remove("scrub-focus");
+          nearest.el.classList.add("scrub-focus");
+          focusedSlot = nearest;
+          if (nearest.to) preloadRoute(nearest.to);
+        }
       }
 
       // Pill berubah aksen merah halus saat meluncur ke segmen Menu di kanan
-      gliderEl.classList.toggle("is-accent", nearest.isMenu);
+      gliderEl.classList.toggle("is-accent", Boolean(focusedSlot?.isMenu));
 
       const firstSlot = cachedSlots[0];
       const lastSlot = cachedSlots[cachedSlots.length - 1];
-      const refW = nearest.width || baseGliderWidth;
 
-      let baseCenterX = smoothRelX * 0.74 + nearest.center * 0.26;
-      let edgeSquish = 0;
+      // Interpolasi kontinu lebar pill di antara 2 slot yang mengapit (nol loncatan 1px)
+      let refW = nearest.width || baseGliderWidth;
+      for (let i = 0; i < cachedSlots.length - 1; i++) {
+        const a = cachedSlots[i];
+        const b = cachedSlots[i + 1];
+        if (smoothRelX >= a.center && smoothRelX <= b.center) {
+          const span = Math.max(1, b.center - a.center);
+          const t = (smoothRelX - a.center) / span;
+          refW = a.width * (1 - t) + b.width * t;
+          break;
+        }
+      }
+
+      // Posisi 100% kontinu mengikuti jari (bisa berhenti mulus di tengah-tengah antara 2 menu)
+      let baseCenterX = smoothRelX;
+      let edgeSquishX = 0;
+      let edgeSquishY = 0;
+      let tugX = 0;
+      let tugY = 0;
+      let tugStretchX = 0;
+      let tugStretchY = 0;
+      let gliderY = 0;
+      let originX = "center";
+      let originY = "center";
 
       if (firstSlot && lastSlot) {
         const overLeft = firstSlot.center - smoothRelX;
         const overRight = smoothRelX - lastSlot.center;
 
         if (overLeft > 0) {
-          edgeSquish = Math.min(0.2, Math.tanh(overLeft / 60) * 0.2);
-          const effW = refW * (1 - edgeSquish);
+          edgeSquishX = Math.min(0.2, Math.tanh(overLeft / 60) * 0.2);
+          const effW = refW * (1 - edgeSquishX);
           const wallGap = Math.max(2, firstSlot.left - 1);
           const maxShift = wallGap + (refW - effW) * 0.5;
           baseCenterX = firstSlot.center - rubber(overLeft, maxShift);
 
-          const tugX = -rubber(overLeft, 9);
-          const tugStretch = Math.min(0.03, Math.tanh(overLeft / 90) * 0.03);
-          dockEl.classList.add("is-edge-tug");
-          dockEl.style.transformOrigin = "right center";
-          dockEl.style.transform = `translate3d(${tugX.toFixed(2)}px, 0, 0) scale3d(${(1 + tugStretch).toFixed(4)}, ${(1 - tugStretch * 0.48).toFixed(4)}, 1)`;
+          tugX = -rubber(overLeft, 9);
+          tugStretchX = Math.min(0.03, Math.tanh(overLeft / 90) * 0.03);
+          originX = "right";
         } else if (overRight > 0) {
-          edgeSquish = Math.min(0.2, Math.tanh(overRight / 60) * 0.2);
-          const effW = refW * (1 - edgeSquish);
+          edgeSquishX = Math.min(0.2, Math.tanh(overRight / 60) * 0.2);
+          const effW = refW * (1 - edgeSquishX);
           const rightWallGap = Math.max(
             2,
             cachedDockWidth - (lastSlot.left + lastSlot.width) - 1,
@@ -489,35 +525,66 @@ export function MobileBottomNav({
           const maxShift = rightWallGap + (refW - effW) * 0.5;
           baseCenterX = lastSlot.center + rubber(overRight, maxShift);
 
-          const tugX = rubber(overRight, 9);
-          const tugStretch = Math.min(0.03, Math.tanh(overRight / 90) * 0.03);
-          dockEl.classList.add("is-edge-tug");
-          dockEl.style.transformOrigin = "left center";
-          dockEl.style.transform = `translate3d(${tugX.toFixed(2)}px, 0, 0) scale3d(${(1 + tugStretch).toFixed(4)}, ${(1 - tugStretch * 0.48).toFixed(4)}, 1)`;
-        } else if (dockEl.classList.contains("is-edge-tug")) {
-          resetEdgeTug();
+          tugX = rubber(overRight, 9);
+          tugStretchX = Math.min(0.03, Math.tanh(overRight / 90) * 0.03);
+          originX = "left";
         }
+      }
+
+      // Rubber-band vertikal saat ditarik ke atas (dan subtle ke bawah)
+      const overUp = cachedDockHeight * 0.25 - smoothRelY;
+      const overDown = smoothRelY - cachedDockHeight * 0.85;
+
+      if (overUp > 0) {
+        edgeSquishY = Math.min(0.14, Math.tanh(overUp / 65) * 0.14);
+        gliderY = -rubber(overUp, 4.5);
+        tugY = -rubber(overUp, 11);
+        tugStretchY = Math.min(0.065, Math.tanh(overUp / 85) * 0.065);
+        originY = "bottom";
+      } else if (overDown > 0) {
+        edgeSquishY = Math.min(0.08, Math.tanh(overDown / 65) * 0.08);
+        gliderY = rubber(overDown, 2.5);
+        tugY = rubber(overDown, 3.5);
+        tugStretchY = Math.min(0.025, Math.tanh(overDown / 85) * 0.025);
+        originY = "top";
+      }
+
+      if (Math.abs(tugX) > 0.05 || Math.abs(tugY) > 0.05) {
+        const dockSx = 1 + tugStretchX - tugStretchY * 0.38;
+        const dockSy = 1 - tugStretchX * 0.48 + tugStretchY;
+        dockEl.classList.add("is-edge-tug");
+        dockEl.style.transformOrigin = `${originX} ${originY}`;
+        dockEl.style.transform = `translate3d(${tugX.toFixed(2)}px, ${tugY.toFixed(2)}px, 0) scale3d(${dockSx.toFixed(4)}, ${dockSy.toFixed(4)}, 1)`;
+      } else if (dockEl.classList.contains("is-edge-tug")) {
+        resetEdgeTug();
       }
 
       const velStretch =
         Math.min(0.12, Math.abs(smoothVx + latestVx * 0.35) * 0.068) *
-        (1 - edgeSquish * 3);
+        (1 - edgeSquishX * 3);
 
-      const targetW = refW * (1 - edgeSquish) * (1 + velStretch);
-      const targetH = gliderHeight * (1 + edgeSquish * 0.5) * (1 - velStretch * 0.34);
+      const targetW =
+        refW * (1 - edgeSquishX) * (1 + edgeSquishY * 0.42) * (1 + velStretch);
+      const targetH =
+        gliderHeight *
+        (1 + edgeSquishX * 0.5) *
+        (1 - edgeSquishY * 0.72) *
+        (1 - velStretch * 0.34);
 
       const sx = baseGliderWidth > 0 ? targetW / baseGliderWidth : 1;
       const sy = gliderHeight > 0 ? targetH / gliderHeight : 1;
       const tx = baseCenterX - baseGliderWidth * 0.5;
 
       currentCenter = baseCenterX;
+      currentY = gliderY;
 
       gliderEl.style.opacity = "1";
-      gliderEl.style.transform = `translate3d(${tx.toFixed(2)}px, 0, 0)`;
+      gliderEl.style.transform = `translate3d(${tx.toFixed(2)}px, ${gliderY.toFixed(2)}px, 0)`;
       gliderBodyEl.style.transform = `scale3d(${(sx * 1.03).toFixed(3)}, ${(sy * 1.03).toFixed(3)}, 1)`;
 
       if (
         Math.abs(targetRelX - smoothRelX) > 0.3 ||
+        Math.abs(targetRelY - smoothRelY) > 0.3 ||
         Math.abs(smoothVx) > 0.015
       ) {
         rafId = requestAnimationFrame(flushFrame);
@@ -528,7 +595,7 @@ export function MobileBottomNav({
       if (!rafId) rafId = requestAnimationFrame(flushFrame);
     };
 
-    const enterScrub = (clientX: number) => {
+    const enterScrub = (clientX: number, clientY: number) => {
       if (st.scrubbing) return;
       if (!cachedSlots.length) snapshotGeometry();
       const gliderEl = gliderRef.current;
@@ -536,8 +603,10 @@ export function MobileBottomNav({
 
       st.scrubbing = true;
       latestX = clientX;
+      latestY = clientY;
       latestVx = 0;
       smoothVx = 0;
+      currentY = 0;
       lastFrameTs = 0;
       window.clearTimeout(st.glideTimer);
 
@@ -548,6 +617,7 @@ export function MobileBottomNav({
       } else {
         smoothRelX = fingerRelX;
       }
+      smoothRelY = cachedDockHeight * 0.5;
 
       dockEl.classList.add("is-scrub-mode", "glider-ready");
       gliderEl.classList.remove("is-gliding");
@@ -607,7 +677,7 @@ export function MobileBottomNav({
       // Elastic settle dari posisi jari terakhir ke posisi slot tujuan
       const startSettleLeft = currentCenter - chosen.width * 0.5;
       gliderEl.style.width = `${chosen.width}px`;
-      gliderEl.style.transform = `translate3d(${startSettleLeft.toFixed(1)}px, 0, 0)`;
+      gliderEl.style.transform = `translate3d(${startSettleLeft.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
       gliderEl.style.opacity = "1";
       gliderEl.classList.toggle("is-accent", chosen.isMenu);
       void gliderEl.offsetWidth;
@@ -640,16 +710,19 @@ export function MobileBottomNav({
       if (e.button !== 0) return;
       activePointerId = e.pointerId;
       startX = e.clientX;
+      startY = e.clientY;
       lastX = e.clientX;
       latestX = e.clientX;
+      latestY = e.clientY;
       latestVx = 0;
       lastTime = performance.now();
       focusedSlot = null;
+      dockEl.style.transformOrigin = "";
       snapshotGeometry();
 
       window.clearTimeout(holdTimer);
       holdTimer = window.setTimeout(() => {
-        if (activePointerId !== null) enterScrub(latestX);
+        if (activePointerId !== null) enterScrub(latestX, latestY);
       }, 115);
     };
 
@@ -660,11 +733,15 @@ export function MobileBottomNav({
       latestVx = (e.clientX - lastX) / dt;
       lastX = e.clientX;
       latestX = e.clientX;
+      latestY = e.clientY;
       lastTime = now;
 
-      if (!st.scrubbing && Math.abs(e.clientX - startX) > 6) {
+      if (
+        !st.scrubbing &&
+        (Math.abs(e.clientX - startX) > 6 || Math.abs(e.clientY - startY) > 7)
+      ) {
         window.clearTimeout(holdTimer);
-        enterScrub(e.clientX);
+        enterScrub(e.clientX, e.clientY);
         return;
       }
       if (st.scrubbing) scheduleFrame();

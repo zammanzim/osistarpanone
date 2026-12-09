@@ -169,6 +169,34 @@
   background: var(--inv-bg);
   color: var(--yellow);
 }
+.osis-fab-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  margin-left: 2px;
+  border-radius: 6px;
+  border: 1.5px solid var(--bd);
+  background: var(--paper-2);
+  color: var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--sh);
+  font-family: inherit;
+  font-size: 0.66rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+.osis-fab-item.is-primary .osis-fab-kbd {
+  background: var(--inv-bg);
+  color: var(--yellow);
+}
+@media (max-width: 679px) {
+  .osis-fab-kbd {
+    display: none;
+  }
+}
 @media (max-width: 1023px) {
   .osis-fab {
     bottom: calc(80px + env(safe-area-inset-bottom, 0px));

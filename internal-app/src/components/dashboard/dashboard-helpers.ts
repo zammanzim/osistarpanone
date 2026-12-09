@@ -36,9 +36,53 @@ export function fmtShortDate(iso: string | null | undefined): string {
 
 export type WibSlot = "pagi" | "siang" | "sore" | "malam";
 
+export type FlagCode =
+  | "id"
+  | "gb"
+  | "fr"
+  | "es"
+  | "it"
+  | "de"
+  | "jp"
+  | "pt"
+  | "nl"
+  | "kr"
+  | "sa"
+  | "cn"
+  | "us";
+
 export interface ForeignGreeting {
   text: string;
   lang: string;
+}
+
+const LANG_FLAG_MAP: Record<string, FlagCode> = {
+  Inggris: "gb",
+  Prancis: "fr",
+  Spanyol: "es",
+  Italia: "it",
+  Jerman: "de",
+  Jepang: "jp",
+  Portugis: "pt",
+  Belanda: "nl",
+  Korea: "kr",
+  Arab: "sa",
+  Mandarin: "cn",
+  Hawaii: "us",
+  Sunda: "id",
+  Jawa: "id",
+  Bali: "id",
+  Padang: "id",
+  Aceh: "id",
+  Banjar: "id",
+  Bugis: "id",
+  Ambon: "id",
+  Batak: "id",
+  Papua: "id",
+};
+
+export function getGreetingFlagCode(lang: string): FlagCode {
+  return LANG_FLAG_MAP[lang] || "id";
 }
 
 export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {

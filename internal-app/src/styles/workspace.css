@@ -27,9 +27,6 @@
     order: 2;
   }
   .osis-mob-tabs-wrap {
-    position: sticky;
-    top: calc(var(--osis-nav-h, 64px) + 8px);
-    z-index: 20;
     margin-bottom: 14px;
   }
   .osis-cols.osis-mobile-tabbed.is-tab-main > .osis-side {

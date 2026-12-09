@@ -41,6 +41,8 @@ import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import { CalendarGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
+const EMPTY_KALENDER_ENTRIES: UnifiedEntry[] = [];
+
 export function KalenderPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -110,14 +112,33 @@ export function KalenderPage() {
     queryFn: () => fetchProgramList(angkatanAktif),
   });
 
-  // Build Month Calendar cells (42 cells / 6 weeks) — dipakai grid & rentang fetch agenda
+  // Build 3 bulan bersebelahan (kiri | tengah | kanan) agar swipe live carousel langsung penuh isi & agenda
+  const prevMonthDate = React.useMemo(
+    () => new Date(tahunAktif, bulanAktif - 1, 1, 12, 0, 0),
+    [tahunAktif, bulanAktif],
+  );
+  const nextMonthDate = React.useMemo(
+    () => new Date(tahunAktif, bulanAktif + 1, 1, 12, 0, 0),
+    [tahunAktif, bulanAktif],
+  );
+  const prevMonthCells = React.useMemo(
+    () => buildMonthCells(prevMonthDate.getFullYear(), prevMonthDate.getMonth()),
+    [prevMonthDate],
+  );
   const monthCells = React.useMemo(
     () => buildMonthCells(tahunAktif, bulanAktif),
     [tahunAktif, bulanAktif],
   );
+  const nextMonthCells = React.useMemo(
+    () => buildMonthCells(nextMonthDate.getFullYear(), nextMonthDate.getMonth()),
+    [nextMonthDate],
+  );
 
-  const agendaStart = monthCells[0]?.ymd || "";
-  const agendaEnd = monthCells[monthCells.length - 1]?.ymd || "";
+  const agendaStart = prevMonthCells[0]?.ymd || monthCells[0]?.ymd || "";
+  const agendaEnd =
+    nextMonthCells[nextMonthCells.length - 1]?.ymd ||
+    monthCells[monthCells.length - 1]?.ymd ||
+    "";
 
   const agendaQuery = useQuery({
     queryKey: [
@@ -242,12 +263,45 @@ export function KalenderPage() {
     namaSekbid,
   ]);
 
+  const entriesByDateMap = React.useMemo(() => {
+    const map = new Map<string, UnifiedEntry[]>();
+    if (!agendaStart || !agendaEnd) return map;
+    for (const it of filteredEntries) {
+      if (it.selesaiTgl < agendaStart || it.mulai > agendaEnd) continue;
+      const startYmd = it.mulai > agendaStart ? it.mulai : agendaStart;
+      const endYmd = it.selesaiTgl < agendaEnd ? it.selesaiTgl : agendaEnd;
+      const cur = fromYmd(startYmd);
+      const endMs = fromYmd(endYmd).getTime();
+      while (cur.getTime() <= endMs) {
+        const key = toYmd(cur);
+        const arr = map.get(key);
+        if (arr) arr.push(it);
+        else map.set(key, [it]);
+        cur.setDate(cur.getDate() + 1);
+      }
+    }
+    for (const arr of map.values()) {
+      arr.sort((a, b) =>
+        (a.jamMulai || "99:99").localeCompare(b.jamMulai || "99:99"),
+      );
+    }
+    return map;
+  }, [filteredEntries, agendaStart, agendaEnd]);
+
   const entriesForDate = React.useCallback(
-    (ymd: string) =>
-      filteredEntries
+    (ymd: string) => {
+      const hit = entriesByDateMap.get(ymd);
+      if (hit) return hit;
+      if (agendaStart && agendaEnd && ymd >= agendaStart && ymd <= agendaEnd) {
+        return EMPTY_KALENDER_ENTRIES;
+      }
+      return filteredEntries
         .filter((it) => ymd >= it.mulai && ymd <= it.selesaiTgl)
-        .sort((a, b) => (a.jamMulai || "99:99").localeCompare(b.jamMulai || "99:99")),
-    [filteredEntries],
+        .sort((a, b) =>
+          (a.jamMulai || "99:99").localeCompare(b.jamMulai || "99:99"),
+        );
+    },
+    [entriesByDateMap, agendaStart, agendaEnd, filteredEntries],
   );
 
   const selectedDayEntries = React.useMemo(
@@ -276,6 +330,15 @@ export function KalenderPage() {
     return map;
   }, [allEntries, tahunAktif, bulanAktif, viewMode, sumberFilter, kategoriFilter]);
 
+  const prevMonthLabel = React.useMemo(
+    () =>
+      prevMonthDate.toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+      }),
+    [prevMonthDate],
+  );
+
   const monthLabel = React.useMemo(
     () =>
       new Date(tahunAktif, bulanAktif, 1, 12, 0, 0).toLocaleDateString(
@@ -283,6 +346,15 @@ export function KalenderPage() {
         { month: "long", year: "numeric" },
       ),
     [tahunAktif, bulanAktif],
+  );
+
+  const nextMonthLabel = React.useMemo(
+    () =>
+      nextMonthDate.toLocaleDateString("id-ID", {
+        month: "long",
+        year: "numeric",
+      }),
+    [nextMonthDate],
   );
 
   const detailEntry = React.useMemo(
@@ -492,12 +564,7 @@ export function KalenderPage() {
     });
   }
 
-  const [monthSlide, setMonthSlide] = React.useState<"next" | "prev" | null>(
-    null,
-  );
-
   function shiftMonth(delta: number) {
-    setMonthSlide(delta > 0 ? "next" : "prev");
     const next = new Date(tahunAktif, bulanAktif + delta, 1, 12, 0, 0);
     setTahunAktif(next.getFullYear());
     setBulanAktif(next.getMonth());
@@ -505,11 +572,6 @@ export function KalenderPage() {
 
   function goToday() {
     const now = new Date();
-    const curVal = tahunAktif * 12 + bulanAktif;
-    const nowVal = now.getFullYear() * 12 + now.getMonth();
-    if (nowVal !== curVal) {
-      setMonthSlide(nowVal > curVal ? "next" : "prev");
-    }
     setTahunAktif(now.getFullYear());
     setBulanAktif(now.getMonth());
     handleSelectDate(toYmd(now), false);
@@ -611,11 +673,12 @@ export function KalenderPage() {
             <CalendarGridSkeleton />
           ) : viewMode === "month" ? (
             <KalenderMonthGrid
-              tahunAktif={tahunAktif}
-              bulanAktif={bulanAktif}
+              prevMonthLabel={prevMonthLabel}
               monthLabel={monthLabel}
+              nextMonthLabel={nextMonthLabel}
+              prevMonthCells={prevMonthCells}
               monthCells={monthCells}
-              monthSlide={monthSlide}
+              nextMonthCells={nextMonthCells}
               today={today}
               todayMs={todayMs}
               tglPilih={tglPilih}

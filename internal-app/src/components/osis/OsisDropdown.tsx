@@ -200,7 +200,7 @@ export function OsisDropdown({
       computePosition();
     };
 
-    const onMouseDown = (e: MouseEvent) => {
+    const onPointerDownOutside = (e: PointerEvent) => {
       const target = e.target as Node | null;
       if (
         target &&
@@ -253,14 +253,14 @@ export function OsisDropdown({
 
     window.addEventListener("scroll", onScrollOrResize, true);
     window.addEventListener("resize", onScrollOrResize, { passive: true });
-    document.addEventListener("mousedown", onMouseDown, true);
+    document.addEventListener("pointerdown", onPointerDownOutside, true);
     window.addEventListener("keydown", onKeyDown, true);
 
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("scroll", onScrollOrResize, true);
       window.removeEventListener("resize", onScrollOrResize);
-      document.removeEventListener("mousedown", onMouseDown, true);
+      document.removeEventListener("pointerdown", onPointerDownOutside, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, rendered, computePosition, closeMenu, filteredOptions, highlightIdx, onChange, showSearch]);
@@ -343,6 +343,7 @@ export function OsisDropdown({
               shown && "is-shown",
             )}
             onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
           >
             {showSearch && (
               <div className="dd-cari">
