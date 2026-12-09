@@ -34,6 +34,19 @@ const LazyDashboardQuotesSheet = React.lazy(() =>
   })),
 );
 
+function shuffledIndices(len: number, avoidFirst?: number): number[] {
+  const arr = Array.from({ length: len }, (_, i) => i);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  if (avoidFirst !== undefined && arr.length > 1 && arr[0] === avoidFirst) {
+    const swapIdx = 1 + Math.floor(Math.random() * (arr.length - 1));
+    [arr[0], arr[swapIdx]] = [arr[swapIdx], arr[0]];
+  }
+  return arr;
+}
+
 export function DashboardPage() {
   const {
     user,
@@ -57,7 +70,19 @@ export function DashboardPage() {
   } = usePreferences();
 
   const [now, setNow] = React.useState(() => new Date());
-  const [greetingSeed, setGreetingSeed] = React.useState(() =>
+  const wibSlot = getWibSlot(now);
+  const greetingQueueRef = React.useRef<{ slot: string; queue: number[] }>({
+    slot: "",
+    queue: [],
+  });
+  const [greetingIdx, setGreetingIdx] = React.useState<number>(() => {
+    const poolLen = FOREIGN_GREETINGS[getWibSlot(new Date())].length;
+    const bag = shuffledIndices(poolLen);
+    const first = bag.shift() ?? 0;
+    greetingQueueRef.current = { slot: getWibSlot(new Date()), queue: bag };
+    return first;
+  });
+  const [quoteSeed, setQuoteSeed] = React.useState(() =>
     Math.floor(Math.random() * 1000),
   );
   const [favSheetOpen, setFavSheetOpen] = React.useState(false);
@@ -100,11 +125,10 @@ export function DashboardPage() {
   const besok = shiftYmd(today, 1);
   const batas7 = shiftYmd(today, 7);
 
-  const wibSlot = getWibSlot(now);
   const sapaan = React.useMemo(() => {
     const pool = FOREIGN_GREETINGS[wibSlot];
-    return pool[greetingSeed % pool.length];
-  }, [wibSlot, greetingSeed]);
+    return pool[greetingIdx % pool.length];
+  }, [wibSlot, greetingIdx]);
 
   const namaDepan = React.useMemo(() => {
     const raw = (user?.nama || user?.username || "OSIS").trim();
@@ -252,9 +276,34 @@ export function DashboardPage() {
     (it) => diffDays(it.mulai, today) === 1,
   );
   const santaiQuote = React.useMemo(
-    () => activeQuotes[greetingSeed % activeQuotes.length] || SANTAI_QUOTES[0],
-    [activeQuotes, greetingSeed],
+    () => activeQuotes[quoteSeed % activeQuotes.length] || SANTAI_QUOTES[0],
+    [activeQuotes, quoteSeed],
   );
+
+  const handleCycleGreeting = React.useCallback(() => {
+    const poolLen = FOREIGN_GREETINGS[wibSlot].length;
+    if (poolLen <= 1) return;
+
+    if (
+      greetingQueueRef.current.slot !== wibSlot ||
+      greetingQueueRef.current.queue.length === 0
+    ) {
+      greetingQueueRef.current = {
+        slot: wibSlot,
+        queue: shuffledIndices(poolLen, greetingIdx % poolLen),
+      };
+    }
+
+    const nextIdx = greetingQueueRef.current.queue.shift() ?? 0;
+    setGreetingIdx(nextIdx);
+    setQuoteSeed((prev) => {
+      const len = activeQuotes.length;
+      if (len <= 1) return prev;
+      let next = Math.floor(Math.random() * len);
+      if (next === prev % len) next = (next + 1) % len;
+      return next;
+    });
+  }, [wibSlot, greetingIdx, activeQuotes.length]);
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-9 sm:space-y-11 pb-4">
@@ -265,7 +314,7 @@ export function DashboardPage() {
         jakartaDateShort={jakartaDateShort}
         sapaan={sapaan}
         namaDepan={namaDepan}
-        onCycleGreeting={() => setGreetingSeed((s) => s + 1)}
+        onCycleGreeting={handleCycleGreeting}
         firstToday={firstToday}
         hariIniTotal={kalenderBanner.hariIniTotal}
         besokFirst={besokFirst}

@@ -1096,8 +1096,10 @@ html[data-theme="dark"] .agenda-desk,
   .kb-btn,
   .kb-menu,
   .kb-item,
-  .osis-sb-panel,
-  .osis-sb-bar {
+  .osis-spot-pill,
+  .osis-spot-quick-clear,
+  .osis-spot-overlay,
+  .osis-spot-dialog {
     transition: none !important;
   }
 }

@@ -1,53 +1,355 @@
 /* =====================================================================
-   TOP-NAV INTEGRATED SEARCH & COLLAPSIBLE FILTER DRAWER 1:1
-   (from style.css .osis-top-search & osis2.css .in-topnav)
+   COMPACT PILL -> SPOTLIGHT COMMAND SEARCH & FILTER
+   Berlaku serentak di semua halaman modul (Header atas tetap bersih & lega).
    ===================================================================== */
-.osis-top-search {
-  position: sticky;
-  top: calc(76.4px + 8px);
-  z-index: 40;
-  width: 100%;
-}
-.osis-sb-bar {
-  background: var(--surface);
-  border: 3px solid var(--bd);
-  border-radius: 16px;
-  box-shadow: 4px 4px 0 var(--sh);
-  transition: box-shadow 0.14s ease, transform 0.14s ease, background-color 0.14s ease;
-}
-.osis-sb-bar:focus-within,
-.osis-top-search.open .osis-sb-bar {
-  box-shadow: 5px 5px 0 var(--sh);
-  background: var(--surface);
-}
-.osis-sb-row {
-  display: flex;
+
+/* 1. Floating Compact Trigger Pill di pojok kanan atas (portal body, 0px makan ruang konten) */
+.osis-spot-bar {
+  position: fixed;
+  top: calc(var(--osis-nav-h, 64px) + 10px);
+  right: 16px;
+  z-index: 29;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 8px 6px 14px;
-  min-height: 48px;
+  max-width: calc(100vw - 32px);
+  transition: opacity 0.14s ease, transform 0.14s ease;
 }
-.osis-sb-ico {
+
+.osis-spot-bar.is-hidden {
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+}
+
+@media (min-width: 1024px) {
+  .osis-spot-bar {
+    top: calc(var(--osis-nav-h, 76.4px) + 12px);
+    right: 22px;
+  }
+}
+
+.osis-spot-pill {
+  appearance: none;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  max-width: min(100%, 330px);
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 2.5px solid var(--bd);
+  background: var(--surface);
   color: var(--ink);
+  box-shadow:
+    3px 3px 0 var(--sh),
+    0 6px 16px rgba(26, 19, 20, 0.14);
+  cursor: pointer;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.osis-spot-pill:hover {
+  transform: translate(-1.5px, -1.5px);
+  box-shadow: 4.5px 4.5px 0 var(--sh);
+}
+
+.osis-spot-pill:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0 var(--sh);
+}
+
+.osis-spot-pill.is-active {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+
+.osis-spot-pill-ico {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--red);
+}
+
+.osis-spot-pill.is-active .osis-spot-pill-ico {
+  color: var(--on-yellow);
+}
+
+.osis-spot-pill-ph {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.osis-spot-pill-q {
+  font-size: 0.78rem;
+  font-weight: 900;
+  color: var(--on-yellow);
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 640px) {
+  .osis-spot-pill-q {
+    max-width: 185px;
+  }
+}
+
+.osis-spot-pill-sep {
+  width: 1.5px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--line);
   flex-shrink: 0;
 }
-.osis-sb-input {
+
+.osis-spot-pill.is-active .osis-spot-pill-sep {
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.osis-spot-pill-flt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  color: var(--gray);
+  flex-shrink: 0;
+}
+
+.osis-spot-pill.is-active .osis-spot-pill-flt {
+  color: var(--on-yellow);
+  font-weight: 900;
+}
+
+.osis-spot-kbd {
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1.5px solid var(--line);
+  background: var(--paper-2);
+  color: var(--gray);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+
+.osis-spot-quick-clear {
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 2.5px solid var(--bd);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow:
+    3px 3px 0 var(--sh),
+    0 6px 16px rgba(26, 19, 20, 0.14);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    transform 0.14s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.14s ease,
+    background-color 0.14s ease,
+    color 0.14s ease;
+}
+
+.osis-spot-quick-clear:hover {
+  background: var(--red);
+  color: #ffffff;
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--sh);
+}
+
+.osis-spot-quick-clear:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 1px 1px 0 var(--sh);
+}
+
+/* Sudut tajam (/tema -> sharp) */
+html[data-ui-radius="sharp"] .osis-spot-pill,
+html[data-ui-radius="sharp"] .osis-spot-quick-clear {
+  border-radius: 10px;
+}
+html[data-ui-radius="sharp"] .osis-spot-dialog {
+  border-radius: 12px;
+}
+
+/* 2. Spotlight Command Modal Overlay (z-98: di atas Header/Nav/FAB, di bawah Dropdown z-260) */
+.osis-spot-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 98;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(18px, 8vh, 84px) 14px 20px;
+  background: rgba(15, 10, 11, 0.48);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+
+.osis-spot-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.osis-spot-dialog {
+  width: 100%;
+  max-width: 580px;
+  border-radius: 22px;
+  border: 3px solid var(--bd);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 7px 7px 0 var(--sh);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-10px) scale(0.97);
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.16s ease;
+}
+
+.osis-spot-overlay.open .osis-spot-dialog {
+  transform: none;
+  opacity: 1;
+}
+
+/* Stripe khas Neo-Brutalism OSIS di bagian atas dialog */
+.osis-spot-dialog::before {
+  content: "";
+  display: block;
+  height: 5px;
+  width: 100%;
+  flex-shrink: 0;
+  border-bottom: 2px solid var(--bd);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--red) 0 10px,
+    var(--inv-bg) 10px 20px,
+    var(--yellow) 20px 30px,
+    var(--inv-bg) 30px 40px
+  );
+}
+
+.osis-spot-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+}
+
+.osis-spot-input-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  color: var(--red);
+}
+
+.osis-spot-input {
   flex: 1;
   min-width: 0;
   border: none;
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.96rem;
   font-weight: 700;
   color: var(--ink);
-  padding: 6px 4px;
+  padding: 4px 0;
 }
-.osis-sb-input::placeholder {
+
+.osis-spot-input::placeholder {
   color: var(--gray);
   font-weight: 600;
   opacity: 0.85;
 }
+
+.osis-spot-body {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 14px 14px;
+  border-top: 2px dashed var(--line);
+  background: var(--paper);
+  max-height: min(48vh, 380px);
+  overflow-y: auto;
+}
+
+.osis-spot-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.osis-spot-hint {
+  min-width: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--gray);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.osis-spot-done {
+  appearance: none;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 13px;
+  border-radius: 10px;
+  border: 2px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-size: 0.75rem;
+  font-weight: 900;
+  box-shadow: 2.5px 2.5px 0 var(--sh);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    transform 0.12s cubic-bezier(0.34, 1.4, 0.64, 1),
+    box-shadow 0.12s ease;
+}
+
+.osis-spot-done:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3.5px 3.5px 0 var(--sh);
+}
+
+.osis-spot-done:active {
+  transform: translate(1.5px, 1.5px);
+  box-shadow: 0 0 0 var(--sh);
+}
+
+/* =====================================================================
+   SHARED FILTER FIELD PRIMITIVES (dipakai langsung oleh semua 14 halaman)
+   ===================================================================== */
 .osis-sb-clear {
   width: 28px;
   height: 28px;
@@ -64,45 +366,7 @@
   background: var(--yellow);
   color: var(--on-yellow);
 }
-.osis-sb-divider {
-  width: 2px;
-  height: 24px;
-  background: var(--line);
-  flex-shrink: 0;
-  margin: 0 2px;
-}
-.osis-sb-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 2px solid var(--bd);
-  border-radius: 11px;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 900;
-  padding: 7px 11px;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-.osis-sb-filter-btn:hover {
-  background: var(--paper-2);
-}
-.osis-sb-filter-btn.has-active {
-  background: #fff3bf;
-}
-html[data-theme="dark"] .osis-sb-filter-btn.has-active,
-.dark .osis-sb-filter-btn.has-active {
-  background: var(--tone-amber-bg);
-  color: var(--tone-amber-fg);
-}
-.osis-top-search.open .osis-sb-filter-btn {
-  background: var(--inv-bg) !important;
-  color: var(--yellow) !important;
-}
+
 .osis-sb-badge {
   display: inline-grid;
   place-items: center;
@@ -117,56 +381,14 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
   font-weight: 900;
   line-height: 1;
 }
-.osis-top-search.open .osis-sb-badge {
-  border-color: var(--yellow);
-}
-.osis-sb-chev {
-  transition: transform 0.16s ease;
-}
-.osis-top-search.open .osis-sb-chev {
-  transform: rotate(180deg);
-}
-.osis-sb-panel {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(100% + 8px);
-  z-index: 66;
-  background: var(--surface);
-  border: 3px solid var(--bd);
-  border-radius: 18px;
-  padding: 13px 14px;
-  box-shadow: 6px 6px 0 var(--sh);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-6px);
-  pointer-events: none;
-  transition:
-    opacity 0.13s ease,
-    transform 0.14s ease,
-    visibility 0s linear 0.14s;
-}
-.osis-top-search.open .osis-sb-panel {
-  opacity: 1;
-  visibility: visible;
-  transform: none;
-  pointer-events: auto;
-  transition:
-    opacity 0.15s ease,
-    transform 0.16s ease,
-    visibility 0s;
-}
+
 .osis-sb-panel-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 2px dashed var(--line);
 }
+
 .osis-sb-panel-title {
   font-size: 0.68rem;
   font-weight: 900;
@@ -177,32 +399,32 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
   align-items: center;
   gap: 6px;
 }
-.osis-sb-panel-acts {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
+
 .osis-sb-close {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   border: 2px solid var(--bd);
   background: var(--paper);
   color: var(--ink);
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.12s ease, color 0.12s ease;
 }
 .osis-sb-close:hover {
   background: var(--yellow);
   color: var(--on-yellow);
 }
+
 .osis-sb-fields {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 12px;
   align-items: flex-end;
 }
+
 .osis-sb-field {
   display: flex;
   flex-direction: column;
@@ -222,17 +444,19 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
 .osis-sb-field.full-row {
   flex: 1 1 100%;
 }
+
 .osis-sb-pills {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
+
 .osis-sb-date {
   width: 100%;
   min-height: 38px;
   border: 2px solid var(--bd);
   border-radius: 10px;
-  background-color: var(--paper);
+  background-color: var(--surface);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.8rem;
@@ -242,14 +466,14 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
 }
 .osis-sb-date:focus {
   border-color: var(--red);
-  background-color: var(--surface);
 }
+
 .osis-sb-select {
   width: 100%;
   min-height: 38px;
   border: 2px solid var(--bd);
   border-radius: 10px;
-  background-color: var(--paper);
+  background-color: var(--surface);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.8rem;
@@ -266,17 +490,17 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
 }
 .osis-sb-select:focus {
   border-color: var(--red);
-  background-color: var(--surface);
 }
+
 .osis-sb-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 5px 11px;
   border: 2px solid var(--bd);
   border-radius: 10px;
-  background: var(--paper);
+  background: var(--surface);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.74rem;
@@ -291,168 +515,4 @@ html[data-theme="dark"] .osis-sb-filter-btn.has-active,
 .osis-sb-pill[aria-pressed="true"] {
   background: var(--inv-bg);
   color: var(--yellow);
-}
-.osis-sb-nav-trigger {
-  display: none;
-  position: relative;
-  flex-shrink: 0;
-}
-.osis-sb-nav-trigger.has-active {
-  background: #fff3bf;
-  color: var(--red);
-}
-html[data-theme="dark"] .osis-sb-nav-trigger.has-active,
-.dark .osis-sb-nav-trigger.has-active {
-  background: var(--tone-amber-bg);
-  color: var(--tone-amber-fg);
-}
-.osis-top-search.in-topnav.mob-open .osis-sb-nav-trigger {
-  background: var(--inv-bg) !important;
-  color: var(--yellow) !important;
-}
-.osis-sb-nav-dot {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--red);
-  color: #fff;
-  border: 1.5px solid var(--bd);
-  font-size: 0.6rem;
-  font-weight: 900;
-  display: grid;
-  place-items: center;
-  line-height: 1;
-}
-.osis-sb-nav-dot.is-dot {
-  min-width: 10px;
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  top: -3px;
-  right: -3px;
-}
-
-@media (min-width: 1120px) {
-  .osis-top-search.in-topnav {
-    position: relative;
-    top: auto;
-    z-index: 68;
-    width: auto;
-    flex: 0 1 370px;
-    min-width: 210px;
-    max-width: 390px;
-  }
-  .osis-top-search.in-topnav .osis-sb-bar {
-    background: var(--paper);
-    border: 2.5px solid var(--bd);
-    border-radius: 12px;
-    box-shadow: 2.5px 2.5px 0 var(--sh);
-  }
-  .osis-top-search.in-topnav .osis-sb-bar:focus-within,
-  .osis-top-search.in-topnav.open .osis-sb-bar {
-    background: var(--surface);
-    box-shadow: 3.5px 3.5px 0 var(--sh);
-  }
-  .osis-top-search.in-topnav .osis-sb-row {
-    min-height: 36px;
-    padding: 3px 5px 3px 11px;
-    gap: 5px;
-  }
-  .osis-top-search.in-topnav .osis-sb-ico {
-    color: var(--red);
-  }
-  .osis-top-search.in-topnav .osis-sb-input {
-    font-size: 0.8rem;
-    padding: 4px 2px;
-  }
-  .osis-top-search.in-topnav .osis-sb-clear {
-    width: 22px;
-    height: 22px;
-    border-width: 1.5px;
-  }
-  .osis-top-search.in-topnav .osis-sb-divider {
-    height: 18px;
-    width: 1.5px;
-    margin: 0 1px;
-  }
-  .osis-top-search.in-topnav .osis-sb-filter-btn {
-    padding: 4px 9px;
-    font-size: 0.72rem;
-    border-radius: 8px;
-    border-width: 1.5px;
-    gap: 5px;
-    background: var(--surface);
-  }
-  .osis-top-search.in-topnav .osis-sb-filter-btn.has-active {
-    background: #fff3bf;
-  }
-  html[data-theme="dark"] .osis-top-search.in-topnav .osis-sb-filter-btn.has-active,
-  .dark .osis-top-search.in-topnav .osis-sb-filter-btn.has-active {
-    background: var(--tone-amber-bg);
-    color: var(--tone-amber-fg);
-  }
-  .osis-top-search.in-topnav .osis-sb-panel {
-    left: auto;
-    right: 0;
-    top: calc(100% + 10px);
-    width: min(540px, calc(100vw - 340px));
-    z-index: 75;
-  }
-}
-
-@media (max-width: 1119px) {
-  .osis-top-search.in-topnav {
-    position: static;
-    top: auto;
-    width: auto;
-    flex: 0 0 auto;
-  }
-  .osis-top-search.in-topnav .osis-sb-nav-trigger {
-    display: inline-grid;
-  }
-  .osis-top-search.in-topnav .osis-sb-bar {
-    position: absolute;
-    left: 12px;
-    right: 12px;
-    top: calc(100% + 8px);
-    z-index: 74;
-    background: var(--surface);
-    border: 3px solid var(--bd);
-    border-radius: 15px;
-    box-shadow: 5px 5px 0 var(--sh);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-6px);
-    pointer-events: none;
-    transition:
-      opacity 0.13s ease,
-      transform 0.14s ease,
-      visibility 0s linear 0.14s;
-  }
-  .osis-top-search.in-topnav.mob-open .osis-sb-bar {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
-    pointer-events: auto;
-    transition:
-      opacity 0.15s ease,
-      transform 0.16s ease,
-      visibility 0s;
-  }
-  .osis-top-search.in-topnav .osis-sb-panel {
-    left: 12px;
-    right: 12px;
-    width: auto;
-    top: calc(100% + 66px);
-    z-index: 75;
-  }
-  .osis-top-search.in-topnav:not(.mob-open) .osis-sb-panel {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
 }
