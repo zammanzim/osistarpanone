@@ -6,12 +6,109 @@ import { supabase } from "./supabase";
 export type PushSubState = "aktif" | "mati" | "diblokir" | "tak-dukung";
 
 const PUSH_CHANGE_EVENT = "osis-push-change";
+const FCM_TOKEN_KEY = "osis_fcm_token";
+const FCM_DISABLED_KEY = "osis_fcm_disabled";
+const FCM_SYNCED_KEY = "osis_fcm_synced";
+const FCM_NATIVE_PREFIX = "https://fcm-native.osistarpanone.internal/token/";
 
 function emitPushChange() {
   try {
     window.dispatchEvent(new CustomEvent(PUSH_CHANGE_EVENT));
   } catch {
     // Abaikan
+  }
+}
+
+/**
+ * Tangkap #fcm_token=<token> yang dioper dari LauncherActivity APK Android,
+ * simpan ke localStorage, lalu bersihkan dari URL agar tidak bocor ke history.
+ */
+export function captureFcmTokenFromLocation(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const rawHash = window.location.hash || "";
+    if (!rawHash || !rawHash.includes("fcm_token=")) {
+      return localStorage.getItem(FCM_TOKEN_KEY) || "";
+    }
+    const stripped = rawHash.replace(/^#/, "");
+    const parts = stripped.split("&").filter(Boolean);
+    let foundToken = "";
+    const rest: string[] = [];
+    for (const p of parts) {
+      if (p.startsWith("fcm_token=")) {
+        foundToken = decodeURIComponent(p.slice("fcm_token=".length)).trim();
+      } else {
+        rest.push(p);
+      }
+    }
+    if (foundToken.length >= 20) {
+      localStorage.setItem(FCM_TOKEN_KEY, foundToken);
+      const nextHash = rest.length > 0 ? `#${rest.join("&")}` : "";
+      const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
+      window.history.replaceState(window.history.state, "", nextUrl);
+      return foundToken;
+    }
+  } catch {
+    // Abaikan storage/history error
+  }
+  try {
+    return localStorage.getItem(FCM_TOKEN_KEY) || "";
+  } catch {
+    return "";
+  }
+}
+
+export function getStoredFcmToken(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return (localStorage.getItem(FCM_TOKEN_KEY) || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function isNativeFcmApp(): boolean {
+  return getStoredFcmToken().length >= 20;
+}
+
+function isFcmOptedOut(): boolean {
+  try {
+    return localStorage.getItem(FCM_DISABLED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+async function persistFcmTokenToDb(
+  token: string,
+  user: OsisUser | null,
+): Promise<void> {
+  const endpoint = `${FCM_NATIVE_PREFIX}${token}`;
+  const { data, error } = await supabase.rpc("simpan_push_sub", {
+    p_endpoint: endpoint,
+    p_p256dh: "FCM_NATIVE_ANDROID",
+    p_auth: "fcm_v1",
+    p_audience: "osis",
+    p_user_key: osisUserKey(user),
+    p_device_id: getDeviceId(),
+  });
+  if (error) throw error;
+  if (data && data !== "OK") throw new Error(String(data));
+}
+
+async function cleanupLegacyWebPushOnThisDevice(): Promise<void> {
+  if (!("serviceWorker" in navigator)) return;
+  try {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = reg ? await reg.pushManager.getSubscription() : null;
+    if (!sub) return;
+    const ep = sub.endpoint;
+    await sub.unsubscribe().catch(() => {});
+    if (ep) {
+      await supabase.rpc("hapus_push_sub", { p_endpoint: ep });
+    }
+  } catch {
+    // Abaikan error cleanup Web Push lama
   }
 }
 
@@ -95,6 +192,15 @@ async function persistPushSubToDb(
 }
 
 export async function getPushSubscriptionState(): Promise<PushSubState> {
+  const fcmTok = captureFcmTokenFromLocation();
+  if (fcmTok.length >= 20) {
+    if (isFcmOptedOut()) return "mati";
+    try {
+      return localStorage.getItem(FCM_SYNCED_KEY) === "1" ? "aktif" : "mati";
+    } catch {
+      return "aktif";
+    }
+  }
   if (!isPushSupported()) return "tak-dukung";
   try {
     if (Notification.permission === "denied") return "diblokir";
@@ -110,6 +216,21 @@ export async function getPushSubscriptionState(): Promise<PushSubState> {
 export async function enablePushNotifications(
   user: OsisUser | null,
 ): Promise<void> {
+  const fcmTok = captureFcmTokenFromLocation();
+  if (fcmTok.length >= 20) {
+    await persistFcmTokenToDb(fcmTok, user);
+    try {
+      localStorage.removeItem(FCM_DISABLED_KEY);
+      localStorage.setItem(FCM_SYNCED_KEY, "1");
+    } catch {
+      // Abaikan
+    }
+    // Bersihkan Web Push Chrome lama di HP yang sama agar tidak dobel notif
+    await cleanupLegacyWebPushOnThisDevice();
+    emitPushChange();
+    return;
+  }
+
   if (!isPushSupported()) {
     throw new Error(
       "Perangkat/browser ini belum mendukung Web Push. Di iPhone, tambahkan ke Layar Utama dulu.",
@@ -135,6 +256,26 @@ export async function enablePushNotifications(
 }
 
 export async function disablePushNotifications(): Promise<void> {
+  const fcmTok = getStoredFcmToken();
+  if (fcmTok.length >= 20) {
+    try {
+      localStorage.setItem(FCM_DISABLED_KEY, "1");
+      localStorage.removeItem(FCM_SYNCED_KEY);
+    } catch {
+      // Abaikan
+    }
+    try {
+      await supabase.rpc("hapus_push_sub", {
+        p_endpoint: `${FCM_NATIVE_PREFIX}${fcmTok}`,
+      });
+    } catch {
+      // Abaikan
+    }
+    await cleanupLegacyWebPushOnThisDevice();
+    emitPushChange();
+    return;
+  }
+
   if (!isPushSupported()) return;
   const reg = await navigator.serviceWorker.getRegistration();
   const sub = reg ? await reg.pushManager.getSubscription() : null;
@@ -156,7 +297,22 @@ export async function disablePushNotifications(): Promise<void> {
 export async function syncExistingPushSubscription(
   user: OsisUser | null,
 ): Promise<void> {
-  if (!user || !isPushSupported()) return;
+  if (!user) return;
+  const fcmTok = captureFcmTokenFromLocation();
+  if (fcmTok.length >= 20) {
+    if (isFcmOptedOut()) return;
+    try {
+      await persistFcmTokenToDb(fcmTok, user);
+      localStorage.setItem(FCM_SYNCED_KEY, "1");
+      await cleanupLegacyWebPushOnThisDevice();
+      emitPushChange();
+    } catch {
+      // Silent background sync
+    }
+    return;
+  }
+
+  if (!isPushSupported()) return;
   if (Notification.permission !== "granted") return;
   try {
     const reg = await navigator.serviceWorker.getRegistration();
@@ -207,12 +363,14 @@ export interface PushKirimResult {
 export interface PushStatusResult {
   vapid_public_ok?: boolean;
   vapid_private_ok?: boolean;
+  fcm_ok?: boolean;
   kunci_cocok_frontend?: boolean | null;
   subscriber?: {
     total?: number;
     publik?: number;
     osis?: number;
     semua?: number;
+    fcm_native?: number;
   };
   user_devices?: Record<string, number>;
   error?: string;

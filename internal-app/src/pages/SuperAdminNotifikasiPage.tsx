@@ -29,6 +29,7 @@ import {
   enablePushNotifications,
   fetchPushStatus,
   getPushSubscriptionState,
+  isNativeFcmApp,
   kirimPushManual,
   subscribePushStateChange,
   type PushKirimResult,
@@ -568,7 +569,9 @@ export function SuperAdminNotifikasiPage() {
                   </div>
                   <div className="text-[11px] font-bold text-[var(--gray)]">
                     {devicePushState === "aktif"
-                      ? "Terdaftar sebagai subscriber OSIS"
+                      ? isNativeFcmApp()
+                        ? "Terdaftar via FCM Native (APK)"
+                        : "Terdaftar sebagai subscriber OSIS"
                       : devicePushState === "diblokir"
                         ? "Izin diblokir di Pengaturan HP"
                         : devicePushState === "tak-dukung"
@@ -658,6 +661,7 @@ export function SuperAdminNotifikasiPage() {
                     [
                       ["VAPID Public Secret", Boolean(pushStatus?.vapid_public_ok)],
                       ["VAPID Private Secret", Boolean(pushStatus?.vapid_private_ok)],
+                      ["FCM Native (APK Android)", Boolean(pushStatus?.fcm_ok)],
                       [
                         "Kunci Frontend Cocok",
                         pushStatus?.kunci_cocok_frontend !== false,

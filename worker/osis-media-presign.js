@@ -491,7 +491,176 @@ const PUSH_BATCH_DEFAULT = 35;
 const PUSH_BATCH_MAX = 38;
 const PUSH_FETCH_LIMIT = 1000;
 
+const FCM_NATIVE_PREFIX = "https://fcm-native.osistarpanone.internal/token/";
+
+function ekstrakFcmToken(endpoint) {
+  const s = String(endpoint || "").trim();
+  if (!s.startsWith(FCM_NATIVE_PREFIX)) return "";
+  const tok = s.slice(FCM_NATIVE_PREFIX.length).trim();
+  return tok.length >= 20 ? tok : "";
+}
+
+function parseFcmServiceAccount(env) {
+  if (!env || !env.FCM_SERVICE_ACCOUNT) return null;
+  try {
+    const obj = JSON.parse(String(env.FCM_SERVICE_ACCOUNT));
+    if (
+      obj &&
+      typeof obj.project_id === "string" &&
+      typeof obj.client_email === "string" &&
+      typeof obj.private_key === "string" &&
+      obj.project_id.trim() &&
+      obj.client_email.trim() &&
+      obj.private_key.includes("PRIVATE KEY")
+    ) {
+      return {
+        project_id: obj.project_id.trim(),
+        client_email: obj.client_email.trim(),
+        private_key: obj.private_key.trim(),
+      };
+    }
+  } catch {}
+  return null;
+}
+
+let fcmAccessCache = null;
+
+function pemKeDerBytes(pem) {
+  const clean = String(pem || "")
+    .replace(/-----BEGIN [A-Z ]+-----/g, "")
+    .replace(/-----END [A-Z ]+-----/g, "")
+    .replace(/\s+/g, "");
+  const bin = atob(clean);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function ambilFcmAccessToken(env, forceRefresh = false) {
+  const sa = parseFcmServiceAccount(env);
+  if (!sa) {
+    throw new Error("Secret FCM_SERVICE_ACCOUNT belum dikonfigurasi di Worker.");
+  }
+  const nowMs = Date.now();
+  if (
+    !forceRefresh &&
+    fcmAccessCache &&
+    fcmAccessCache.projectId === sa.project_id &&
+    fcmAccessCache.expMs > nowMs + 60_000
+  ) {
+    return fcmAccessCache;
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  const header = bytesKeB64u(new TextEncoder().encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claim = bytesKeB64u(new TextEncoder().encode(JSON.stringify({
+    iss: sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: nowSec,
+    exp: nowSec + 3600,
+  })));
+  const input = `${header}.${claim}`;
+  const key = await crypto.subtle.importKey(
+    "pkcs8",
+    pemKeDerBytes(sa.private_key),
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = new Uint8Array(
+    await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(input)),
+  );
+  const assertion = `${input}.${bytesKeB64u(sig)}`;
+
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${encodeURIComponent(assertion)}`,
+  });
+  if (!res.ok) {
+    throw new Error(`FCM OAuth2 gagal (${res.status})`);
+  }
+  const j = await res.json();
+  if (!j || !j.access_token) {
+    throw new Error("FCM OAuth2 tidak mengembalikan access_token.");
+  }
+  const ttlSec = Math.max(300, Number(j.expires_in || 3600) - 300);
+  fcmAccessCache = {
+    token: String(j.access_token),
+    projectId: sa.project_id,
+    expMs: Date.now() + ttlSec * 1000,
+  };
+  return fcmAccessCache;
+}
+
+async function kirimSatuFcm(fcmToken, payloadObj, env, retried = false) {
+  const auth = await ambilFcmAccessToken(env, retried);
+  const judul = String(payloadObj.judul || "OSIS TARPAN ONE").slice(0, 80);
+  const isi = String(payloadObj.isi || "Ada info baru.").slice(0, 180);
+  const url = String(payloadObj.url || "/informasi").slice(0, 300);
+  const tag = String(payloadObj.tag || "tarpan").slice(0, 64);
+
+  const res = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(auth.projectId)}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${auth.token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          token: fcmToken,
+          notification: {
+            title: judul,
+            body: isi,
+          },
+          android: {
+            priority: "HIGH",
+            ttl: "86400s",
+            notification: {
+              channel_id: "osis_high_priority",
+              sound: "default",
+              default_vibrate_timings: true,
+              notification_priority: "PRIORITY_MAX",
+              visibility: "PUBLIC",
+              color: "#E11D2E",
+              tag,
+            },
+          },
+          data: {
+            judul,
+            isi,
+            url,
+            tag,
+          },
+        },
+      }),
+    },
+  );
+
+  if (res.status === 401 && !retried) {
+    fcmAccessCache = null;
+    return kirimSatuFcm(fcmToken, payloadObj, env, true);
+  }
+  if (res.status === 404) return 410;
+  if (res.status === 400) {
+    try {
+      const errTxt = await res.text();
+      if (/UNREGISTERED|NOT_FOUND|registration token is not a valid/i.test(errTxt)) {
+        return 410;
+      }
+    } catch {}
+  }
+  return res.status;
+}
+
 async function kirimSatuPush(sub, payloadObj, env, jwtCache) {
+  const fcmToken = ekstrakFcmToken(sub && sub.endpoint);
+  if (fcmToken) {
+    return kirimSatuFcm(fcmToken, payloadObj, env);
+  }
   const ep = new URL(sub.endpoint);
   if (!endpointPushValid(ep)) {
     throw new Error("Endpoint push tidak diizinkan.");
@@ -957,19 +1126,21 @@ async function tanganiPushStatus(req, env) {
     const priv = b64uKeBytes(env.VAPID_PRIVATE);
     privOk = priv.length === 32;
   } catch { privOk = false; }
+  const fcmOk = Boolean(parseFcmServiceAccount(env));
   const isSuper = await cekSuper(env, authUserId);
-  const hitung = { total: 0, publik: 0, osis: 0, semua: 0 };
+  const hitung = { total: 0, publik: 0, osis: 0, semua: 0, fcm_native: 0 };
   const userDevices = {};
   try {
     const base = String(env.SUPABASE_URL).replace(/\/$/, "");
     const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
-    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=audience,user_key&limit=1000`, { headers: h });
+    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=audience,user_key,endpoint&limit=1000`, { headers: h });
     if (r.ok) {
       const arr = await r.json();
       (arr || []).forEach((s) => {
         hitung.total++;
         const a = String(s.audience || "");
         if (hitung[a] !== undefined) hitung[a]++;
+        if (ekstrakFcmToken(s.endpoint)) hitung.fcm_native++;
         if (isSuper && (a === "osis" || a === "semua")) {
           const uk = String(s.user_key || "").trim().toLowerCase();
           const m = /^osis:(\d+)$/.exec(uk);
@@ -991,6 +1162,7 @@ async function tanganiPushStatus(req, env) {
     ok: true,
     vapid_public_ok: pubOk,
     vapid_private_ok: privOk,
+    fcm_ok: fcmOk,
     vapid_subject: String(env.VAPID_SUBJECT || "mailto:admin@osistarpanone.my.id"),
     kunci_cocok_frontend: kunciCocok,
     subscriber: hitung,

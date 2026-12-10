@@ -1,8 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { registerSW } from "virtual:pwa-register";
+import { captureFcmTokenFromLocation } from "./lib/push-api";
 import "./index.css";
 import App from "./App";
+
+// Tangkap token FCM native dari APK Android sebelum router berjalan
+captureFcmTokenFromLocation();
 
 // Auto-update Service Worker untuk PWA & Android TWA (cek update tiap balik foreground / 30 menit)
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
