@@ -600,9 +600,11 @@ async function tanganiPushKirim(req, env) {
   const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
 
   let kalRow = null;
+  let isSuperBroadcast = false;
   if (body && body.only_super) {
     const superUser = await cekSuper(env, authUserId);
     if (!superUser) return jsonResponse({ error: "Halaman ini khusus super admin." }, 403, env, req);
+    isSuperBroadcast = true;
   } else if (body && body.modul === "kalender") {
     const kalId = Number(body.kalender_id || 0);
     if (!kalId) return jsonResponse({ error: "ID jadwal kalender tidak valid." }, 400, env, req);
@@ -621,18 +623,47 @@ async function tanganiPushKirim(req, env) {
 
   const judul = String(body.judul || "").trim().slice(0, 80);
   const isi = String(body.isi || "").trim().slice(0, 180);
-  let urlTarget = String(body.url || "#/informasi").trim().slice(0, 300) || "#/informasi";
+  let urlTarget = String(body.url || "/informasi").trim().slice(0, 300) || "/informasi";
   if (/^https?:\/\//i.test(urlTarget)) {
     try {
       const u = new URL(urlTarget);
-      if (u.hostname.toLowerCase() !== "osistarpanone.my.id") urlTarget = "#/informasi";
+      const hostLow = u.hostname.toLowerCase();
+      if (hostLow !== "osistarpanone.my.id" && hostLow !== "app.osistarpanone.my.id") {
+        urlTarget = "/informasi";
+      }
     } catch {
-      urlTarget = "#/informasi";
+      urlTarget = "/informasi";
     }
-  } else if (!/^(#\/|osis\/|polling|changelog)/i.test(urlTarget)) {
+  } else if (
+    urlTarget.startsWith("//") ||
+    !/^(\/[a-z0-9_-]|#\/|osis\/|polling|changelog)/i.test(urlTarget)
+  ) {
     urlTarget = "#/informasi";
   }
-  let aud = kalRow ? "osis" : String(body.audience || "publik").trim().toLowerCase();
+
+  // Target granular khusus Super Admin: custom user_ids, sekbid_ids, dan/atau angkatan_id
+  const parseIdList = (raw, maxLen) => {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    for (const v of raw) {
+      const n = Number(v);
+      if (Number.isInteger(n) && n > 0) {
+        seen.add(n);
+        if (seen.size >= maxLen) break;
+      }
+    }
+    return [...seen];
+  };
+  const targetUserIds = isSuperBroadcast ? parseIdList(body.target_user_ids, 500) : [];
+  const targetSekbidIds = isSuperBroadcast ? parseIdList(body.target_sekbid_ids, 50) : [];
+  const rawAngId = isSuperBroadcast ? Number(body.target_angkatan_id || 0) : 0;
+  const targetAngkatanId =
+    Number.isInteger(rawAngId) && rawAngId > 0 ? rawAngId : null;
+  const hasCustomFilter = targetUserIds.length > 0 || targetSekbidIds.length > 0;
+
+  let aud = (kalRow || hasCustomFilter)
+    ? "osis"
+    : String(body.audience || "publik").trim().toLowerCase();
   if (!["publik", "osis", "semua"].includes(aud)) aud = "publik";
   if (!judul || !isi) return jsonResponse({ error: "Judul + isi wajib diisi." }, 400, env, req);
 
@@ -671,6 +702,33 @@ async function tanganiPushKirim(req, env) {
         return allowed.has(uk);
       });
     }
+  } else if (isSuperBroadcast && cocok.length && (hasCustomFilter || (aud === "osis" && targetAngkatanId))) {
+    let allowedKeys = null;
+    if (targetUserIds.length > 0) {
+      allowedKeys = new Set(targetUserIds.map((id) => `osis:${id}`));
+    } else {
+      const params = ["select=id", "limit=1000"];
+      if (targetSekbidIds.length > 0) {
+        params.push(`sekbid_id=in.(${targetSekbidIds.join(",")})`);
+      }
+      if (targetAngkatanId) {
+        params.push(`angkatan_id=eq.${targetAngkatanId}`);
+      }
+      try {
+        const ru = await fetch(`${base}/rest/v1/osis_users?${params.join("&")}`, { headers: h });
+        if (!ru.ok) throw new Error("DB " + ru.status);
+        const uArr = await ru.json();
+        allowedKeys = new Set(
+          Array.isArray(uArr) ? uArr.map((u) => `osis:${Number(u.id)}`) : [],
+        );
+      } catch {
+        return jsonResponse({ error: "Gagal memfilter target pengurus." }, 500, env, req);
+      }
+    }
+    cocok = cocok.filter((s) => {
+      const uk = String((s && s.user_key) || "").trim().toLowerCase();
+      return Boolean(uk && allowedKeys && allowedKeys.has(uk));
+    });
   }
 
   const potongan = cocok.slice(0, batchSize);
@@ -899,17 +957,26 @@ async function tanganiPushStatus(req, env) {
     const priv = b64uKeBytes(env.VAPID_PRIVATE);
     privOk = priv.length === 32;
   } catch { privOk = false; }
+  const isSuper = await cekSuper(env, authUserId);
   const hitung = { total: 0, publik: 0, osis: 0, semua: 0 };
+  const userDevices = {};
   try {
     const base = String(env.SUPABASE_URL).replace(/\/$/, "");
     const h = { apikey: env.SUPABASE_SERVICE_KEY, Authorization: "Bearer " + env.SUPABASE_SERVICE_KEY };
-    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=audience&limit=1000`, { headers: h });
+    const r = await fetch(`${base}/rest/v1/push_subscriptions?select=audience,user_key&limit=1000`, { headers: h });
     if (r.ok) {
       const arr = await r.json();
       (arr || []).forEach((s) => {
         hitung.total++;
         const a = String(s.audience || "");
         if (hitung[a] !== undefined) hitung[a]++;
+        if (isSuper && (a === "osis" || a === "semua")) {
+          const uk = String(s.user_key || "").trim().toLowerCase();
+          const m = /^osis:(\d+)$/.exec(uk);
+          if (m) {
+            userDevices[m[1]] = (userDevices[m[1]] || 0) + 1;
+          }
+        }
       });
     }
   } catch {}
@@ -927,6 +994,7 @@ async function tanganiPushStatus(req, env) {
     vapid_subject: String(env.VAPID_SUBJECT || "mailto:admin@osistarpanone.my.id"),
     kunci_cocok_frontend: kunciCocok,
     subscriber: hitung,
+    ...(isSuper ? { user_devices: userDevices } : {}),
   }, 200, env, req);
 }
 

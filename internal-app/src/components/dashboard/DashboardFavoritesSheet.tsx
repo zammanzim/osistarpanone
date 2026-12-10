@@ -1,5 +1,9 @@
 import { Check, Pin, RotateCcw } from "lucide-react";
-import { MAX_PINS, MENU_GROUPS, type MenuItemDef } from "@/lib/menu";
+import { MAX_PINS } from "@/lib/menu";
+import type {
+  ResolvedSidebarGroup,
+  ResolvedSidebarItem,
+} from "@/lib/sidebar-config";
 import { cn } from "@/lib/utils";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
@@ -10,7 +14,8 @@ export interface DashboardFavoritesSheetProps {
   onOpenChange: (open: boolean) => void;
   isSuper: boolean;
   pins: string[];
-  availableModules: MenuItemDef[];
+  groups: ResolvedSidebarGroup[];
+  availableModules: ResolvedSidebarItem[];
   favoriteCount: number;
   onToggleFav: (id: string) => void;
   onResetFav: () => void;
@@ -21,6 +26,7 @@ export function DashboardFavoritesSheet({
   onOpenChange,
   isSuper,
   pins,
+  groups,
   availableModules,
   favoriteCount,
   onToggleFav,
@@ -51,14 +57,14 @@ export function DashboardFavoritesSheet({
       }
     >
       <div className="space-y-5">
-        {MENU_GROUPS.map((group) => {
-          if (group.name === "Super Admin" && !isSuper) return null;
-          const items = availableModules.filter((m) => m.group === group.name);
+        {groups.map((group) => {
+          if (group.superOnly && !isSuper) return null;
+          const items = availableModules.filter((m) => m.groupId === group.id);
           if (items.length === 0) return null;
           const GroupIcon = group.icon;
 
           return (
-            <div key={group.name} className="space-y-2.5">
+            <div key={group.id} className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <span
                   className={cn(

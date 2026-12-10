@@ -300,8 +300,8 @@ export function QrCameraScanner({
   }, [stopCamera]);
 
   return (
-    <div>
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[#141013]">
+    <div className="space-y-3">
+      <div className="relative aspect-[4/3] sm:aspect-[16/10] w-full overflow-hidden rounded-[18px] border-[3px] border-[var(--bd)] bg-[#141013] shadow-[3px_3px_0_var(--sh)]">
         <video
           ref={videoRef}
           playsInline
@@ -312,25 +312,41 @@ export function QrCameraScanner({
           )}
         />
         {camActive && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="h-44 w-44 rounded-[20px] border-[3px] border-[var(--yellow)] shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
-          </div>
+          <>
+            <div className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[#141013]/85 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wider text-white backdrop-blur-xs">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#38d97c]" />
+              <span>
+                {facing === "environment" ? "Kamera Belakang" : "Kamera Depan"}
+              </span>
+            </div>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="relative h-48 w-48 sm:h-52 sm:w-52 rounded-[20px] shadow-[0_0_0_9999px_rgba(12,9,10,0.42)]">
+                <span className="absolute -top-0.5 -left-0.5 h-8 w-8 rounded-tl-[16px] border-t-[4px] border-l-[4px] border-[var(--yellow)]" />
+                <span className="absolute -top-0.5 -right-0.5 h-8 w-8 rounded-tr-[16px] border-t-[4px] border-r-[4px] border-[var(--yellow)]" />
+                <span className="absolute -bottom-0.5 -left-0.5 h-8 w-8 rounded-bl-[16px] border-b-[4px] border-l-[4px] border-[var(--yellow)]" />
+                <span className="absolute -bottom-0.5 -right-0.5 h-8 w-8 rounded-br-[16px] border-b-[4px] border-r-[4px] border-[var(--yellow)]" />
+                <span className="absolute inset-x-4 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-[var(--yellow)]/80 shadow-[0_0_12px_var(--yellow)] animate-pulse" />
+              </div>
+            </div>
+          </>
         )}
         {!camActive && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-white/85">
-            {starting ? (
-              <Loader2 className="h-8 w-8 animate-spin text-[var(--yellow)]" />
-            ) : (
-              <Camera className="h-9 w-9 text-[var(--yellow)]" />
-            )}
-            <p className="max-w-xs text-xs font-semibold leading-relaxed">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center text-white/90">
+            <div className="flex h-14 w-14 items-center justify-center rounded-[16px] border-2 border-[var(--yellow)]/60 bg-[var(--yellow)]/15 text-[var(--yellow)]">
+              {starting ? (
+                <Loader2 className="h-7 w-7 animate-spin" />
+              ) : (
+                <Camera className="h-7 w-7" />
+              )}
+            </div>
+            <p className="max-w-sm text-xs sm:text-[13px] font-semibold leading-relaxed text-white/80">
               {starting ? "Menyalakan kamera..." : idleHint}
             </p>
           </div>
         )}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {!camActive ? (
           <Button
             type="button"

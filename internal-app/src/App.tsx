@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { PreferencesProvider } from "@/contexts/PreferencesContext";
+import { SidebarConfigProvider } from "@/contexts/SidebarConfigContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { SIDEBAR_MODULES } from "@/lib/menu";
 import {
@@ -33,6 +34,7 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   absensi: <LazyPages.AbsensiPage />,
   "absensi-kegiatan": <LazyPages.AbsensiKegiatanPage />,
   "absensi-panitia": <LazyPages.AbsensiPanitiaPage />,
+  "absensi-qr": <LazyPages.AbsensiQrPage />,
   notulensi: <LazyPages.NotulensiPage />,
   "program-bulanan": <LazyPages.ProgramBulananPage />,
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
@@ -62,8 +64,9 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <AuthProvider>
-          <PreferencesProvider>
-            <TooltipProvider delayDuration={200}>
+          <SidebarConfigProvider>
+            <PreferencesProvider>
+              <TooltipProvider delayDuration={200}>
               <BrowserRouter>
                 <Routes>
                   <Route
@@ -121,6 +124,7 @@ export function App() {
               <Toaster />
             </TooltipProvider>
           </PreferencesProvider>
+          </SidebarConfigProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

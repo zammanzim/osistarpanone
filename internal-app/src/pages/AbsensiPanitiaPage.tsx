@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -39,9 +39,9 @@ import {
 } from "@/api/absensi";
 import {
   AbsensiQrBanner,
-  type QrRosterCandidate,
   type QrTabId,
 } from "@/components/absensi/AbsensiQrBanner";
+import { buildAbsensiQrUrl } from "@/components/absensi/AbsensiQrShared";
 import { PanitiaAcaraSheet } from "@/components/absensi/panitia/PanitiaAcaraSheet";
 import { PanitiaAlasanSheet } from "@/components/absensi/panitia/PanitiaAlasanSheet";
 import {
@@ -72,13 +72,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-const LazyAbsensiQrPanel = React.lazy(() =>
-  import("@/components/absensi/AbsensiQrPanel").then((m) => ({
-    default: m.AbsensiQrPanel,
-  })),
-);
-
 export function AbsensiPanitiaPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const { user, angkatanAktif, angkatanAktifObj, bisa, butuh } = useAuth();
@@ -160,16 +155,6 @@ export function AbsensiPanitiaPage() {
   const [editMode, setEditMode] = React.useState(false);
   const [busyIds, setBusyIds] = React.useState<Set<number>>(() => new Set());
   const [bulkBusy, setBulkBusy] = React.useState(false);
-
-  // ================= QR MODAL STATE =================
-  const [qrOpen, setQrOpen] = React.useState(false);
-  const [qrMounted, setQrMounted] = React.useState(false);
-  const [qrTab, setQrTab] = React.useState<QrTabId>("kelola");
-  const [qrSesiId, setQrSesiId] = React.useState<number | null>(null);
-
-  React.useEffect(() => {
-    if (qrOpen) setQrMounted(true);
-  }, [qrOpen]);
 
   // ================= ACARA FORM MODAL STATE =================
   const [formOpen, setFormOpen] = React.useState(false);
@@ -769,25 +754,19 @@ export function AbsensiPanitiaPage() {
     }
   }
 
-  // ================= QR INTEGRATION =================
-  const qrRoster = React.useMemo<QrRosterCandidate[]>(
-    () =>
-      activeRekap.rows.map((p) => ({
-        nama: p.nama,
-        tahun: p.tahun,
-        panitiaId: p.id,
-        info: p.sie || "",
-      })),
-    [activeRekap.rows],
-  );
-
+  // ================= QR NAVIGATION =================
   const handleOpenQr = React.useCallback(
     (initialTab: QrTabId, sesiId?: number | null) => {
-      setQrTab(initialTab);
-      setQrSesiId(sesiId ?? null);
-      setQrOpen(true);
+      navigate(
+        buildAbsensiQrUrl({
+          target: "panitia",
+          tab: initialTab,
+          sesiId,
+          acaraId: activeAcara?.id ?? null,
+        }),
+      );
     },
-    [],
+    [navigate, activeAcara?.id],
   );
 
   const handleQrPublished = React.useCallback(() => {
@@ -856,6 +835,16 @@ export function AbsensiPanitiaPage() {
               <OsisGoPill to="/absensi-kegiatan">
                 <CalendarCheck className="h-3.5 w-3.5" />
                 <span>Absen Kegiatan</span>
+              </OsisGoPill>
+              <OsisGoPill
+                to={buildAbsensiQrUrl({
+                  target: "panitia",
+                  tab: canManage ? "kelola" : "scan",
+                  acaraId: activeAcara?.id ?? null,
+                })}
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Absen QR</span>
               </OsisGoPill>
             </div>
           </div>
@@ -1175,33 +1164,6 @@ export function AbsensiPanitiaPage() {
         onClose={() => setAlasanTarget(null)}
         onSubmit={(e) => void handleSaveAlasan(e)}
       />
-
-      {(qrMounted || qrOpen) && (
-        <React.Suspense fallback={null}>
-          <LazyAbsensiQrPanel
-            open={qrOpen}
-            onOpenChange={setQrOpen}
-            initialTab={qrTab}
-            initialSesiId={qrSesiId}
-            target="panitia"
-            contextLabel={activeAcara?.nama_acara || "Absen Panitia"}
-            angkatanId={activeAcara?.angkatan_id || angkatanAktif}
-            tanggalDefault={activeAcara?.tanggal || hariIniIso()}
-            kegiatanDefault={activeAcara?.nama_acara || ""}
-            acara={
-              activeAcara
-                ? {
-                    id: activeAcara.id,
-                    nama_acara: activeAcara.nama_acara,
-                    tanggal: activeAcara.tanggal,
-                  }
-                : null
-            }
-            roster={qrRoster}
-            onPublished={handleQrPublished}
-          />
-        </React.Suspense>
-      )}
 
       <ConfirmDialog
         open={Boolean(confirmDeleteAcara)}

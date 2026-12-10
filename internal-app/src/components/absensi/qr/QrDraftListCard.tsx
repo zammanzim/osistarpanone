@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus, Repeat, UserPlus, Users, X } from "lucide-react";
+import { Plus, Repeat, X } from "lucide-react";
 import {
   cocokQuery,
   fmtJam,
@@ -33,7 +33,6 @@ export interface QrDraftListCardProps {
   manualAlasan: string;
   manualQ: string;
   manualBusy: boolean;
-  onToggleManual: () => void;
   onManualStatusChange: (status: AbsensiStatus) => void;
   onManualAlasanChange: (alasan: string) => void;
   onManualQChange: (q: string) => void;
@@ -42,6 +41,9 @@ export interface QrDraftListCardProps {
   onHapusDraft: (draftId: number) => Promise<void>;
 }
 
+/**
+ * Daftar masuk draft QR (dirancang bersih langsung di dalam OsisPanel tanpa double-box).
+ */
 export function QrDraftListCard({
   sesiAktif,
   roster,
@@ -50,7 +52,6 @@ export function QrDraftListCard({
   manualAlasan,
   manualQ,
   manualBusy,
-  onToggleManual,
   onManualStatusChange,
   onManualAlasanChange,
   onManualQChange,
@@ -70,41 +71,15 @@ export function QrDraftListCard({
   }, [sesiAktif, manualOpen, roster, manualQ]);
 
   return (
-    <div className="rounded-[16px] border-2 border-[var(--bd)] bg-[var(--paper-2)] p-3.5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider">
-          <Users className="h-4 w-4 text-[var(--red)]" />
-          Draft Masuk ({sesiAktif.draft.length})
-        </span>
-        <Button
-          type="button"
-          variant={manualOpen ? "dark" : "outline"}
-          size="sm"
-          className="h-7 px-2.5 text-xs"
-          onClick={onToggleManual}
-        >
-          {manualOpen ? (
-            <>
-              <X className="h-3.5 w-3.5" />
-              <span>Tutup</span>
-            </>
-          ) : (
-            <>
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>Tambah Manual</span>
-            </>
-          )}
-        </Button>
-      </div>
-
+    <div className="space-y-3">
       {manualOpen && (
-        <div className="space-y-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)] p-3">
+        <div className="space-y-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper-2)] p-3">
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <Select
               value={manualStatus}
               onValueChange={(v) => onManualStatusChange(v as AbsensiStatus)}
             >
-              <SelectTrigger className="h-9">
+              <SelectTrigger className="h-9 bg-[var(--surface)]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -119,16 +94,17 @@ export function QrDraftListCard({
               onChange={(e) => onManualAlasanChange(e.target.value)}
               placeholder="Alasan (opsional)"
               maxLength={200}
-              className="h-9"
+              className="h-9 bg-[var(--surface)]"
             />
           </div>
           <Input
             value={manualQ}
             onChange={(e) => onManualQChange(e.target.value)}
-            placeholder="Cari nama untuk dimasukkan ke draft..."
-            className="h-9"
+            placeholder="Cari nama di roster..."
+            data-no-enter-submit="1"
+            className="h-9 bg-[var(--surface)]"
           />
-          <div className="max-h-40 space-y-1 overflow-y-auto pr-1">
+          <div className="max-h-40 space-y-1 overflow-y-auto pr-0.5">
             {manualCandidates.length === 0 ? (
               <div className="py-3 text-center text-xs font-semibold text-[var(--gray)]">
                 Tidak ada nama tersedia di roster.
@@ -140,14 +116,14 @@ export function QrDraftListCard({
                   type="button"
                   disabled={manualBusy}
                   onClick={() => void onTambahManual(r)}
-                  className="flex w-full items-center justify-between rounded-[10px] border-2 border-[var(--line)] bg-[var(--paper)] px-2.5 py-1.5 text-left text-xs font-bold transition-colors hover:border-[var(--bd)] hover:bg-[var(--paper-2)] cursor-pointer disabled:opacity-50"
+                  className="flex w-full items-center justify-between rounded-[10px] border-2 border-[var(--line)] bg-[var(--surface)] px-2.5 py-1.5 text-left text-xs font-bold transition-colors hover:border-[var(--bd)] hover:bg-[var(--yellow)]/20 cursor-pointer disabled:opacity-50"
                 >
                   <span className="inline-flex items-center gap-1.5 truncate">
                     <Plus className="h-3.5 w-3.5 text-[var(--red)] shrink-0" />
                     <span className="truncate">{r.nama}</span>
                   </span>
                   {r.info && (
-                    <span className="ml-2 shrink-0 text-[11px] font-semibold text-[var(--gray)]">
+                    <span className="ml-2 shrink-0 text-[10.5px] font-semibold text-[var(--gray)]">
                       {r.info}
                     </span>
                   )}
@@ -159,34 +135,30 @@ export function QrDraftListCard({
       )}
 
       {sesiAktif.draft.length === 0 ? (
-        <div className="rounded-[12px] border-2 border-dashed border-[var(--line)] bg-[var(--surface)] px-4 py-6 text-center text-xs font-semibold text-[var(--gray)]">
-          Belum ada yang masuk draft. Tunjukkan QR sesi atau scan kartu
-          pengurus.
+        <div className="rounded-[14px] border-2 border-dashed border-[var(--line)] bg-[var(--paper-2)]/60 px-4 py-7 text-center text-xs font-semibold text-[var(--gray)]">
+          Belum ada yang masuk draft. Tunjukkan QR atau scan kartu pengurus.
         </div>
       ) : (
-        <div className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
+        <div className="space-y-1.5">
           {sesiAktif.draft.map((d) => (
             <div
               key={d.id}
-              className="flex items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-2"
+              className="flex items-center justify-between gap-2 rounded-[13px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 transition-colors hover:border-[var(--bd)]"
             >
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate text-xs font-extrabold">
+                  <span className="truncate text-xs font-extrabold text-[var(--ink)]">
                     {d.nama}
                   </span>
                   <Badge
                     variant={statusBadgeVariant(d.status)}
-                    className="px-2 py-0 text-[10px]"
+                    className="px-1.5 py-0 text-[10px]"
                   >
                     {labelAbsensiStatus(d.status)}
                   </Badge>
-                  <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                    {metodeLabel(d.metode)}
-                  </Badge>
                 </div>
                 <div className="mt-0.5 truncate text-[11px] font-semibold text-[var(--gray)]">
-                  {fmtJam(d.scanned_at)}
+                  {fmtJam(d.scanned_at)} · {metodeLabel(d.metode)}
                   {d.kelas ? ` · ${d.kelas}` : ""}
                   {d.alasan ? ` · "${d.alasan}"` : ""}
                 </div>

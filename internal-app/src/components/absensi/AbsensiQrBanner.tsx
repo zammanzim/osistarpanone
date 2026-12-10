@@ -50,7 +50,8 @@ export function AbsensiQrBanner({
   onOpenQr,
   onPublished,
 }: AbsensiQrBannerProps) {
-  const { user, bisa } = useAuth();
+  const { user, isSimulasi, simulasi, bisa } = useAuth();
+  const isSimulasiUser = Boolean(isSimulasi && simulasi?.mode === "user");
   const queryClient = useQueryClient();
   const canManage = bisa("absensi");
 
@@ -147,6 +148,7 @@ export function AbsensiQrBanner({
       setPublishConfirm(null);
       onPublished();
       void queryClient.invalidateQueries({ queryKey: ["qr-sesi-list"] });
+      void queryClient.invalidateQueries({ queryKey: ["qr-sesi-overview"] });
     } catch (err) {
       toast.error(
         "Gagal publish draft: " +
@@ -164,7 +166,7 @@ export function AbsensiQrBanner({
   return (
     <div className="space-y-2.5">
       {drafts.map((s) => {
-        const sudahSaya = Boolean(s.saya_status);
+        const sudahSaya = !isSimulasiUser && Boolean(s.saya_status);
         const progressTxt =
           s.target === "panitia" && s.panitia_total
             ? `${s.jumlah} / ${s.panitia_total} panitia di draft`

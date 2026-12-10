@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   BarChart3,
@@ -40,9 +41,9 @@ import {
 } from "@/api/absensi";
 import {
   AbsensiQrBanner,
-  type QrRosterCandidate,
   type QrTabId,
 } from "@/components/absensi/AbsensiQrBanner";
+import { buildAbsensiQrUrl } from "@/components/absensi/AbsensiQrShared";
 import { AbsensiLangsungSheet } from "@/components/absensi/manager/AbsensiLangsungSheet";
 import { AbsensiSettingSheet } from "@/components/absensi/manager/AbsensiSettingSheet";
 import { AbsensiSidebar } from "@/components/absensi/manager/AbsensiSidebar";
@@ -79,17 +80,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
-const LazyAbsensiQrPanel = React.lazy(() =>
-  import("@/components/absensi/AbsensiQrPanel").then((m) => ({
-    default: m.AbsensiQrPanel,
-  })),
-);
-
 export interface AbsensiManagerProps {
   mode: AbsensiMode;
 }
 
 export function AbsensiManager({ mode }: AbsensiManagerProps) {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, angkatanAktif, angkatanAktifObj, angkatanList, bisa, butuh } =
     useAuth();
@@ -165,16 +161,6 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
       setSelectedTahunFokus(null);
     }
   }, [focusStorageKey]);
-
-  // ================= QR MODAL STATE =================
-  const [qrOpen, setQrOpen] = React.useState(false);
-  const [qrMounted, setQrMounted] = React.useState(false);
-  const [qrTab, setQrTab] = React.useState<QrTabId>("kelola");
-  const [qrSesiId, setQrSesiId] = React.useState<number | null>(null);
-
-  React.useEffect(() => {
-    if (qrOpen) setQrMounted(true);
-  }, [qrOpen]);
 
   // ================= FORM KETIDAKHADIRAN & EDIT KEGIATAN STATE =================
   const [formOpen, setFormOpen] = React.useState(false);
@@ -1221,25 +1207,20 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
     }
   }
 
-  // ================= QR PROPS =================
-  const qrRoster = React.useMemo<QrRosterCandidate[]>(
-    () =>
-      rosterFokus.map((r) => ({
-        nama: r.nama,
-        tahun: r.tahun,
-        panitiaId: null,
-        info: r.tahun ? String(r.tahun) : "",
-      })),
-    [rosterFokus],
-  );
-
+  // ================= QR NAVIGATION =================
   const handleOpenQr = React.useCallback(
     (initialTab: QrTabId, sesiId?: number | null) => {
-      setQrTab(initialTab);
-      setQrSesiId(sesiId ?? null);
-      setQrOpen(true);
+      navigate(
+        buildAbsensiQrUrl({
+          target: mode,
+          tab: initialTab,
+          sesiId,
+          tahun: tahunFokus,
+          tanggal: filterTanggal || hariIniIso(),
+        }),
+      );
     },
-    [],
+    [navigate, mode, tahunFokus, filterTanggal],
   );
 
   const handleQrPublished = React.useCallback(() => {
@@ -1308,6 +1289,17 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
               <OsisGoPill to="/absensi-panitia">
                 <Users className="h-3.5 w-3.5" />
                 <span>Absen Panitia</span>
+              </OsisGoPill>
+              <OsisGoPill
+                to={buildAbsensiQrUrl({
+                  target: mode,
+                  tab: canManage ? "kelola" : "scan",
+                  tahun: tahunFokus,
+                  tanggal: filterTanggal || hariIniIso(),
+                })}
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                <span>Absen QR</span>
               </OsisGoPill>
             </div>
           </div>
@@ -1711,30 +1703,6 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         onAddSettingYear={handleAddSettingYear}
         onSaveSetting={() => void handleSaveSetting()}
       />
-
-      {/* =================== MODAL 5: ABSEN QR PANEL (LAZY) =================== */}
-      {(qrMounted || qrOpen) && (
-        <React.Suspense fallback={null}>
-          <LazyAbsensiQrPanel
-            open={qrOpen}
-            onOpenChange={setQrOpen}
-            initialTab={qrTab}
-            initialSesiId={qrSesiId}
-            target={mode}
-            contextLabel={
-              tahunFokus
-                ? `${pageTitle} · Periode ${tahunFokus}`
-                : pageTitle
-            }
-            angkatanId={angkatanIdUntukFokus}
-            tahunRoster={tahunFokus}
-            tahunOptions={tahunAktifList}
-            tanggalDefault={filterTanggal || hariIniIso()}
-            roster={qrRoster}
-            onPublished={handleQrPublished}
-          />
-        </React.Suspense>
-      )}
 
       {/* =================== CONFIRM DIALOGS =================== */}
       <ConfirmDialog

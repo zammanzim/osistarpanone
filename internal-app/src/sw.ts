@@ -92,16 +92,21 @@ self.addEventListener("push", (event) => {
   const url = String(data.url || "/informasi").slice(0, 300);
   const tag = String(data.tag || `tarpan-${Date.now()}`).slice(0, 80);
 
-  event.waitUntil(
-    self.registration.showNotification(judul, {
-      body: isi,
-      icon: "/icons/icon-192.png",
-      badge: "/favicon-32.png",
-      tag,
-      requireInteraction: false,
-      data: { url },
-    }),
-  );
+  const notifOptions: NotificationOptions & {
+    renotify?: boolean;
+    vibrate?: number[];
+  } = {
+    body: isi,
+    icon: "/icons/icon-192.png",
+    badge: "/favicon-32.png",
+    tag,
+    renotify: true,
+    vibrate: [160, 80, 160],
+    requireInteraction: false,
+    data: { url },
+  };
+
+  event.waitUntil(self.registration.showNotification(judul, notifOptions));
 });
 
 self.addEventListener("notificationclick", (event) => {

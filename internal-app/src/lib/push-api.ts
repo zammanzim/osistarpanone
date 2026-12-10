@@ -185,6 +185,9 @@ export interface PushKirimPayload {
   only_super?: boolean;
   modul?: string;
   kalender_id?: number;
+  target_user_ids?: number[];
+  target_sekbid_ids?: number[];
+  target_angkatan_id?: number | null;
   onProgress?: (progress: PushKirimProgress) => void;
 }
 
@@ -211,6 +214,7 @@ export interface PushStatusResult {
     osis?: number;
     semua?: number;
   };
+  user_devices?: Record<string, number>;
   error?: string;
 }
 
@@ -258,6 +262,18 @@ export async function kirimPushManual(
   const onlySuper = Boolean(payload.only_super);
   const modul = payload.modul || undefined;
   const kalenderId = payload.kalender_id ? Number(payload.kalender_id) : undefined;
+  const targetUserIds =
+    payload.target_user_ids && payload.target_user_ids.length > 0
+      ? payload.target_user_ids
+      : undefined;
+  const targetSekbidIds =
+    payload.target_sekbid_ids && payload.target_sekbid_ids.length > 0
+      ? payload.target_sekbid_ids
+      : undefined;
+  const targetAngkatanId =
+    payload.target_angkatan_id && payload.target_angkatan_id > 0
+      ? payload.target_angkatan_id
+      : undefined;
   const tag = `tarpan-${Date.now()}`;
 
   let afterId = 0;
@@ -282,6 +298,9 @@ export async function kirimPushManual(
         only_super: onlySuper,
         modul,
         kalender_id: kalenderId,
+        target_user_ids: targetUserIds,
+        target_sekbid_ids: targetSekbidIds,
+        target_angkatan_id: targetAngkatanId,
         after_id: afterId,
         batch_size: PUSH_BATCH_SIZE,
         tag,

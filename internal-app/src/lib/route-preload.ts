@@ -33,6 +33,10 @@ const loaders = {
     import("@/pages/AbsensiPanitiaPage").then((m) => ({
       default: m.AbsensiPanitiaPage,
     })),
+  "/absensi-qr": () =>
+    import("@/pages/AbsensiQrPage").then((m) => ({
+      default: m.AbsensiQrPage,
+    })),
   "/program-bulanan": () =>
     import("@/pages/ProgramBulananPage").then((m) => ({
       default: m.ProgramBulananPage,
@@ -75,6 +79,7 @@ export const LazyPages = {
   AbsensiPage: React.lazy(loaders["/absensi"]),
   AbsensiKegiatanPage: React.lazy(loaders["/absensi-kegiatan"]),
   AbsensiPanitiaPage: React.lazy(loaders["/absensi-panitia"]),
+  AbsensiQrPage: React.lazy(loaders["/absensi-qr"]),
   ProgramBulananPage: React.lazy(loaders["/program-bulanan"]),
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
@@ -125,6 +130,7 @@ export function preloadAllActiveRoutesIdle(): void {
     "/program-tahunan",
     "/absensi-kegiatan",
     "/absensi-panitia",
+    "/absensi-qr",
     "/notulensi",
     "/poster",
     "/profil",

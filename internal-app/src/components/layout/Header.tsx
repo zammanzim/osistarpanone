@@ -28,10 +28,10 @@ import {
   tanggalWibKey,
 } from "@/api/visitor";
 import { useAuth } from "@/contexts/AuthContext";
+import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
-import { findModuleByPath } from "@/lib/menu";
 import { preloadRoute } from "@/lib/route-preload";
 import {
   disablePushNotifications,
@@ -182,7 +182,8 @@ export function Header({ onOpenMobile }: HeaderProps) {
     }
   }
 
-  const currentMod = findModuleByPath(location.pathname);
+  const { findModule } = useSidebarConfig();
+  const currentMod = findModule(location.pathname);
   const PageIcon = currentMod?.icon || LayoutGrid;
   const pageTitle = currentMod?.label || "Dashboard";
   const pageSub = currentMod?.group || "Dashboard Khusus";

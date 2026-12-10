@@ -3,12 +3,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Grip, LayoutGrid, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
-import {
-  DASHBOARD_ITEM,
-  SIDEBAR_MODULES,
-  findModuleByPath,
-  type MenuItemDef,
-} from "@/lib/menu";
+import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
+import { DASHBOARD_ITEM } from "@/lib/menu";
+import type { ResolvedSidebarItem } from "@/lib/sidebar-config";
 import { preloadRoute } from "@/lib/route-preload";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +21,12 @@ interface QuickTab {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
+  external: boolean;
 }
+
+const COMPACT_SX = 0.78;
+const COMPACT_SY = 0.8;
+const COMPACT_TY = 4;
 
 const SHORT_LABEL_MAP: Record<string, string> = {
   index: "Dashboard",
@@ -41,6 +43,7 @@ const SHORT_LABEL_MAP: Record<string, string> = {
   absensi: "Absensi",
   "absensi-kegiatan": "Kegiatan",
   "absensi-panitia": "Panitia",
+  "absensi-qr": "Absen QR",
   notulensi: "Notulen",
   dokumen: "Dokumen",
   keuangan: "Keuangan",
@@ -62,12 +65,12 @@ function getShortLabel(id: string, fallback: string): string {
 }
 
 /**
- * Compact Inverted Command Pill (khusus portal internal OSIS):
- * - Expanded (puncak / scroll ke atas): dock gelap 58px dengan ikon + label
- * - Compact (scroll ke bawah): morph halus jadi kapsul 46px ikon saja
+ * Compact Inverted Command Pill (GPU-composited 60-120fps, zero layout thrashing):
+ * - Semua morph scroll & drag murni memakai GPU transform + opacity (0 reflow saat scroll!)
+ * - Expanded (puncak / scroll ke atas): ikon + label
+ * - Compact (scroll ke bawah): menyusut halus via scale3d, label fade-out, ikon center otomatis
  * - Isi otomatis: Dashboard + 4 Menu Favorit teratas user (sinkron DB)
- * - Gliding Pill + Hold-Scrub 60fps: tekan tahan (~115ms) atau langsung geser jari
- *   sepanjang dock, pill meluncur elastis dengan velocity squash-stretch & edge rubber-band!
+ * - Gliding Pill + Hold-Scrub 60fps + 2D Edge Rubber-Band (kiri, kanan, atas, diagonal)
  */
 export function MobileBottomNav({
   mobileOpen,
@@ -78,12 +81,14 @@ export function MobileBottomNav({
   const navigate = useNavigate();
   const { isSuper } = useAuth();
   const { menuFavorit } = usePreferences();
+  const { resolved: sidebarResolved, findModule } = useSidebarConfig();
 
   const dockRef = React.useRef<HTMLDivElement>(null);
   const gliderRef = React.useRef<HTMLDivElement>(null);
   const gliderBodyRef = React.useRef<HTMLSpanElement>(null);
 
-  const [isCompact, setIsCompact] = React.useState(false);
+  // Compact dikelola via DOM class langsung (0 React re-render saat scroll!)
+  const compactRef = React.useRef(false);
 
   const glideStateRef = React.useRef({
     ready: false,
@@ -94,35 +99,60 @@ export function MobileBottomNav({
     glideTimer: 0,
   });
 
+  const setCompactDom = React.useCallback((next: boolean) => {
+    if (compactRef.current === next) return;
+    compactRef.current = next;
+    const dock = dockRef.current;
+    if (!dock) return;
+    if (!dock.classList.contains("is-edge-tug")) {
+      dock.style.transformOrigin = "";
+    }
+    dock.classList.toggle("is-compact", next);
+  }, []);
+
   const quickTabs = React.useMemo<QuickTab[]>(() => {
-    const available = SIDEBAR_MODULES.filter((m) => !m.superOnly || isSuper);
+    const available = sidebarResolved.visibleItems.filter(
+      (m) => !m.superOnly || isSuper,
+    );
     const favMods = menuFavorit
       .filter((id) => id !== "index")
       .map((id) => available.find((m) => m.id === id))
-      .filter((m): m is MenuItemDef => Boolean(m))
+      .filter((m): m is ResolvedSidebarItem => Boolean(m))
       .slice(0, 4);
 
-    const mods: MenuItemDef[] = [DASHBOARD_ITEM, ...favMods];
-    return mods.map((m) => ({
-      key: m.id,
-      to: m.path,
-      label: m.label,
-      shortLabel: getShortLabel(m.id, m.label),
-      icon: m.icon,
-    }));
-  }, [menuFavorit, isSuper]);
+    const dashTab: QuickTab = {
+      key: DASHBOARD_ITEM.id,
+      to: DASHBOARD_ITEM.path,
+      label: DASHBOARD_ITEM.label,
+      shortLabel: getShortLabel(DASHBOARD_ITEM.id, DASHBOARD_ITEM.label),
+      icon: DASHBOARD_ITEM.icon,
+      external: false,
+    };
+
+    return [
+      dashTab,
+      ...favMods.map((m) => ({
+        key: m.id,
+        to: m.path,
+        label: m.label,
+        shortLabel: getShortLabel(m.id, m.label),
+        icon: m.icon,
+        external: m.external,
+      })),
+    ];
+  }, [menuFavorit, isSuper, sidebarResolved.visibleItems]);
 
   const cleanPath =
     location.pathname === "/" ? "/" : location.pathname.replace(/\/+$/, "");
 
   const activeTabKey = React.useMemo(() => {
-    const found = quickTabs.find((t) => t.to === cleanPath);
+    const found = quickTabs.find((t) => !t.external && t.to === cleanPath);
     return found ? found.key : "";
   }, [quickTabs, cleanPath]);
 
   const isInExtra = activeTabKey === "";
   const activeSlotKey = mobileOpen || isInExtra ? "__menu__" : activeTabKey;
-  const currentMod = findModuleByPath(cleanPath);
+  const currentMod = findModule(cleanPath);
   const MenuIcon: LucideIcon = mobileOpen
     ? X
     : isInExtra && currentMod
@@ -136,9 +166,8 @@ export function MobileBottomNav({
       ? getShortLabel(currentMod.id, currentMod.label)
       : "Menu";
 
-  const compactActive = isCompact && !mobileOpen;
-
-  // Posisikan gliding pill tepat di slot aktif (termasuk segmen Menu saat ekstra/drawer terbuka)
+  // Posisikan gliding pill tepat di slot aktif (hanya dipanggil saat ganti route/tab/resize,
+  // TIDAK pernah dipanggil saat scroll karena morph pakai GPU scale3d!)
   const syncGlider = React.useCallback(
     (animate: boolean) => {
       const dock = dockRef.current;
@@ -151,108 +180,82 @@ export function MobileBottomNav({
         ? dock.querySelector<HTMLElement>(`[data-cmd-key="${activeSlotKey}"]`)
         : null;
 
-      if (targetEl && targetEl.offsetWidth > 0) {
-        const destLeft = targetEl.offsetLeft;
-        const destWidth = targetEl.offsetWidth;
-        const moved = st.ready && Math.abs(destLeft - st.left) > 2;
-        const isAccent = activeSlotKey === "__menu__";
+      if (!targetEl || targetEl.offsetWidth <= 0) return;
 
-        dock.classList.add("glider-ready");
-        glider.classList.toggle("is-accent", isAccent);
+      const destLeft = targetEl.offsetLeft;
+      const destWidth = targetEl.offsetWidth;
+      const moved = st.ready && Math.abs(destLeft - st.left) > 2;
+      const isAccent = activeSlotKey === "__menu__";
 
-        if (!animate) glider.classList.add("is-scrubbing");
+      dock.classList.add("glider-ready");
+      glider.classList.toggle("is-accent", isAccent);
 
-        glider.style.width = `${destWidth}px`;
-        glider.style.transform = `translate3d(${destLeft}px, 0, 0)`;
-        glider.style.opacity = "1";
-
-        if (!animate) {
-          void glider.offsetWidth;
-          glider.classList.remove("is-scrubbing");
-        } else if (moved) {
-          glider.classList.remove("is-gliding");
-          void glider.offsetWidth;
-          glider.classList.add("is-gliding");
-          window.clearTimeout(st.glideTimer);
-          st.glideTimer = window.setTimeout(() => {
-            glider.classList.remove("is-gliding");
-          }, 420);
-        }
-
-        st.ready = true;
-        st.left = destLeft;
-        st.width = destWidth;
-        st.key = activeSlotKey;
+      if (!animate) {
+        glider.classList.add("is-scrubbing");
       }
+
+      if (Math.abs(destWidth - st.width) > 0.5) {
+        glider.style.width = `${destWidth}px`;
+      }
+      glider.style.transform = `translate3d(${destLeft}px, 0, 0)`;
+      glider.style.opacity = "1";
+
+      if (!animate) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (!glideStateRef.current.scrubbing) {
+              glider.classList.remove("is-scrubbing");
+            }
+          });
+        });
+      } else if (moved) {
+        glider.classList.remove("is-gliding");
+        requestAnimationFrame(() => {
+          if (!glideStateRef.current.scrubbing) {
+            glider.classList.add("is-gliding");
+          }
+        });
+        window.clearTimeout(st.glideTimer);
+        st.glideTimer = window.setTimeout(() => {
+          glider.classList.remove("is-gliding");
+        }, 380);
+      }
+
+      st.ready = true;
+      st.left = destLeft;
+      st.width = destWidth;
+      st.key = activeSlotKey;
     },
     [activeSlotKey],
   );
 
-  const syncGliderRef = React.useRef(syncGlider);
-  syncGliderRef.current = syncGlider;
-
-  // Sync glider setiap rute, drawer, atau daftar tab favorit berubah
+  // Sync glider saat rute, drawer, atau daftar favorit berubah
   React.useLayoutEffect(() => {
     syncGlider(glideStateRef.current.ready);
   }, [syncGlider, quickTabs]);
 
-  // Saat dock benar-benar morph compact <-> expanded, tracking 60fps sepanjang durasi
-  // transisi (430ms) biar glider nempel presisi tanpa mengganggu glide saat klik tab
-  const prevCompactRef = React.useRef(compactActive);
+  // Hanya re-sync saat ukuran viewport benar-benar berubah (rotasi/resize)
   React.useEffect(() => {
-    if (prevCompactRef.current === compactActive) return;
-    prevCompactRef.current = compactActive;
-
-    let rafId = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      if (!glideStateRef.current.scrubbing) {
-        syncGliderRef.current(false);
-      }
-      if (now - start < 430) {
-        rafId = requestAnimationFrame(tick);
-      } else {
-        rafId = 0;
-      }
+    let timer = 0;
+    const onResize = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => syncGlider(false), 80);
     };
-    rafId = requestAnimationFrame(tick);
-
+    window.addEventListener("resize", onResize, { passive: true });
     return () => {
-      if (rafId) cancelAnimationFrame(rafId);
-    };
-  }, [compactActive]);
-
-  // ResizeObserver & window resize biar selalu pas saat orientasi layar berubah
-  React.useEffect(() => {
-    const dock = dockRef.current;
-    const onResize = () => syncGlider(false);
-    window.addEventListener("resize", onResize);
-
-    let ro: ResizeObserver | null = null;
-    if (dock && typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(() => {
-        if (!glideStateRef.current.scrubbing) syncGlider(false);
-      });
-      ro.observe(dock);
-    }
-
-    return () => {
+      window.clearTimeout(timer);
       window.removeEventListener("resize", onResize);
-      ro?.disconnect();
     };
   }, [syncGlider]);
 
-  // Pindah halaman atau buka drawer selalu tampilkan navbar lengkap (dengan label)
+  // Pindah halaman atau buka drawer -> pastikan expanded (tampil label)
   React.useEffect(() => {
-    setIsCompact(false);
-  }, [cleanPath, mobileOpen]);
+    setCompactDom(false);
+  }, [cleanPath, mobileOpen, setCompactDom]);
 
-  // Smooth morph: scroll ke bawah -> compact (ikon saja); scroll ke atas / puncak -> tampil label
+  // Scroll morph super ringan: 0 layout reads (tidak baca scrollHeight), 0 React re-render!
   React.useEffect(() => {
-    let lastWinY = Math.max(
-      0,
-      window.scrollY || document.documentElement.scrollTop || 0,
-    );
+    let lastWinY = Math.max(0, window.scrollY || 0);
     let winAccum = 0;
     let winDir = 0;
     let rafId = 0;
@@ -264,19 +267,18 @@ export function MobileBottomNav({
 
     const evaluate = (
       y: number,
-      maxY: number,
       prevY: number,
       prevAccum: number,
       prevDir: number,
     ) => {
-      const clampedY = Math.max(0, y);
+      const clampedY = y < 0 ? 0 : y;
       if (clampedY <= 24) {
-        setIsCompact(false);
+        setCompactDom(false);
         return { lastY: clampedY, accum: 0, dir: 0 };
       }
 
       const dy = clampedY - prevY;
-      if (Math.abs(dy) < 0.5) {
+      if (dy > -0.5 && dy < 0.5) {
         return { lastY: clampedY, accum: prevAccum, dir: prevDir };
       }
 
@@ -284,14 +286,10 @@ export function MobileBottomNav({
       const accum = dir === prevDir ? prevAccum + Math.abs(dy) : Math.abs(dy);
 
       if (!glideStateRef.current.scrubbing && !mobileOpen) {
-        if (dir === 1 && clampedY > 56 && accum >= 18) {
-          setIsCompact(true);
-        } else if (dir === -1) {
-          const nearBottom = maxY > 0 && clampedY >= maxY - 4;
-          const upThreshold = nearBottom ? 36 : 14;
-          if (accum >= upThreshold) {
-            setIsCompact(false);
-          }
+        if (dir === 1 && clampedY > 56 && accum >= 20) {
+          setCompactDom(true);
+        } else if (dir === -1 && accum >= 22) {
+          setCompactDom(false);
         }
       }
 
@@ -302,10 +300,8 @@ export function MobileBottomNav({
       if (rafId) return;
       rafId = requestAnimationFrame(() => {
         rafId = 0;
-        const docEl = document.documentElement;
-        const curY = window.scrollY || docEl.scrollTop || 0;
-        const maxY = Math.max(0, docEl.scrollHeight - window.innerHeight);
-        const next = evaluate(curY, maxY, lastWinY, winAccum, winDir);
+        const curY = window.scrollY || 0;
+        const next = evaluate(curY, lastWinY, winAccum, winDir);
         lastWinY = next.lastY;
         winAccum = next.accum;
         winDir = next.dir;
@@ -317,9 +313,8 @@ export function MobileBottomNav({
       if (!(tgt instanceof HTMLElement)) return;
       if (!tgt.matches(".osis-main, .osis-side")) return;
       const curY = tgt.scrollTop;
-      const maxY = Math.max(0, tgt.scrollHeight - tgt.clientHeight);
       const st = paneState.get(tgt) || { lastY: curY, accum: 0, dir: 0 };
-      paneState.set(tgt, evaluate(curY, maxY, st.lastY, st.accum, st.dir));
+      paneState.set(tgt, evaluate(curY, st.lastY, st.accum, st.dir));
     };
 
     window.addEventListener("scroll", onWindowScroll, { passive: true });
@@ -333,9 +328,9 @@ export function MobileBottomNav({
       window.removeEventListener("scroll", onWindowScroll);
       document.removeEventListener("scroll", onCaptureScroll, true);
     };
-  }, [mobileOpen, cleanPath]);
+  }, [mobileOpen, cleanPath, setCompactDom]);
 
-  // Hold-Scrub 60fps + Velocity Squash-Stretch + Edge Rubber-Band (ala navbar lama)
+  // Hold-Scrub 60fps + 2D Edge Rubber-Band (0 DOM reads inside rAF loop!)
   React.useEffect(() => {
     const dockEl = dockRef.current;
     if (!dockEl) return;
@@ -359,17 +354,23 @@ export function MobileBottomNav({
     let currentCenter = 0;
     let currentY = 0;
 
-    let cachedDockLeft = 0;
-    let cachedDockTop = 0;
+    let cachedRectLeft = 0;
+    let cachedRectTop = 0;
+    let cachedScaleX = 1;
+    let cachedScaleY = 1;
     let cachedDockWidth = 0;
-    let cachedDockHeight = 58;
-    let baseGliderWidth = 64;
-    let gliderHeight = 44;
+    let cachedDockHeight = 56;
+    let baseGliderWidth = 60;
+    let gliderHeight = 42;
+    let baseDockSx = 1;
+    let baseDockSy = 1;
+    let baseDockTy = 0;
 
     interface SlotGeo {
       el: HTMLElement;
       key: string;
       to: string;
+      external: boolean;
       left: number;
       width: number;
       center: number;
@@ -390,12 +391,22 @@ export function MobileBottomNav({
 
     const snapshotGeometry = () => {
       const gliderEl = gliderRef.current;
+      const isCmp = compactRef.current;
+      baseDockSx = isCmp ? COMPACT_SX : 1;
+      baseDockSy = isCmp ? COMPACT_SY : 1;
+      baseDockTy = isCmp ? COMPACT_TY : 0;
+
       const rect = dockEl.getBoundingClientRect();
-      cachedDockLeft = rect.left + (dockEl.clientLeft || 0);
-      cachedDockTop = rect.top + (dockEl.clientTop || 0);
-      cachedDockWidth = dockEl.clientWidth || rect.width;
-      cachedDockHeight = dockEl.clientHeight || rect.height;
-      const dockH = cachedDockHeight;
+      const layoutW = dockEl.offsetWidth || rect.width || 1;
+      const layoutH = dockEl.offsetHeight || rect.height || 1;
+
+      // Faktor konversi koordinat layar -> koordinat lokal dock (akurat walau sedang compact scale3d!)
+      cachedScaleX = rect.width > 0 ? layoutW / rect.width : 1;
+      cachedScaleY = rect.height > 0 ? layoutH / rect.height : 1;
+      cachedRectLeft = rect.left + (dockEl.clientLeft || 0) / cachedScaleX;
+      cachedRectTop = rect.top + (dockEl.clientTop || 0) / cachedScaleY;
+      cachedDockWidth = dockEl.clientWidth || layoutW;
+      cachedDockHeight = dockEl.clientHeight || layoutH;
 
       cachedSlots = Array.from(
         dockEl.querySelectorAll<HTMLElement>("[data-cmd-key]"),
@@ -407,6 +418,7 @@ export function MobileBottomNav({
           el,
           key,
           to: el.dataset.cmdTo || "",
+          external: el.dataset.cmdExt === "1",
           left,
           width,
           center: left + width * 0.5,
@@ -415,8 +427,9 @@ export function MobileBottomNav({
       });
 
       const gTop = gliderEl?.offsetTop || 5;
-      gliderHeight = gliderEl?.offsetHeight || Math.max(30, dockH - gTop * 2);
-      baseGliderWidth = st.width || cachedSlots[0]?.width || 64;
+      gliderHeight =
+        gliderEl?.offsetHeight || Math.max(30, cachedDockHeight - gTop * 2);
+      baseGliderWidth = st.width || cachedSlots[0]?.width || 60;
       if (gliderEl && baseGliderWidth > 0) {
         gliderEl.style.width = `${baseGliderWidth}px`;
       }
@@ -436,8 +449,8 @@ export function MobileBottomNav({
         : 16.67;
       lastFrameTs = now;
 
-      const targetRelX = latestX - cachedDockLeft;
-      const targetRelY = latestY - cachedDockTop;
+      const targetRelX = (latestX - cachedRectLeft) * cachedScaleX;
+      const targetRelY = (latestY - cachedRectTop) * cachedScaleY;
       const alpha = 1 - Math.pow(1 - 0.42, dt / 16.67);
       const prevSmoothX = smoothRelX;
       smoothRelX += (targetRelX - smoothRelX) * alpha;
@@ -455,28 +468,25 @@ export function MobileBottomNav({
         }
       }
 
-      // Hysteresis tipis (4px) khusus fokus label biar gak kedip saat jari diam tepat di tengah
       if (!focusedSlot) {
         nearest.el.classList.add("scrub-focus");
         focusedSlot = nearest;
-        if (nearest.to) preloadRoute(nearest.to);
+        if (nearest.to && !nearest.external) preloadRoute(nearest.to);
       } else if (nearest !== focusedSlot) {
         const curDist = Math.abs(smoothRelX - focusedSlot.center);
         if (curDist - bestDist > 4) {
           focusedSlot.el.classList.remove("scrub-focus");
           nearest.el.classList.add("scrub-focus");
           focusedSlot = nearest;
-          if (nearest.to) preloadRoute(nearest.to);
+          if (nearest.to && !nearest.external) preloadRoute(nearest.to);
         }
       }
 
-      // Pill berubah aksen merah halus saat meluncur ke segmen Menu di kanan
       gliderEl.classList.toggle("is-accent", Boolean(focusedSlot?.isMenu));
 
       const firstSlot = cachedSlots[0];
       const lastSlot = cachedSlots[cachedSlots.length - 1];
 
-      // Interpolasi kontinu lebar pill di antara 2 slot yang mengapit (nol loncatan 1px)
       let refW = nearest.width || baseGliderWidth;
       for (let i = 0; i < cachedSlots.length - 1; i++) {
         const a = cachedSlots[i];
@@ -489,7 +499,7 @@ export function MobileBottomNav({
         }
       }
 
-      // Posisi 100% kontinu mengikuti jari (bisa berhenti mulus di tengah-tengah antara 2 menu)
+      // Posisi 100% kontinu mengikuti jari (bebas sleb di tengah-tengah antar menu)
       let baseCenterX = smoothRelX;
       let edgeSquishX = 0;
       let edgeSquishY = 0;
@@ -499,7 +509,7 @@ export function MobileBottomNav({
       let tugStretchY = 0;
       let gliderY = 0;
       let originX = "center";
-      let originY = "center";
+      let originY = "bottom";
 
       if (firstSlot && lastSlot) {
         const overLeft = firstSlot.center - smoothRelX;
@@ -550,11 +560,12 @@ export function MobileBottomNav({
       }
 
       if (Math.abs(tugX) > 0.05 || Math.abs(tugY) > 0.05) {
-        const dockSx = 1 + tugStretchX - tugStretchY * 0.38;
-        const dockSy = 1 - tugStretchX * 0.48 + tugStretchY;
+        const dockSx = baseDockSx * (1 + tugStretchX - tugStretchY * 0.38);
+        const dockSy = baseDockSy * (1 - tugStretchX * 0.48 + tugStretchY);
+        const finalTy = baseDockTy + tugY;
         dockEl.classList.add("is-edge-tug");
         dockEl.style.transformOrigin = `${originX} ${originY}`;
-        dockEl.style.transform = `translate3d(${tugX.toFixed(2)}px, ${tugY.toFixed(2)}px, 0) scale3d(${dockSx.toFixed(4)}, ${dockSy.toFixed(4)}, 1)`;
+        dockEl.style.transform = `translate3d(${tugX.toFixed(2)}px, ${finalTy.toFixed(2)}px, 0) scale3d(${dockSx.toFixed(4)}, ${dockSy.toFixed(4)}, 1)`;
       } else if (dockEl.classList.contains("is-edge-tug")) {
         resetEdgeTug();
       }
@@ -610,7 +621,7 @@ export function MobileBottomNav({
       lastFrameTs = 0;
       window.clearTimeout(st.glideTimer);
 
-      const fingerRelX = clientX - cachedDockLeft;
+      const fingerRelX = (clientX - cachedRectLeft) * cachedScaleX;
       if (st.ready && st.width > 0) {
         const activeCenter = st.left + st.width * 0.5;
         smoothRelX = activeCenter * 0.52 + fingerRelX * 0.48;
@@ -674,17 +685,17 @@ export function MobileBottomNav({
         return;
       }
 
-      // Elastic settle dari posisi jari terakhir ke posisi slot tujuan
       const startSettleLeft = currentCenter - chosen.width * 0.5;
       gliderEl.style.width = `${chosen.width}px`;
       gliderEl.style.transform = `translate3d(${startSettleLeft.toFixed(1)}px, ${currentY.toFixed(1)}px, 0)`;
       gliderEl.style.opacity = "1";
       gliderEl.classList.toggle("is-accent", chosen.isMenu);
-      void gliderEl.offsetWidth;
 
-      gliderEl.classList.remove("is-scrubbing");
-      gliderBodyEl.style.transform = "";
-      gliderEl.style.transform = `translate3d(${chosen.left}px, 0, 0)`;
+      requestAnimationFrame(() => {
+        gliderEl.classList.remove("is-scrubbing");
+        gliderBodyEl.style.transform = "";
+        gliderEl.style.transform = `translate3d(${chosen.left}px, 0, 0)`;
+      });
 
       st.left = chosen.left;
       st.width = chosen.width;
@@ -698,7 +709,10 @@ export function MobileBottomNav({
 
       onCloseMenu();
       if (chosen.to) {
-        if (chosen.key === activeTabKey) {
+        if (chosen.external) {
+          window.open(chosen.to, "_blank", "noopener,noreferrer");
+          syncGlider(true);
+        } else if (chosen.key === activeTabKey) {
           window.scrollTo({ top: 0, behavior: "smooth" });
         } else {
           navigate(chosen.to);
@@ -730,7 +744,7 @@ export function MobileBottomNav({
       if (activePointerId === null || e.pointerId !== activePointerId) return;
       const now = performance.now();
       const dt = Math.max(8, now - lastTime);
-      latestVx = (e.clientX - lastX) / dt;
+      latestVx = ((e.clientX - lastX) * cachedScaleX) / dt;
       lastX = e.clientX;
       latestX = e.clientX;
       latestY = e.clientY;
@@ -779,11 +793,8 @@ export function MobileBottomNav({
       aria-label="Navigasi bawah cepat"
       className="osis-cmd-wrap lg:hidden print:hidden"
     >
-      <div
-        ref={dockRef}
-        className={cn("osis-cmd-dock", compactActive && "is-compact")}
-      >
-        {/* Gliding Pill (meluncur 60fps saat klik maupun tekan-geser) */}
+      <div ref={dockRef} className="osis-cmd-dock">
+        {/* Gliding Pill (100% GPU transform) */}
         <div ref={gliderRef} className="osis-cmd-glider" aria-hidden="true">
           <span ref={gliderBodyRef} className="osis-cmd-glider-body" />
         </div>
@@ -791,6 +802,26 @@ export function MobileBottomNav({
         {quickTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = !mobileOpen && tab.key === activeTabKey;
+          if (tab.external) {
+            return (
+              <a
+                key={tab.key}
+                href={tab.to}
+                target="_blank"
+                rel="noreferrer"
+                title={tab.label}
+                aria-label={tab.label}
+                data-cmd-key={tab.key}
+                data-cmd-to={tab.to}
+                data-cmd-ext="1"
+                onClick={() => onCloseMenu()}
+                className="osis-cmd-tab"
+              >
+                <Icon className="osis-cmd-ico" strokeWidth={2.45} />
+                <span className="osis-cmd-lbl">{tab.shortLabel}</span>
+              </a>
+            );
+          }
           return (
             <Link
               key={tab.key}

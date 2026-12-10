@@ -4,7 +4,8 @@ import { toast } from "sonner";
 import { fetchDashboardBundle } from "@/api/dashboard";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
-import { SIDEBAR_MODULES, type MenuItemDef } from "@/lib/menu";
+import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
+import type { ResolvedSidebarItem } from "@/lib/sidebar-config";
 import {
   FOREIGN_GREETINGS,
   SANTAI_QUOTES,
@@ -21,6 +22,7 @@ import { DashboardFocusSection } from "@/components/dashboard/DashboardFocusSect
 import { DashboardHubSection } from "@/components/dashboard/DashboardHubSection";
 import { DashboardPreferensiSection } from "@/components/dashboard/DashboardPreferensiSection";
 import { DashboardProkerSection } from "@/components/dashboard/DashboardProkerSection";
+import { DashboardQrBanner } from "@/components/dashboard/DashboardQrBanner";
 
 const LazyDashboardFavoritesSheet = React.lazy(() =>
   import("@/components/dashboard/DashboardFavoritesSheet").then((m) => ({
@@ -68,6 +70,7 @@ export function DashboardPage() {
     resetMenuFavorit,
     setDashboardPrefs,
   } = usePreferences();
+  const { resolved: sidebarResolved } = useSidebarConfig();
 
   const [now, setNow] = React.useState(() => new Date());
   const wibSlot = getWibSlot(now);
@@ -165,14 +168,14 @@ export function DashboardPage() {
   }, [data?.sekbid]);
 
   const availableModules = React.useMemo(
-    () => SIDEBAR_MODULES.filter((m) => !m.superOnly || isSuper),
-    [isSuper],
+    () => sidebarResolved.visibleItems.filter((m) => !m.superOnly || isSuper),
+    [sidebarResolved.visibleItems, isSuper],
   );
 
   const favoriteModules = React.useMemo(() => {
     return pins
       .map((id) => availableModules.find((m) => m.id === id))
-      .filter((m): m is MenuItemDef => Boolean(m));
+      .filter((m): m is ResolvedSidebarItem => Boolean(m));
   }, [pins, availableModules]);
 
   function handleToggleFav(id: string) {
@@ -307,6 +310,8 @@ export function DashboardPage() {
 
   return (
     <div className="w-full max-w-full min-w-0 space-y-9 sm:space-y-11 pb-4">
+      <DashboardQrBanner />
+
       <DashboardHubSection
         user={user}
         angkatanNama={angkatanAktifObj?.nama}
@@ -355,6 +360,7 @@ export function DashboardPage() {
             onOpenChange={setFavSheetOpen}
             isSuper={isSuper}
             pins={pins}
+            groups={sidebarResolved.groups}
             availableModules={availableModules}
             favoriteCount={favoriteModules.length}
             onToggleFav={handleToggleFav}

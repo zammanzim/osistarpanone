@@ -1,4 +1,6 @@
 import type { MenuGroupName, MenuItemDef } from "@/lib/menu";
+import type { ResolvedSidebarItem } from "@/lib/sidebar-config";
+import { getGroupTone } from "@/lib/sidebar-icons";
 
 export function toYmd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -228,15 +230,18 @@ export const GROUP_ICON_TONE: Record<MenuGroupName, string> = {
   "Super Admin": "bg-[var(--inv-bg)] text-[var(--yellow)]",
 };
 
-export function iconToneForModule(mod: MenuItemDef): string {
+export function iconToneForModule(mod: MenuItemDef | ResolvedSidebarItem): string {
   if (mod.id === "informasi" || mod.id === "tabungan") {
     return "bg-[var(--tone-amber-bg)] text-[var(--tone-amber-fg)]";
   }
   if (mod.id === "anggota") {
     return "bg-[var(--tone-blue-bg)] text-[var(--tone-blue-fg)]";
   }
-  if (mod.group && GROUP_ICON_TONE[mod.group]) {
-    return GROUP_ICON_TONE[mod.group];
+  if ("groupTone" in mod && mod.groupTone) {
+    return getGroupTone(mod.groupTone).iconToneClass;
+  }
+  if (mod.group && mod.group in GROUP_ICON_TONE) {
+    return GROUP_ICON_TONE[mod.group as MenuGroupName];
   }
   return "bg-[var(--tone-red-bg)] text-[var(--tone-red-fg)]";
 }

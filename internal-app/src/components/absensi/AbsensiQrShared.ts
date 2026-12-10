@@ -1,4 +1,64 @@
-import type { AbsensiStatus, QrDraftItem, QrSesiItem } from "@/api/absensi";
+import {
+  qrAbsenSesiList,
+  type AbsensiStatus,
+  type QrDraftItem,
+  type QrSesiItem,
+  type QrTarget,
+} from "@/api/absensi";
+
+export interface QrSesiOverviewResult {
+  belumMigrasi: boolean;
+  autoPublished: number;
+  serverNow: string;
+  drafts: QrSesiItem[];
+  published: QrSesiItem[];
+}
+
+export async function fetchQrSesiOverview(
+  userId: number,
+  angkatanId: number | null,
+): Promise<QrSesiOverviewResult> {
+  const [rRutin, rKeg, rPan] = await Promise.all([
+    qrAbsenSesiList({ userId, target: "rutin", angkatanId }),
+    qrAbsenSesiList({ userId, target: "kegiatan", angkatanId }),
+    qrAbsenSesiList({ userId, target: "panitia", angkatanId }),
+  ]);
+  const belumMigrasi =
+    rRutin.status === "ERR_BELUM_MIGRASI" &&
+    rKeg.status === "ERR_BELUM_MIGRASI" &&
+    rPan.status === "ERR_BELUM_MIGRASI";
+  const autoPublished =
+    Number(rRutin.auto_published || 0) +
+    Number(rKeg.auto_published || 0) +
+    Number(rPan.auto_published || 0);
+  const all = [
+    ...(rRutin.sesi || []),
+    ...(rKeg.sesi || []),
+    ...(rPan.sesi || []),
+  ];
+  const drafts = all
+    .filter((s) => s.status === "draft")
+    .sort(
+      (a, b) =>
+        new Date(a.publish_at).getTime() - new Date(b.publish_at).getTime(),
+    );
+  const published = all
+    .filter((s) => s.status === "published")
+    .sort(
+      (a, b) =>
+        new Date(b.published_at || b.created_at).getTime() -
+        new Date(a.published_at || a.created_at).getTime(),
+    )
+    .slice(0, 8);
+
+  return {
+    belumMigrasi,
+    autoPublished,
+    serverNow: rRutin.server_now || rKeg.server_now || rPan.server_now || "",
+    drafts,
+    published,
+  };
+}
 
 export type QrTabId = "kelola" | "scan" | "kartu";
 
@@ -13,6 +73,33 @@ export interface QrAcaraInfo {
   id: number;
   nama_acara: string;
   tanggal: string;
+}
+
+export function targetLabel(t: QrTarget): string {
+  if (t === "kegiatan") return "Absen Kegiatan";
+  if (t === "panitia") return "Absen Panitia";
+  return "Absen Rutin";
+}
+
+export function buildAbsensiQrUrl(opts?: {
+  target?: QrTarget;
+  tab?: QrTabId;
+  sesiId?: number | null;
+  acaraId?: number | null;
+  tahun?: number | null;
+  tanggal?: string | null;
+  kegiatan?: string | null;
+}): string {
+  const sp = new URLSearchParams();
+  if (opts?.target) sp.set("target", opts.target);
+  if (opts?.tab) sp.set("tab", opts.tab);
+  if (opts?.sesiId && opts.sesiId > 0) sp.set("sesi", String(opts.sesiId));
+  if (opts?.acaraId && opts.acaraId > 0) sp.set("acara", String(opts.acaraId));
+  if (opts?.tahun && opts.tahun > 0) sp.set("tahun", String(opts.tahun));
+  if (opts?.tanggal) sp.set("tgl", opts.tanggal);
+  if (opts?.kegiatan) sp.set("keg", opts.kegiatan);
+  const qs = sp.toString();
+  return qs ? `/absensi-qr?${qs}` : "/absensi-qr";
 }
 
 export function toLocalDateTimeVal(dateObj: Date): string {

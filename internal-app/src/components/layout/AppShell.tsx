@@ -4,8 +4,8 @@ import { FlaskConical, RefreshCw, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
+import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { aktivitasCatat, aktivitasHeartbeat } from "@/lib/aktivitas";
-import { findModuleByPath } from "@/lib/menu";
 import { preloadAllActiveRoutesIdle } from "@/lib/route-preload";
 import { PageRouteSkeleton } from "@/components/osis/OsisSkeleton";
 import { useOsisSplitScroll } from "@/hooks/useOsisSplitScroll";
@@ -16,6 +16,7 @@ import { Sidebar } from "./Sidebar";
 export function AppShell() {
   const { user, userAsli, simulasi, isSimulasi, clearSimulasi } = useAuth();
   const { sidebar, setSidebarPrefs } = usePreferences();
+  const { findModule } = useSidebarConfig();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const collapsed = Boolean(sidebar.collapsed);
@@ -44,7 +45,7 @@ export function AppShell() {
   // Presence heartbeat & catat buka halaman (skip saat Mode Uji biar tidak nyatat log atas nama user target)
   React.useEffect(() => {
     if (!userAsli || isSimulasi) return;
-    const mod = findModuleByPath(location.pathname);
+    const mod = findModule(location.pathname);
     const label = mod ? mod.label : "Internal OSIS";
 
     void aktivitasHeartbeat(label, userAsli);
@@ -65,7 +66,7 @@ export function AppShell() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [location.pathname, userAsli, isSimulasi]);
+  }, [location.pathname, userAsli, isSimulasi, findModule]);
 
   return (
     <div className="flex min-h-screen text-[var(--ink)]">

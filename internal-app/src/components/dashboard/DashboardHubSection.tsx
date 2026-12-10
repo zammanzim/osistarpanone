@@ -7,7 +7,8 @@ import {
   Plus,
   SlidersHorizontal,
 } from "lucide-react";
-import { MAX_PINS, type MenuItemDef } from "@/lib/menu";
+import { MAX_PINS } from "@/lib/menu";
+import type { ResolvedSidebarItem } from "@/lib/sidebar-config";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
 import { cn, initialsName } from "@/lib/utils";
@@ -167,7 +168,7 @@ export interface DashboardHubSectionProps {
   santaiQuote: string;
   canEditQuotes: boolean;
   onOpenQuotesSheet: () => void;
-  favoriteModules: MenuItemDef[];
+  favoriteModules: ResolvedSidebarItem[];
   isSuper: boolean;
   sekbidId: number | null | undefined;
   bisa: (halaman: string) => boolean;
@@ -403,14 +404,10 @@ export function DashboardHubSection({
                       Boolean(sekbidId))
                   : false;
 
-              return (
-                <Link
-                  key={mod.id}
-                  to={mod.path}
-                  onMouseEnter={() => preloadRoute(mod.path)}
-                  onFocus={() => preloadRoute(mod.path)}
-                  className="group flex min-h-[146px] sm:min-h-[168px] min-w-0 flex-col justify-between gap-4 rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] nb-interactive"
-                >
+              const cardClass =
+                "group flex min-h-[146px] sm:min-h-[168px] min-w-0 flex-col justify-between gap-4 rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] nb-interactive";
+              const cardBody = (
+                <>
                   <div className="flex items-start justify-between gap-2">
                     <span
                       className={cn(
@@ -443,6 +440,32 @@ export function DashboardHubSection({
                       {mod.description}
                     </p>
                   </div>
+                </>
+              );
+
+              if (mod.external) {
+                return (
+                  <a
+                    key={mod.id}
+                    href={mod.path}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={cardClass}
+                  >
+                    {cardBody}
+                  </a>
+                );
+              }
+
+              return (
+                <Link
+                  key={mod.id}
+                  to={mod.path}
+                  onMouseEnter={() => preloadRoute(mod.path)}
+                  onFocus={() => preloadRoute(mod.path)}
+                  className={cardClass}
+                >
+                  {cardBody}
                 </Link>
               );
             })}

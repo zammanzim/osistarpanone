@@ -18,6 +18,7 @@ import {
   Newspaper,
   Palette,
   PiggyBank,
+  QrCode,
   Rocket,
   Send,
   UserCheck,
@@ -286,6 +287,18 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     permission: "absensi",
     phase: 3,
     legacyFile: "osis/absensi-panitia.html",
+  },
+  {
+    id: "absensi-qr",
+    path: "/absensi-qr",
+    label: "Absen QR",
+    description:
+      "Scan QR dinamis, Kartu QR pribadi, dan control room sesi absensi.",
+    icon: QrCode,
+    group: "Sekretaris",
+    permission: "absensi",
+    phase: 3,
+    legacyFile: "osis/absensi.html",
   },
   {
     id: "notulensi",

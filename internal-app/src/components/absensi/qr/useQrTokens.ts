@@ -108,7 +108,7 @@ export function useQrTokens({
           return;
         }
         const url = await generateQrDataUrl(r.token, {
-          width: bigQr ? 320 : 240,
+          width: bigQr ? 420 : 280,
           margin: 2,
           color: { dark: "#141013", light: "#ffffff" },
           errorCorrectionLevel: "M",
@@ -193,7 +193,7 @@ export function useQrTokens({
           return;
         }
         const url = await generateQrDataUrl(r.token, {
-          width: 240,
+          width: 260,
           margin: 2,
           color: { dark: "#141013", light: "#ffffff" },
           errorCorrectionLevel: "M",

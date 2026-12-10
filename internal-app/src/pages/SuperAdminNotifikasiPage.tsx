@@ -6,20 +6,22 @@ import {
   Bell,
   BellRing,
   CheckCircle2,
-  Globe,
   Info,
   Link2,
   Loader2,
   RefreshCw,
   Send,
-  Shield,
   Smartphone,
   Sparkles,
-  Users,
   Wifi,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { fetchSekbidList } from "@/api/kalender";
+import {
+  fetchMasterAngkatan,
+  fetchSuperAdminUsers,
+} from "@/api/superadmin";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import {
@@ -35,6 +37,10 @@ import {
 import { cn } from "@/lib/utils";
 import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
+import {
+  NotifTargetSelector,
+  type NotifTargetMode,
+} from "@/components/superadmin/NotifTargetSelector";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -42,15 +48,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-type Audience = "publik" | "osis" | "semua";
-
 interface QuickTemplate {
   id: string;
   label: string;
   judul: string;
   isi: string;
   url: string;
-  audience: Audience;
+  mode: NotifTargetMode;
 }
 
 const QUICK_TEMPLATES: QuickTemplate[] = [
@@ -60,7 +64,7 @@ const QUICK_TEMPLATES: QuickTemplate[] = [
     judul: "Rapat Pengurus OSIS Hari Ini",
     isi: "Seluruh pengurus diharapkan hadir tepat waktu. Cek jadwal & ruangan di Kalender.",
     url: "/kalender",
-    audience: "osis",
+    mode: "osis",
   },
   {
     id: "kas",
@@ -68,15 +72,15 @@ const QUICK_TEMPLATES: QuickTemplate[] = [
     judul: "Pengingat Iuran Uang Kas Mingguan",
     isi: "Yuk cek status iuran uang kas mingguanmu di menu Uang Kas.",
     url: "/uang-kas",
-    audience: "osis",
+    mode: "osis",
   },
   {
     id: "absen",
-    label: "Buka Absensi",
-    judul: "Absensi Pengurus Sudah Dibuka",
-    isi: "Segera lakukan scan QR atau konfirmasi kehadiranmu melalui menu Absensi.",
-    url: "/absensi",
-    audience: "osis",
+    label: "Buka Absensi QR",
+    judul: "Absensi QR Pengurus Sudah Dibuka",
+    isi: "Segera lakukan scan QR atau tunjukkan Kartu ID-mu melalui menu Absen QR.",
+    url: "/absensi-qr",
+    mode: "osis",
   },
   {
     id: "info",
@@ -84,46 +88,22 @@ const QUICK_TEMPLATES: QuickTemplate[] = [
     judul: "Pengumuman Baru di Papan Informasi",
     isi: "Ada informasi terbaru dari OSIS SMK Taruna Harapan 1 Cipatat. Klik untuk membaca.",
     url: "#/informasi",
-    audience: "publik",
+    mode: "publik",
   },
 ];
 
 const DEST_CHIPS: Array<{ label: string; url: string; tag: string }> = [
   { label: "Info Internal", url: "/informasi", tag: "App" },
   { label: "Agenda OSIS", url: "/agenda", tag: "App" },
+  { label: "Absen QR", url: "/absensi-qr", tag: "App" },
   { label: "Absensi", url: "/absensi", tag: "App" },
   { label: "Kalender", url: "/kalender", tag: "App" },
   { label: "Uang Kas", url: "/uang-kas", tag: "App" },
+  { label: "Notulensi", url: "/notulensi", tag: "App" },
   { label: "Papan Informasi", url: "#/informasi", tag: "Publik" },
   { label: "Galeri", url: "#/galeri", tag: "Publik" },
   { label: "Polling", url: "polling", tag: "Publik" },
   { label: "Aspirasi", url: "#/aspirasi", tag: "Publik" },
-];
-
-const AUDIENCE_OPTS: Array<{
-  value: Audience;
-  label: string;
-  desc: string;
-  icon: typeof Users;
-}> = [
-  {
-    value: "osis",
-    label: "Pengurus OSIS",
-    desc: "Hanya HP pengurus yang login",
-    icon: Shield,
-  },
-  {
-    value: "publik",
-    label: "Publik",
-    desc: "Semua pengunjung info umum",
-    icon: Globe,
-  },
-  {
-    value: "semua",
-    label: "Semua Target",
-    desc: "Gabungan Publik + OSIS",
-    icon: Users,
-  },
 ];
 
 function formatRincian(rincian?: Record<string, number>): string {
@@ -171,7 +151,12 @@ export function SuperAdminNotifikasiPage() {
   const [judul, setJudul] = React.useState("");
   const [isi, setIsi] = React.useState("");
   const [url, setUrl] = React.useState("/informasi");
-  const [audience, setAudience] = React.useState<Audience>("osis");
+  const [targetMode, setTargetMode] = React.useState<NotifTargetMode>("osis");
+  const [selectedSekbidIds, setSelectedSekbidIds] = React.useState<number[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = React.useState<number[]>([]);
+  const [targetAngkatanId, setTargetAngkatanId] = React.useState<number | null>(
+    null,
+  );
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [testingLocal, setTestingLocal] = React.useState(false);
   const [sendProgress, setSendProgress] = React.useState<string | null>(null);
@@ -210,6 +195,32 @@ export function SuperAdminNotifikasiPage() {
     retry: false,
   });
 
+  const usersQuery = useQuery({
+    queryKey: ["superadmin", "notif-users", user?.id ?? 0],
+    enabled: Boolean(user?.id),
+    queryFn: () => fetchSuperAdminUsers(user!.id, null),
+  });
+
+  const sekbidQuery = useQuery({
+    queryKey: ["sekbid"],
+    queryFn: fetchSekbidList,
+  });
+
+  const angkatanQuery = useQuery({
+    queryKey: ["superadmin", "angkatan"],
+    queryFn: fetchMasterAngkatan,
+  });
+
+  const allUsers = React.useMemo(() => usersQuery.data || [], [usersQuery.data]);
+  const sekbidList = React.useMemo(
+    () => sekbidQuery.data || [],
+    [sekbidQuery.data],
+  );
+  const angkatanList = React.useMemo(
+    () => angkatanQuery.data || [],
+    [angkatanQuery.data],
+  );
+
   async function handleDevicePushToggle() {
     if (devicePushBusy) return;
     setDevicePushBusy(true);
@@ -234,12 +245,21 @@ export function SuperAdminNotifikasiPage() {
   const sendMut = useMutation({
     mutationFn: async (): Promise<PushKirimResult> => {
       setSendProgress(null);
+      const effectiveAudience: "publik" | "osis" | "semua" =
+        targetMode === "publik" || targetMode === "semua" ? targetMode : "osis";
       return kirimPushManual({
         judul: judul.trim(),
         isi: isi.trim(),
         url: url.trim() || "/informasi",
-        audience,
+        audience: effectiveAudience,
         only_super: true,
+        target_user_ids: targetMode === "custom" ? selectedUserIds : undefined,
+        target_sekbid_ids:
+          targetMode === "sekbid" ? selectedSekbidIds : undefined,
+        target_angkatan_id:
+          targetMode === "osis" || targetMode === "sekbid"
+            ? targetAngkatanId
+            : undefined,
         onProgress: (p) => {
           if (p.perkiraanTotal > p.diproses || p.batch > 1) {
             setSendProgress(
@@ -270,7 +290,7 @@ export function SuperAdminNotifikasiPage() {
       void aktivitasCatat(
         "push_broadcast",
         "Kirim Notifikasi",
-        `${judul.trim().slice(0, 60)} [${audience}]`,
+        `${judul.trim().slice(0, 60)} [${targetSummaryLabel}]`,
         user,
       );
       setConfirmOpen(false);
@@ -311,8 +331,10 @@ export function SuperAdminNotifikasiPage() {
             icon: "/icons/icon-192.png",
             badge: "/favicon-32.png",
             tag: `tarpan-uji-${Date.now()}`,
+            renotify: true,
+            vibrate: [160, 80, 160],
             data: { url: targetUrl },
-          });
+          } as NotificationOptions);
         } else {
           new Notification(judul.trim().slice(0, 80), {
             body: isi.trim().slice(0, 180),
@@ -344,25 +366,111 @@ export function SuperAdminNotifikasiPage() {
     setJudul(tpl.judul);
     setIsi(tpl.isi);
     setUrl(tpl.url);
-    setAudience(tpl.audience);
+    setTargetMode(tpl.mode);
     toast.info(`Template "${tpl.label}" diterapkan.`);
   }
 
   const pushStatus = statusQuery.data;
   const sub = pushStatus?.subscriber || {};
+  const userDevices = React.useMemo(
+    () => pushStatus?.user_devices || {},
+    [pushStatus?.user_devices],
+  );
   const serverHealthy = Boolean(
     pushStatus?.vapid_public_ok &&
       pushStatus?.vapid_private_ok &&
       pushStatus?.kunci_cocok_frontend !== false,
   );
-  const targetCount =
-    audience === "osis"
-      ? sub.osis
-      : audience === "publik"
-        ? sub.publik
-        : sub.total;
 
-  const canSubmit = Boolean(judul.trim() && isi.trim()) && !sendMut.isPending;
+  const selectedAngkatanNama = React.useMemo(() => {
+    if (!targetAngkatanId) return "";
+    return angkatanList.find((a) => a.id === targetAngkatanId)?.nama || "";
+  }, [targetAngkatanId, angkatanList]);
+
+  const targetCount = React.useMemo<number | undefined>(() => {
+    if (targetMode === "publik") return sub.publik;
+    if (targetMode === "semua") return sub.total;
+    if (targetMode === "osis") {
+      if (!targetAngkatanId) return sub.osis;
+      return allUsers
+        .filter((u) => Number(u.angkatan_id) === targetAngkatanId)
+        .reduce((sum, u) => sum + Number(userDevices[String(u.id)] || 0), 0);
+    }
+    if (targetMode === "sekbid") {
+      if (selectedSekbidIds.length === 0) return 0;
+      const sekSet = new Set(selectedSekbidIds);
+      return allUsers
+        .filter(
+          (u) =>
+            u.sekbid_id != null &&
+            sekSet.has(u.sekbid_id) &&
+            (!targetAngkatanId || Number(u.angkatan_id) === targetAngkatanId),
+        )
+        .reduce((sum, u) => sum + Number(userDevices[String(u.id)] || 0), 0);
+    }
+    return selectedUserIds.reduce(
+      (sum, id) => sum + Number(userDevices[String(id)] || 0),
+      0,
+    );
+  }, [
+    targetMode,
+    sub.publik,
+    sub.total,
+    sub.osis,
+    targetAngkatanId,
+    allUsers,
+    userDevices,
+    selectedSekbidIds,
+    selectedUserIds,
+  ]);
+
+  const targetSummaryLabel = React.useMemo(() => {
+    if (targetMode === "publik") return "Publik";
+    if (targetMode === "semua") return "Semua (Publik + OSIS)";
+    if (targetMode === "osis") {
+      return selectedAngkatanNama
+        ? `Pengurus OSIS (${selectedAngkatanNama})`
+        : "Semua Pengurus OSIS";
+    }
+    if (targetMode === "sekbid") {
+      if (selectedSekbidIds.length === 0) return "Belum pilih sekbid";
+      const names = selectedSekbidIds
+        .map((id) => sekbidList.find((s) => s.id === id)?.nama)
+        .filter(Boolean) as string[];
+      const baseLabel =
+        names.length <= 2
+          ? names.join(", ")
+          : `${names.slice(0, 2).join(", ")} +${names.length - 2}`;
+      return selectedAngkatanNama
+        ? `Sekbid: ${baseLabel} (${selectedAngkatanNama})`
+        : `Sekbid: ${baseLabel}`;
+    }
+    if (selectedUserIds.length === 0) return "Belum pilih user";
+    if (selectedUserIds.length <= 2) {
+      const names = selectedUserIds
+        .map((id) => allUsers.find((u) => u.id === id)?.nama)
+        .filter(Boolean) as string[];
+      return `Custom: ${names.join(", ")}`;
+    }
+    return `Custom: ${selectedUserIds.length} pengurus`;
+  }, [
+    targetMode,
+    selectedAngkatanNama,
+    selectedSekbidIds,
+    sekbidList,
+    selectedUserIds,
+    allUsers,
+  ]);
+
+  const hasValidTarget =
+    targetMode === "sekbid"
+      ? selectedSekbidIds.length > 0
+      : targetMode === "custom"
+        ? selectedUserIds.length > 0
+        : true;
+
+  const canSubmit =
+    Boolean(judul.trim() && isi.trim()) && hasValidTarget && !sendMut.isPending;
 
   return (
     <div className="space-y-4">
@@ -427,8 +535,8 @@ export function SuperAdminNotifikasiPage() {
                         "Isi pesan singkat yang tampil di layar kunci HP penerima."}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-[var(--yellow)] px-2 py-0.5 text-[9.5px] font-black uppercase text-[var(--on-yellow)]">
-                        Target: {audience}
+                      <span className="truncate max-w-[190px] rounded-full bg-[var(--yellow)] px-2 py-0.5 text-[9.5px] font-black uppercase text-[var(--on-yellow)]">
+                        {targetSummaryLabel}
                       </span>
                       <span className="truncate rounded-full bg-white/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-white/75 max-w-[160px]">
                         {url.trim() || "/informasi"}
@@ -763,69 +871,23 @@ export function SuperAdminNotifikasiPage() {
               </div>
             </div>
 
-            {/* Target Audience Cards */}
-            <div className="space-y-2">
-              <Label>Target Penerima</Label>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                {AUDIENCE_OPTS.map((opt) => {
-                  const Icon = opt.icon;
-                  const active = audience === opt.value;
-                  const count =
-                    opt.value === "osis"
-                      ? sub.osis
-                      : opt.value === "publik"
-                        ? sub.publik
-                        : sub.total;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setAudience(opt.value)}
-                      className={cn(
-                        "flex flex-col items-start gap-1.5 rounded-[14px] border-2 p-3 text-left transition-all cursor-pointer",
-                        active
-                          ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[3px_3px_0_var(--sh)]"
-                          : "border-[var(--bd)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
-                      )}
-                    >
-                      <div className="flex w-full items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            "flex h-7 w-7 items-center justify-center rounded-[8px] border-2 border-[var(--bd)]",
-                            active
-                              ? "bg-[var(--inv-bg)] text-[var(--yellow)]"
-                              : "bg-[var(--surface)] text-[var(--ink)]",
-                          )}
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
-                        {typeof count === "number" && (
-                          <span
-                            className={cn(
-                              "rounded-full border border-[var(--bd)] px-2 py-0.5 text-[10px] font-black tabular",
-                              active
-                                ? "bg-[var(--inv-bg)] text-[var(--yellow)]"
-                                : "bg-[var(--surface)] text-[var(--gray)]",
-                            )}
-                          >
-                            {count} HP
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs font-black">{opt.label}</div>
-                      <div
-                        className={cn(
-                          "text-[10.5px] font-semibold leading-snug",
-                          active ? "opacity-85" : "text-[var(--gray)]",
-                        )}
-                      >
-                        {opt.desc}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            {/* Target Penerima (Semua / OSIS / Khusus Sekbid / Custom User / Publik) */}
+            <NotifTargetSelector
+              mode={targetMode}
+              onModeChange={setTargetMode}
+              selectedSekbidIds={selectedSekbidIds}
+              onSelectedSekbidIdsChange={setSelectedSekbidIds}
+              selectedUserIds={selectedUserIds}
+              onSelectedUserIdsChange={setSelectedUserIds}
+              targetAngkatanId={targetAngkatanId}
+              onTargetAngkatanIdChange={setTargetAngkatanId}
+              users={allUsers}
+              sekbidList={sekbidList}
+              angkatanList={angkatanList}
+              userDevices={userDevices}
+              subCounts={sub}
+              loadingRef={usersQuery.isLoading || sekbidQuery.isLoading}
+            />
 
             {/* Result Banner */}
             {resultBanner && (
@@ -890,7 +952,7 @@ export function SuperAdminNotifikasiPage() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Kirim notifikasi broadcast sekarang?"
-        description={`Judul: "${judul.trim()}"\nTarget: ${audience.toUpperCase()}${typeof targetCount === "number" ? ` (~${targetCount} perangkat terdaftar)` : ""}\nHalaman tujuan: ${url.trim() || "/informasi"}`}
+        description={`Judul: "${judul.trim()}"\nTarget: ${targetSummaryLabel}${typeof targetCount === "number" ? ` (~${targetCount} HP aktif)` : ""}\nHalaman tujuan: ${url.trim() || "/informasi"}`}
         confirmLabel={
           sendMut.isPending && sendProgress ? sendProgress : "Ya, Kirim Sekarang"
         }
