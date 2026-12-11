@@ -8,7 +8,6 @@ import {
   ExternalLink,
   FolderPlus,
   Loader2,
-  Palette,
   Pin,
   PinOff,
   Plus,
@@ -25,7 +24,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
-import { APP_CONFIG } from "@/lib/config";
 import { DASHBOARD_ITEM, SIDEBAR_MODULES } from "@/lib/menu";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
@@ -1297,29 +1295,6 @@ export function Sidebar({
 
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <NavLink
-                    to="/tema"
-                    onMouseEnter={() => preloadRoute("/tema")}
-                    onFocus={() => preloadRoute("/tema")}
-                    className={({ isActive }) =>
-                      cn(
-                        "grid h-10 w-10 place-items-center rounded-[12px] border-2 transition-all",
-                        isActive
-                          ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
-                          : "border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]",
-                      )
-                    }
-                  >
-                    <Palette className="h-4 w-4" strokeWidth={2.5} />
-                  </NavLink>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  Tema &amp; Tampilan
-                </TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger asChild>
                   <Link to="/profil">
                     <Avatar className="h-10 w-10">
                       {user?.foto && (
@@ -1363,35 +1338,6 @@ export function Sidebar({
                 </div>
                 <UserCircle className="h-4 w-4 shrink-0 text-[var(--gray)]" />
               </Link>
-
-              <div className="grid grid-cols-2 gap-1.5">
-                <NavLink
-                  to="/tema"
-                  onMouseEnter={() => preloadRoute("/tema")}
-                  onFocus={() => preloadRoute("/tema")}
-                  className={({ isActive }) =>
-                    cn(
-                      "osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] px-2 py-1.5 text-[11px] font-extrabold shadow-[1.5px_1.5px_0_var(--sh)]",
-                      isActive
-                        ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
-                        : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]",
-                    )
-                  }
-                >
-                  <Palette className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
-                  <span className="truncate">Tema</span>
-                </NavLink>
-
-                <a
-                  href={APP_CONFIG.PUBLIC_SITE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] px-2 py-1.5 text-[11px] font-extrabold text-[var(--ink)] shadow-[1.5px_1.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]"
-                >
-                  <span className="truncate">Publik</span>
-                  <ExternalLink className="h-3 w-3 shrink-0" />
-                </a>
-              </div>
 
               {canEditSidebar && (
                 <button
