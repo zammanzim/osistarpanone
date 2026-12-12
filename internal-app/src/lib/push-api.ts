@@ -218,6 +218,14 @@ export async function enablePushNotifications(
 ): Promise<void> {
   const fcmTok = captureFcmTokenFromLocation();
   if (fcmTok.length >= 20) {
+    // Pancing prompt izin notifikasi Android 13+ lewat delegasi TWA jika sebelumnya dilewati
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "default"
+    ) {
+      await Notification.requestPermission().catch(() => "default");
+    }
     await persistFcmTokenToDb(fcmTok, user);
     try {
       localStorage.removeItem(FCM_DISABLED_KEY);

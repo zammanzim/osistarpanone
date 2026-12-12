@@ -1,11 +1,24 @@
 import * as React from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { FlaskConical, RefreshCw, ShieldOff } from "lucide-react";
+import {
+  Download,
+  FlaskConical,
+  RefreshCw,
+  ShieldOff,
+  Smartphone,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { aktivitasCatat, aktivitasHeartbeat } from "@/lib/aktivitas";
+import {
+  dismissApkUpdate,
+  hasApkUpdateAvailable,
+  isApkUpdateDismissed,
+} from "@/lib/apk-update";
+import { APP_CONFIG } from "@/lib/config";
 import { preloadAllActiveRoutesIdle } from "@/lib/route-preload";
 import { PageRouteSkeleton } from "@/components/osis/OsisSkeleton";
 import { useOsisSplitScroll } from "@/hooks/useOsisSplitScroll";
@@ -19,6 +32,9 @@ export function AppShell() {
   const { findModule } = useSidebarConfig();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [apkBannerOpen, setApkBannerOpen] = React.useState(
+    () => hasApkUpdateAvailable() && !isApkUpdateDismissed(),
+  );
   const collapsed = Boolean(sidebar.collapsed);
 
   const handleToggleCollapse = React.useCallback(() => {
@@ -143,6 +159,52 @@ export function AppShell() {
                 >
                   <ShieldOff className="h-3.5 w-3.5" strokeWidth={2.5} />
                   <span>Keluar Uji</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Banner update APK Android (hanya muncul di dalam APK versi lama) */}
+          {apkBannerOpen && (
+            <div
+              role="status"
+              className="mb-4 flex flex-col gap-2.5 rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--tone-amber-bg)] px-3.5 py-2.5 text-[var(--ink)] shadow-[4px_4px_0_var(--sh)] sm:flex-row sm:items-center sm:justify-between sm:px-4 print:hidden"
+            >
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]">
+                  <Smartphone className="h-4 w-4" strokeWidth={2.5} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-[13px] font-black leading-snug text-[var(--ink)]">
+                    Update Aplikasi Android v{APP_CONFIG.APK_LATEST_VERSION_NAME} tersedia!
+                  </p>
+                  <p className="text-[11px] font-semibold text-[var(--gray)]">
+                    {APP_CONFIG.APK_RELEASE_NOTES}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={APP_CONFIG.APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-[11px] border-2 border-[var(--bd)] bg-[var(--red)] px-3 py-1.5 text-xs font-black text-white shadow-[2px_2px_0_var(--sh)] transition-transform hover:brightness-110 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <span>Download &amp; Update</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissApkUpdate();
+                    setApkBannerOpen(false);
+                  }}
+                  aria-label="Tutup pengingat update APK"
+                  className="inline-flex items-center justify-center gap-1 rounded-[11px] border-2 border-[var(--bd)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-black text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-transform hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <span>Nanti</span>
                 </button>
               </div>
             </div>

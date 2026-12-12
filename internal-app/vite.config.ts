@@ -59,9 +59,9 @@ export default defineConfig({
         ],
         shortcuts: [
           {
-            name: "Agenda OSIS",
-            short_name: "Agenda",
-            url: "/agenda",
+            name: "Scan Absen QR",
+            short_name: "Scan QR",
+            url: "/absensi-qr?tab=scan",
             icons: [
               {
                 src: "/icons/icon-192.png",
@@ -83,9 +83,9 @@ export default defineConfig({
             ],
           },
           {
-            name: "Keuangan",
-            short_name: "Keuangan",
-            url: "/keuangan",
+            name: "Kalender",
+            short_name: "Kalender",
+            url: "/kalender",
             icons: [
               {
                 src: "/icons/icon-192.png",
@@ -95,9 +95,9 @@ export default defineConfig({
             ],
           },
           {
-            name: "Kalender",
-            short_name: "Kalender",
-            url: "/kalender",
+            name: "Keuangan",
+            short_name: "Keuangan",
+            url: "/keuangan",
             icons: [
               {
                 src: "/icons/icon-192.png",

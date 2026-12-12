@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowLeft,
   AtSign,
+  Download,
   Eye,
   EyeOff,
   GraduationCap,
@@ -13,12 +14,14 @@ import {
   LogIn,
   Moon,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Sun,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { isRunningInAndroidApk } from "@/lib/apk-update";
 import { APP_CONFIG } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +43,7 @@ export function LoginPage() {
   const [showPw, setShowPw] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState("");
+  const inApk = React.useMemo(() => isRunningInAndroidApk(), []);
 
   const fromLoc = (
     location.state as {
@@ -309,6 +313,33 @@ export function LoginPage() {
                 )}
               </form>
             </div>
+
+            {!inApk && (
+              <div className="mt-4 flex items-center justify-between gap-2.5 rounded-[14px] border-2 border-dashed border-[var(--bd)] bg-[var(--paper-2)] px-3 py-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]">
+                    <Smartphone className="h-4 w-4" strokeWidth={2.5} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-[0.76rem] font-black text-[var(--ink)]">
+                      Aplikasi Android OSIS
+                    </p>
+                    <p className="truncate text-[0.68rem] font-bold text-[var(--gray)]">
+                      v{APP_CONFIG.APK_LATEST_VERSION_NAME} · Notif realtime &amp; Scan QR
+                    </p>
+                  </div>
+                </div>
+                <a
+                  href={APP_CONFIG.APK_DOWNLOAD_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--surface)] px-2.5 py-1.5 text-[0.72rem] font-black text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-transform hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none"
+                >
+                  <Download className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  <span>Download .apk</span>
+                </a>
+              </div>
+            )}
 
             {/* Footer (.login-foot) */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 border-t-2 border-dashed border-[var(--line)] pt-[13px]">
