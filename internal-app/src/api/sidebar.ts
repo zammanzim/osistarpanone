@@ -168,3 +168,83 @@ export async function saveInternalSidebar(
   writeCachedGlobalSidebar(normalized);
   return normalized;
 }
+
+export interface PopularMenuItem {
+  id: string;
+  score: number;
+  unique_users: number;
+  today_users: number;
+  peak_daily_users: number;
+  idle_days: number;
+  active_days: number;
+  action_days: number;
+  last_used_at: string | null;
+}
+
+const POPULAR_CACHE_KEY = "osis_internal_popular_menus_v2";
+
+function normalizePopularItems(raw: unknown): PopularMenuItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((row) => {
+      if (!row || typeof row !== "object") return null;
+      const r = row as Record<string, unknown>;
+      const id = String(r.id || "").trim().toLowerCase();
+      if (!id) return null;
+      return {
+        id,
+        score: Number(r.score) || 0,
+        unique_users: Number(r.unique_users) || 0,
+        today_users: Number(r.today_users) || 0,
+        peak_daily_users: Number(r.peak_daily_users) || 0,
+        idle_days: Number(r.idle_days) || 0,
+        active_days: Number(r.active_days) || 0,
+        action_days: Number(r.action_days) || 0,
+        last_used_at: r.last_used_at ? String(r.last_used_at) : null,
+      };
+    })
+    .filter((x): x is PopularMenuItem => Boolean(x));
+}
+
+export function readCachedPopularMenus(): PopularMenuItem[] {
+  try {
+    const raw = localStorage.getItem(POPULAR_CACHE_KEY);
+    if (!raw) return [];
+    return normalizePopularItems(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedPopularMenus(items: PopularMenuItem[]): void {
+  try {
+    localStorage.setItem(POPULAR_CACHE_KEY, JSON.stringify(items));
+  } catch {
+    // Abaikan error storage
+  }
+}
+
+export async function fetchPopularMenus(
+  userId: number,
+  limit = 8,
+  days = 30,
+): Promise<PopularMenuItem[]> {
+  const { data, error } = await supabase.rpc("menu_populer_internal", {
+    p_user_id: userId,
+    p_limit: limit,
+    p_days: days,
+  });
+
+  if (error) {
+    if (isMissingSchemaError(error)) return [];
+    throw error;
+  }
+
+  if (!data || typeof data !== "object") return [];
+  const obj = data as Record<string, unknown>;
+  if ("error" in obj) return [];
+
+  const items = normalizePopularItems(obj.items);
+  writeCachedPopularMenus(items);
+  return items;
+}

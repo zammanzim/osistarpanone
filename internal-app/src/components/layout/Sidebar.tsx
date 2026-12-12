@@ -1,15 +1,15 @@
 import * as React from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   ExternalLink,
+  Flame,
   FolderPlus,
   Loader2,
-  Pin,
-  PinOff,
   Plus,
   RotateCcw,
   Save,
@@ -17,13 +17,20 @@ import {
   SlidersHorizontal,
   Undo2,
   UserCircle,
+  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import {
+  fetchPopularMenus,
+  readCachedPopularMenus,
+  type PopularMenuItem,
+} from "@/api/sidebar";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
+import { aktivitasCatat } from "@/lib/aktivitas";
 import { DASHBOARD_ITEM, SIDEBAR_MODULES } from "@/lib/menu";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
@@ -52,7 +59,6 @@ import {
   type GroupDropTarget,
   type ItemDropTarget,
 } from "./SidebarEditList";
-import { SidebarFavoritesList } from "./SidebarFavoritesList";
 import { SidebarGroupSheet } from "./SidebarGroupSheet";
 import {
   SidebarItemSheet,
@@ -112,7 +118,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
 }: SidebarProps) {
-  const { user, isSuper, isSimulasi, angkatanAktifObj } = useAuth();
+  const { user, userAsli, isSuper, isSimulasi, angkatanAktifObj } = useAuth();
   const {
     resolved,
     isSaving,
@@ -304,12 +310,18 @@ export function Sidebar({
   ]);
 
   const {
-    menuFavorit: pins,
     sidebar: sidebarPrefs,
-    setMenuFavorit,
-    toggleMenuFavorit,
     setSidebarPrefs,
   } = usePreferences();
+
+  const cachedPopular = React.useMemo(() => readCachedPopularMenus(), []);
+  const popularQuery = useQuery<PopularMenuItem[]>({
+    queryKey: ["internal-sidebar-popular", userAsli?.id, isSuper ? "super" : "user"],
+    queryFn: () => fetchPopularMenus(userAsli!.id, 10, 30),
+    enabled: Boolean(userAsli?.id),
+    staleTime: 5 * 60_000,
+    placeholderData: cachedPopular,
+  });
 
   const closedGroups = sidebarPrefs.closedGroups || [];
 
@@ -339,12 +351,6 @@ export function Sidebar({
   React.useEffect(() => {
     if (!editMode) onCloseMobile();
   }, [location.pathname, editMode, onCloseMobile]);
-
-  function togglePin(id: string, e: React.MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleMenuFavorit(id, { prepend: true });
-  }
 
   function toggleGroup(groupKey: string) {
     const next = closedGroups.includes(groupKey)
@@ -790,23 +796,37 @@ export function Sidebar({
     });
   }, [resolved.visibleItems, query, isSuper]);
 
-  const pinnedModules = React.useMemo(() => {
+  const popularModules = React.useMemo(() => {
     if (query.trim()) return [];
+    const rows = popularQuery.data || [];
+    if (rows.length === 0) return [];
     const byId = new Map(resolved.visibleItems.map((m) => [m.id, m]));
-    return pins
-      .map((id) => byId.get(id))
-      .filter((m): m is ResolvedSidebarItem =>
-        Boolean(m && (!m.superOnly || isSuper)),
-      );
-  }, [pins, query, isSuper, resolved.visibleItems]);
+    const out: Array<{ item: ResolvedSidebarItem; stats: PopularMenuItem }> = [];
+    for (const stats of rows) {
+      const mod = byId.get(stats.id);
+      if (!mod) continue;
+      if (mod.superOnly && !isSuper) continue;
+      out.push({ item: mod, stats });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }, [popularQuery.data, query, isSuper, resolved.visibleItems]);
+
+  const handleExternalClick = React.useCallback(
+    (item: ResolvedSidebarItem) => {
+      if (!isSimulasi && userAsli) {
+        void aktivitasCatat("buka_halaman", item.label, item.id, userAsli);
+      }
+    },
+    [isSimulasi, userAsli],
+  );
 
   const renderNormalNavLink = (
     item: ResolvedSidebarItem,
     isRailView: boolean,
-    showPinAction = true,
+    popularStats?: PopularMenuItem,
   ) => {
     const Icon = item.icon;
-    const isPinned = pins.includes(item.id);
 
     const buildInner = (isActive: boolean) => (
       <>
@@ -831,35 +851,40 @@ export function Sidebar({
             {item.external && (
               <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
             )}
-            {showPinAction && item.id !== "index" && (
-              <button
-                type="button"
-                onClick={(e) => togglePin(item.id, e)}
-                title={isPinned ? "Lepas pin favorit" : "Pin ke favorit"}
-                aria-label={isPinned ? "Lepas pin favorit" : "Pin ke favorit"}
-                className={cn(
-                  "rounded-md p-1 opacity-0 transition-opacity group-hover:opacity-100 cursor-pointer",
-                  isPinned && "opacity-75",
-                )}
-              >
-                {isPinned ? (
-                  <PinOff className="h-3.5 w-3.5" />
-                ) : (
-                  <Pin className="h-3.5 w-3.5" />
-                )}
-              </button>
-            )}
+            {popularStats &&
+              (popularStats.today_users > 0 || popularStats.unique_users > 0) && (
+                <span
+                  title={
+                    popularStats.today_users >= 3
+                      ? `${popularStats.today_users} pengurus masuk hari ini (puncak ${popularStats.peak_daily_users}/hari)`
+                      : `${popularStats.unique_users} pengurus aktif dalam 3 hari terakhir · puncak ${popularStats.peak_daily_users}/hari`
+                  }
+                  className={cn(
+                    "tabular inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none",
+                    isActive
+                      ? "bg-white/20 text-white"
+                      : "bg-[var(--paper-2)] text-[var(--gray)] group-hover:bg-[var(--surface)] group-hover:text-[var(--ink)]",
+                  )}
+                >
+                  <Users className="h-2.5 w-2.5" strokeWidth={2.5} />
+                  {popularStats.today_users >= 2
+                    ? popularStats.today_users
+                    : popularStats.unique_users}
+                </span>
+              )}
           </>
         )}
       </>
     );
 
+    const linkKey = popularStats ? `pop-${item.id}` : item.id;
     const linkEl = item.external ? (
       <a
-        key={item.id}
+        key={linkKey}
         href={item.path}
         target="_blank"
         rel="noreferrer"
+        onClick={() => handleExternalClick(item)}
         className={cn(
           "group relative flex items-center gap-2.5 rounded-[12px] border-2 border-transparent px-2.5 py-2 text-[0.84rem] font-bold text-[var(--ink)] transition-all duration-150 hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px]",
           isRailView && "justify-center px-0 h-[42px] w-[42px] mx-auto",
@@ -869,7 +894,7 @@ export function Sidebar({
       </a>
     ) : (
       <NavLink
-        key={item.id}
+        key={linkKey}
         to={item.path}
         end={item.path === "/"}
         onMouseEnter={() => preloadRoute(item.path)}
@@ -891,7 +916,7 @@ export function Sidebar({
 
     if (isRailView) {
       return (
-        <Tooltip key={item.id}>
+        <Tooltip key={linkKey}>
           <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
           <TooltipContent side="right">{item.label}</TooltipContent>
         </Tooltip>
@@ -1140,16 +1165,36 @@ export function Sidebar({
             <>
               {/* Dashboard Utama (selalu di atas) */}
               <div>
-                {renderNormalNavLink(dashboardItemResolved, isRailView, false)}
+                {renderNormalNavLink(dashboardItemResolved, isRailView)}
               </div>
 
-              {/* Pin Favorit (bisa drag & drop urutan per user) */}
-              {!isRailView && pinnedModules.length > 0 && (
-                <SidebarFavoritesList
-                  items={pinnedModules}
-                  onUnpin={togglePin}
-                  onReorder={setMenuFavorit}
-                />
+              {/* Menu Populer (Smart Trending: pengurus unik + recency + aksi nyata) */}
+              {!isRailView && popularModules.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-1.5 px-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffe8ea] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#9f1239] dark:bg-[#34161e] dark:text-[#ff8c99]">
+                      <Flame className="h-3 w-3" strokeWidth={2.5} />
+                      <span>Populer</span>
+                    </span>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="cursor-help rounded-full border border-[var(--line)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--gray)]">
+                          Aktif
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-[230px]">
+                        Otomatis masuk saat ramai (≥3 pengurus/hari), dan lepas
+                        sendiri kalau sepi (≤1 pengurus/hari) selama 3 hari
+                        berturut-turut.
+                      </TooltipContent>
+                    </Tooltip>
+                  </div>
+                  <div className="space-y-0.5">
+                    {popularModules.map(({ item, stats }) =>
+                      renderNormalNavLink(item, false, stats),
+                    )}
+                  </div>
+                </div>
               )}
 
               {/* Grouped Modules dengan Smooth Accordion */}
@@ -1202,7 +1247,7 @@ export function Sidebar({
                     >
                       <div className="osis-side-group-inner space-y-0.5 pb-1">
                         {items.map((item) =>
-                          renderNormalNavLink(item, isRailView, true),
+                          renderNormalNavLink(item, isRailView),
                         )}
                       </div>
                     </div>

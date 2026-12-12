@@ -65,7 +65,7 @@ export function AppShell() {
     const label = mod ? mod.label : "Internal OSIS";
 
     void aktivitasHeartbeat(label, userAsli);
-    void aktivitasCatat("buka_halaman", label, "", userAsli);
+    void aktivitasCatat("buka_halaman", label, mod?.id || "", userAsli);
 
     const timer = window.setInterval(() => {
       if (!document.hidden) {
