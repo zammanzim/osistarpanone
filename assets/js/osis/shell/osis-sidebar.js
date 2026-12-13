@@ -6,6 +6,20 @@
 // - Config pusat susunan menu di server (tabel site_content, kunci sidebar_menu)
 // =========================================================================
 
+// Auto-redirect semua halaman dashboard OSIS lama (/osis/*.html) ke halaman migrasi
+// (kecuali migrasi.html sendiri atau ?stay=1 untuk akses darurat admin).
+(function () {
+  try {
+    var p = (location.pathname || "").toLowerCase();
+    if (!/\/osis\//.test(p)) return;
+    if (/\/osis\/migrasi(\.html)?$/.test(p)) return;
+    if (/(^|[?&])stay=1(&|$)/.test(location.search || "")) return;
+    var slug = p.replace(/^.*\/osis\//, "").replace(/\.html$/i, "");
+    var q = slug && slug !== "index" ? "?from=" + encodeURIComponent(slug) : "";
+    location.replace("migrasi.html" + q);
+  } catch (e) {}
+})();
+
 try {
   if (localStorage.getItem("osis_sidebar_collapsed") === "1") {
     document.documentElement.classList.add("osis-side-rail");

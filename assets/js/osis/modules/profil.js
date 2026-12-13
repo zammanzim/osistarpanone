@@ -431,7 +431,7 @@ const Profil = {
                 fotoBaru = path;
             }
             await updateOsisProfil(Profil.userId, nama, bio, fotoBaru);
-            if (fotoLama && fotoLama !== fotoBaru) {
+            if (fotoLama && fotoLama !== fotoBaru && String(fotoLama).replace(/^\/+/, "").startsWith("profil/")) {
                 try { await hapusFotoStorage(fotoLama); } catch {}
             }
             Profil.fotoPath = fotoBaru;

@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        try {
+          var d = document.documentElement;
+          if (localStorage.getItem("tarpan_theme") === "dark") {
+            d.setAttribute("data-theme", "dark");
+            d.style.backgroundColor = "#111012";
+          } else {
+            d.style.backgroundColor = "#fffdfa";
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <title>Pindah ke Aplikasi Baru — OSIS TARPAN ONE</title>
+    <meta name="theme-color" content="#e11d2e" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="manifest" href="../manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="../assets/icons/apple-touch-icon.png" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../assets/css/shared/style.css?v=49" />
+    <link rel="stylesheet" href="../assets/css/shared/dark.css?v=14" />
+    <style>
+      body {
+        min-height: 100dvh;
+        margin: 0;
+        font-family: "Outfit", system-ui, sans-serif;
+        background: var(--paper, #fffdfa);
+        color: var(--ink, #1a1314);
+        background-image: radial-gradient(rgba(26, 19, 20, 0.1) 1.2px, transparent 1.2px);
+        background-size: 20px 20px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 20px 14px 32px;
+      }
+      [data-theme="dark"] body {
+        background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.2px, transparent 1.2px);
+      }
+      .mig-shell {
+        width: 100%;
+        max-width: 520px;
+      }
+      .mig-card {
+        background: var(--white, #ffffff);
+        border: 3px solid var(--bd, var(--ink, #1a1314));
+        border-radius: 22px;
+        box-shadow: 6px 6px 0 var(--sh, var(--ink, #1a1314));
+        overflow: hidden;
+      }
+      .mig-stripe {
+        height: 8px;
+        border-bottom: 2.5px solid var(--bd, var(--ink, #1a1314));
+        background: repeating-linear-gradient(
+          -45deg,
+          #e11d2e 0 12px,
+          #1a1314 12px 24px,
+          #ffd11a 24px 36px,
+          #1a1314 36px 48px
+        );
+      }
+      .mig-body {
+        padding: 22px 20px 20px;
+      }
+      @media (min-width: 520px) {
+        .mig-body {
+          padding: 26px 26px 22px;
+        }
+      }
+      .mig-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .mig-brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mig-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 13px;
+        border: 2.5px solid var(--bd, var(--ink, #1a1314));
+        background: #ffffff;
+        box-shadow: 3px 3px 0 var(--sh, var(--ink, #1a1314));
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+        flex-shrink: 0;
+      }
+      .mig-logo img {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+      }
+      .mig-brand h1 {
+        margin: 0;
+        font-size: 1.02rem;
+        font-weight: 900;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+      }
+      .mig-brand p {
+        margin: 2px 0 0;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--gray, #6f6668);
+      }
+      .mig-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        border: 2px solid var(--bd, var(--ink, #1a1314));
+        background: var(--yellow, #ffd11a);
+        color: #1a1314;
+        font-size: 0.72rem;
+        font-weight: 900;
+        box-shadow: 2px 2px 0 var(--sh, var(--ink, #1a1314));
+        white-space: nowrap;
+      }
+      .mig-title {
+        margin: 0 0 6px;
+        font-size: 1.38rem;
+        font-weight: 900;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+      }
+      .mig-desc {
+        margin: 0 0 18px;
+        font-size: 0.86rem;
+        font-weight: 600;
+        line-height: 1.5;
+        color: var(--gray, #6f6668);
+      }
+      .mig-user {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        border: 2.5px solid var(--bd, var(--ink, #1a1314));
+        background: var(--paper-2, #f5efea);
+        margin-bottom: 16px;
+      }
+      .mig-avatar {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        border: 2px solid var(--bd, var(--ink, #1a1314));
+        background: #e11d2e;
+        color: #ffffff;
+        font-weight: 900;
+        font-size: 0.95rem;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        overflow: hidden;
+      }
+      .mig-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+      .mig-user-info {
+        min-width: 0;
+        flex: 1;
+      }
+      .mig-user-name {
+        margin: 0;
+        font-size: 0.92rem;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mig-user-meta {
+        margin: 2px 0 0;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--gray, #6f6668);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mig-ok-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 9px;
+        border: 2px solid var(--bd, var(--ink, #1a1314));
+        background: #def5e3;
+        color: #146314;
+        font-size: 0.68rem;
+        font-weight: 900;
+        flex-shrink: 0;
+      }
+      [data-theme="dark"] .mig-ok-badge {
+        background: #122d1f;
+        color: #7ce8a8;
+      }
+      .mig-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .mig-step {
+        border: 2.5px solid var(--bd, var(--ink, #1a1314));
+        border-radius: 16px;
+        padding: 14px;
+        background: var(--paper-2, #f5efea);
+        box-shadow: 3px 3px 0 var(--sh, var(--ink, #1a1314));
+      }
+      .mig-step-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 10px;
+      }
+      .mig-step-num {
+        width: 26px;
+        height: 26px;
+        border-radius: 8px;
+        border: 2px solid var(--bd, var(--ink, #1a1314));
+        background: var(--yellow, #ffd11a);
+        color: #1a1314;
+        font-size: 0.78rem;
+        font-weight: 900;
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+      }
+      .mig-step-num.red {
+        background: #e11d2e;
+        color: #ffffff;
+      }
+      .mig-step-title {
+        margin: 0;
+        font-size: 0.9rem;
+        font-weight: 900;
+      }
+      .mig-step-sub {
+        margin: 6px 0 0;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1.45;
+        color: var(--gray, #6f6668);
+      }
+      .mig-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        min-height: 44px;
+        padding: 10px 16px;
+        border-radius: 13px;
+        border: 2.5px solid var(--bd, var(--ink, #1a1314));
+        font-family: inherit;
+        font-size: 0.88rem;
+        font-weight: 900;
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 3px 3px 0 var(--sh, var(--ink, #1a1314));
+        transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        box-sizing: border-box;
+      }
+      .mig-btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 1px 1px 0 var(--sh, var(--ink, #1a1314));
+      }
+      .mig-btn-yellow {
+        background: var(--yellow, #ffd11a);
+        color: #1a1314;
+      }
+      .mig-btn-red {
+        background: #e11d2e;
+        color: #ffffff;
+      }
+      .mig-btn-outline {
+        background: var(--paper-2, #f5efea);
+        color: var(--ink, #1a1314);
+      }
+      .mig-tip {
+        margin-top: 12px;
+        padding: 11px 13px;
+        border-radius: 13px;
+        border: 2px dashed var(--bd, var(--ink, #1a1314));
+        background: var(--paper-2, #f5efea);
+        font-size: 0.76rem;
+        font-weight: 700;
+        line-height: 1.5;
+        color: var(--ink, #1a1314);
+      }
+      .mig-tip i {
+        color: #e11d2e;
+        margin-right: 5px;
+      }
+      .mig-loading {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 26px 12px;
+        font-size: 0.88rem;
+        font-weight: 800;
+        color: var(--gray, #6f6668);
+      }
+      .mig-foot {
+        margin-top: 18px;
+        padding-top: 14px;
+        border-top: 2px dashed var(--line, #e8e0da);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 0.76rem;
+        font-weight: 800;
+      }
+      .mig-foot a {
+        color: var(--gray, #6f6668);
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .mig-foot a:hover {
+        color: var(--ink, #1a1314);
+      }
+      .mig-done-check {
+        margin-top: 8px;
+        display: none;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.75rem;
+        font-weight: 800;
+        color: #146314;
+      }
+      [data-theme="dark"] .mig-done-check {
+        color: #7ce8a8;
+      }
+      .mig-done-check.show {
+        display: flex;
+      }
+      .hidden {
+        display: none !important;
+      }
+    </style>
+    <script src="../assets/js/vendor/supabase.min.js?v=10" defer></script>
+    <script src="../assets/js/core/config.js?v=14" defer></script>
+    <script src="../assets/js/core/db.js?v=41" defer></script>
+    <script src="../assets/js/core/osis-auth.js?v=20" defer></script>
+  </head>
+  <body>
+    <main class="mig-shell">
+      <section class="mig-card">
+        <div class="mig-stripe" aria-hidden="true"></div>
+        <div class="mig-body">
+          <div class="mig-top">
+            <div class="mig-brand">
+              <div class="mig-logo">
+                <img src="../assets/icons/icon-192.png" alt="Logo OSIS TARPAN ONE" />
+              </div>
+              <div>
+                <h1>OSIS TARPAN ONE</h1>
+                <p>Dashboard Pengurus Baru</p>
+              </div>
+            </div>
+            <span class="mig-pill"><i class="fa-solid fa-sparkles"></i> v1.2.1</span>
+          </div>
+
+          <h2 class="mig-title">Dashboard OSIS Sudah Pindah!</h2>
+          <p class="mig-desc">
+            Aplikasi operasional OSIS sekarang sudah diganti ke aplikasi baru!
+          </p>
+
+          <!-- Loading -->
+          <div id="migLoading" class="mig-loading">
+            <i class="fa-solid fa-spinner fa-spin"></i>
+            <span>Mengecek akun OSIS kamu...</span>
+          </div>
+
+          <!-- Kartu user yang sedang login (OSIS) -->
+          <div id="migUserBox" class="mig-user hidden">
+            <div id="migAvatar" class="mig-avatar">OS</div>
+            <div class="mig-user-info">
+              <p id="migUserName" class="mig-user-name">Pengurus OSIS</p>
+              <p id="migUserMeta" class="mig-user-meta">@username</p>
+            </div>
+            <span class="mig-ok-badge">
+              <i class="fa-solid fa-circle-check"></i> Auto-Login
+            </span>
+          </div>
+
+          <!-- Alur Android (2 langkah: Install APK -> Buka App Auto-Login) -->
+          <div id="migAndroidFlow" class="mig-steps hidden">
+            <div class="mig-step">
+              <div class="mig-step-head">
+                <span class="mig-step-num">1</span>
+                <h3 class="mig-step-title">Download &amp; Install Aplikasi Android</h3>
+              </div>
+              <a
+                id="btnDownloadApk"
+                href="https://github.com/zammanzim/osistarpanone/releases/latest/download/OSIS-TARPAN-ONE.apk"
+                class="mig-btn mig-btn-yellow"
+                rel="noopener noreferrer"
+              >
+                <i class="fa-brands fa-android"></i>
+                <span>Download OSIS-TARPAN-ONE.apk (v1.2.1)</span>
+              </a>
+              <p class="mig-step-sub">
+                Kalau Chrome/Play Protect memunculkan peringatan, klik
+                <strong>Tetap download → Izinkan → Install</strong>. Jangan tutup halaman ini.
+              </p>
+              <div id="migApkClicked" class="mig-done-check">
+                <i class="fa-solid fa-circle-check"></i>
+                <span>Download dimulai — setelah selesai install, langsung klik Langkah 2!</span>
+              </div>
+            </div>
+
+            <div class="mig-step">
+              <div class="mig-step-head">
+                <span class="mig-step-num red">2</span>
+                <h3 class="mig-step-title">Buka Aplikasi &amp; Login Otomatis</h3>
+              </div>
+              <a
+                id="btnOpenAndroidApp"
+                href="https://app.osistarpanone.my.id/migrasi"
+                class="mig-btn mig-btn-red"
+              >
+                <i class="fa-solid fa-right-to-bracket"></i>
+                <span>Buka Aplikasi Sekarang (Auto-Login)</span>
+              </a>
+              <p class="mig-step-sub">
+                Setelah APK terpasang, klik tombol ini — aplikasi langsung terbuka dan akun
+                kamu otomatis masuk tanpa ketik password lagi.
+              </p>
+            </div>
+          </div>
+
+          <!-- Alur iPhone / Desktop (1 klik auto-login) -->
+          <div id="migWebFlow" class="mig-steps hidden">
+            <a
+              id="btnOpenWebApp"
+              href="https://app.osistarpanone.my.id/migrasi"
+              class="mig-btn mig-btn-red"
+            >
+              <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              <span>Pindah &amp; Login Otomatis ke App Baru</span>
+            </a>
+
+            <div id="migIosTip" class="mig-tip hidden">
+              <i class="fa-brands fa-apple"></i>
+              <strong>Pengguna iPhone:</strong> Setelah terbuka di Safari, tekan tombol
+              <strong>Share</strong> (kotak panah atas) → pilih
+              <strong>Tambah ke Layar Utama</strong> agar tampil penuh seperti aplikasi &amp;
+              notifikasi aktif.
+            </div>
+          </div>
+
+          <!-- Alur Belum Login / Bukan Pengurus OSIS -->
+          <div id="migGuestFlow" class="mig-steps hidden">
+            <a
+              id="btnGuestDownloadApk"
+              href="https://github.com/zammanzim/osistarpanone/releases/latest/download/OSIS-TARPAN-ONE.apk"
+              class="mig-btn mig-btn-yellow hidden"
+              rel="noopener noreferrer"
+            >
+              <i class="fa-brands fa-android"></i>
+              <span>Download Aplikasi Android (.apk)</span>
+            </a>
+            <a
+              id="btnGuestOpenApp"
+              href="https://app.osistarpanone.my.id/login"
+              class="mig-btn mig-btn-red"
+            >
+              <i class="fa-solid fa-right-to-bracket"></i>
+              <span>Masuk ke Aplikasi Baru</span>
+            </a>
+            <div class="mig-tip">
+              <i class="fa-solid fa-circle-info"></i>
+              Kamu belum login sebagai pengurus OSIS di browser ini. Silakan login langsung di
+              aplikasi baru menggunakan username &amp; password OSIS kamu.
+            </div>
+          </div>
+
+          <div class="mig-foot">
+            <a href="../index#/">
+              <i class="fa-solid fa-arrow-left"></i>
+              <span>Kembali ke Beranda Publik</span>
+            </a>
+            <span style="color: var(--red-dark, #b3121f)">app.osistarpanone.my.id</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var APP_BASE = "https://app.osistarpanone.my.id";
+        var VALID_SLUGS = {
+          anggota: "/anggota",
+          informasi: "/informasi",
+          kalender: "/kalender",
+          agenda: "/agenda",
+          keuangan: "/keuangan",
+          "uang-kas": "/uang-kas",
+          tabungan: "/tabungan",
+          absensi: "/absensi",
+          "absensi-kegiatan": "/absensi-kegiatan",
+          "absensi-panitia": "/absensi-panitia",
+          "absensi-qr": "/absensi-qr",
+          notulensi: "/notulensi",
+          "program-bulanan": "/program-bulanan",
+          "program-tahunan": "/program-tahunan",
+          poster: "/poster",
+          profil: "/profil",
+          users: "/users",
+          logs: "/logs",
+          notifikasi: "/notifikasi",
+        };
+
+        var ua = navigator.userAgent || "";
+        var isAndroid = /Android/i.test(ua);
+        var isIOS =
+          /iPhone|iPad|iPod/i.test(ua) ||
+          (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+        function getNextRoute() {
+          try {
+            var sp = new URLSearchParams(location.search || "");
+            var from = (sp.get("from") || "").trim().toLowerCase();
+            return VALID_SLUGS[from] || "";
+          } catch (e) {
+            return "";
+          }
+        }
+
+        function buildHandoffUrl(session) {
+          var next = getNextRoute();
+          if (!session || !session.access_token || !session.refresh_token) {
+            return APP_BASE + (next || "/login");
+          }
+          var parts = [
+            "at=" + encodeURIComponent(session.access_token),
+            "rt=" + encodeURIComponent(session.refresh_token),
+          ];
+          if (next) {
+            parts.push("next=" + encodeURIComponent(next));
+          }
+          return APP_BASE + "/migrasi#" + parts.join("&");
+        }
+
+        function initials(name) {
+          var s = String(name || "OS").trim();
+          if (!s) return "OS";
+          var parts = s.split(/\s+/).filter(Boolean);
+          if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+          return s.slice(0, 2).toUpperCase();
+        }
+
+        var latestSession = null;
+
+        function syncHandoffLinks(session) {
+          latestSession = session;
+          var url = buildHandoffUrl(session);
+          var btnAndroid = document.getElementById("btnOpenAndroidApp");
+          var btnWeb = document.getElementById("btnOpenWebApp");
+          if (btnAndroid) btnAndroid.setAttribute("href", url);
+          if (btnWeb) btnWeb.setAttribute("href", url);
+        }
+
+        async function refreshSessionSilent() {
+          try {
+            if (typeof supa === "undefined" || !supa.auth) return;
+            var res = await supa.auth.getSession();
+            if (res && res.data && res.data.session) {
+              syncHandoffLinks(res.data.session);
+            }
+          } catch (e) {}
+        }
+
+        async function initMigrasi() {
+          var elLoad = document.getElementById("migLoading");
+          var elUserBox = document.getElementById("migUserBox");
+          var elAndroid = document.getElementById("migAndroidFlow");
+          var elWeb = document.getElementById("migWebFlow");
+          var elIosTip = document.getElementById("migIosTip");
+          var elGuest = document.getElementById("migGuestFlow");
+          var elGuestApk = document.getElementById("btnGuestDownloadApk");
+
+          var btnDl = document.getElementById("btnDownloadApk");
+          var elApkDone = document.getElementById("migApkClicked");
+          if (btnDl && elApkDone) {
+            btnDl.addEventListener("click", function () {
+              elApkDone.classList.add("show");
+            });
+          }
+
+          var session = null;
+          var user = null;
+          try {
+            if (typeof OsisAuth !== "undefined" && OsisAuth.syncAuth) {
+              await OsisAuth.syncAuth();
+            }
+            if (typeof supa !== "undefined" && supa.auth) {
+              var sRes = await supa.auth.getSession();
+              session = sRes && sRes.data ? sRes.data.session : null;
+            }
+            if (typeof OsisAuth !== "undefined" && OsisAuth.getUser) {
+              user = OsisAuth.getUser();
+            }
+          } catch (e) {}
+
+          if (elLoad) elLoad.classList.add("hidden");
+
+          var isOsisLoggedIn = Boolean(
+            session &&
+              session.access_token &&
+              session.refresh_token &&
+              user &&
+              user.mode === "osis"
+          );
+
+          if (isOsisLoggedIn) {
+            syncHandoffLinks(session);
+            var av = document.getElementById("migAvatar");
+            var nm = document.getElementById("migUserName");
+            var mt = document.getElementById("migUserMeta");
+            if (nm) nm.textContent = user.nama || user.username || "Pengurus OSIS";
+            var metaParts = [];
+            if (user.username) metaParts.push("@" + user.username);
+            if (user.jabatan) metaParts.push(user.jabatan);
+            if (user.angkatan) metaParts.push(user.angkatan);
+            if (mt) mt.textContent = metaParts.join(" · ") || "Pengurus OSIS";
+            if (av) {
+              av.textContent = initials(user.nama || user.username);
+              if (user.foto && typeof getFoto === "function") {
+                try {
+                  var fotoUrl = getFoto(user.foto);
+                  if (fotoUrl) {
+                    var img = document.createElement("img");
+                    img.src = fotoUrl;
+                    img.alt = user.nama || "Avatar";
+                    img.onerror = function () {
+                      av.textContent = initials(user.nama || user.username);
+                    };
+                    av.textContent = "";
+                    av.appendChild(img);
+                  }
+                } catch (e) {}
+              }
+            }
+            if (elUserBox) elUserBox.classList.remove("hidden");
+
+            if (isAndroid) {
+              if (elAndroid) elAndroid.classList.remove("hidden");
+            } else {
+              if (elWeb) elWeb.classList.remove("hidden");
+              if (isIOS && elIosTip) elIosTip.classList.remove("hidden");
+            }
+
+            // Segarkan token otomatis saat user balik ke tab ini setelah install APK
+            document.addEventListener("visibilitychange", function () {
+              if (document.visibilityState === "visible") {
+                refreshSessionSilent();
+              }
+            });
+          } else {
+            if (elGuest) elGuest.classList.remove("hidden");
+            if (isAndroid && elGuestApk) elGuestApk.classList.remove("hidden");
+            var next = getNextRoute();
+            var btnGuestOpen = document.getElementById("btnGuestOpenApp");
+            if (btnGuestOpen && next) {
+              btnGuestOpen.setAttribute("href", APP_BASE + next);
+            }
+          }
+        }
+
+        if (document.readyState === "loading") {
+          document.addEventListener("DOMContentLoaded", initMigrasi);
+        } else {
+          initMigrasi();
+        }
+      })();
+    </script>
+  </body>
+</html>

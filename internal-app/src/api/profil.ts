@@ -483,7 +483,12 @@ export async function updateOsisProfil(params: {
     throw err;
   }
 
-  if (params.fotoLama && params.fotoLama !== fotoBaru) {
+  // Hanya hapus file upload pribadi di folder profil/ (jangan hapus foto dari tabel pengurus/anggota)
+  if (
+    params.fotoLama &&
+    params.fotoLama !== fotoBaru &&
+    params.fotoLama.replace(/^\/+/, "").startsWith("profil/")
+  ) {
     await hapusMediaR2(params.fotoLama).catch(() => {});
   }
 

@@ -4,6 +4,7 @@ import {
   ExternalLink,
   EyeOff,
   Globe,
+  LayoutGrid,
   Link2,
   PenSquare,
   Plus,
@@ -13,7 +14,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { SIDEBAR_MODULES } from "@/lib/menu";
+import { SIDEBAR_MODULES, type MenuItemDef } from "@/lib/menu";
 import {
   SIDEBAR_ICON_LIST,
   getSidebarIcon,
@@ -59,7 +60,10 @@ export interface SidebarItemSheetProps {
   item: ResolvedSidebarItem | null;
   defaultGroupId: string;
   groups: ResolvedSidebarGroup[];
+  canDelete?: boolean;
+  missingBuiltins?: MenuItemDef[];
   onSubmit: (values: SidebarItemSheetValues) => void;
+  onRestoreBuiltin?: (mod: MenuItemDef, groupId: string) => void;
   onDelete?: () => void;
 }
 
@@ -70,15 +74,18 @@ export function SidebarItemSheet({
   item,
   defaultGroupId,
   groups,
+  canDelete = true,
+  missingBuiltins = [],
   onSubmit,
+  onRestoreBuiltin,
   onDelete,
 }: SidebarItemSheetProps) {
   const isBuiltin = mode === "edit" && item?.kind === "builtin";
   const lockedSuper = Boolean(isBuiltin && item?.lockedSuper);
 
-  const [linkMode, setLinkMode] = React.useState<"external" | "internal">(
-    "external",
-  );
+  const [linkMode, setLinkMode] = React.useState<
+    "external" | "internal" | "restore"
+  >("external");
   const [label, setLabel] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [pathVal, setPathVal] = React.useState("");
@@ -139,13 +146,15 @@ export function SidebarItemSheet({
     ? SIDEBAR_MODULES.find((m) => m.id === item?.id)
     : null;
 
-  function handleSwitchLinkMode(next: "external" | "internal") {
+  const hasMissingBuiltins = mode === "create" && missingBuiltins.length > 0;
+
+  function handleSwitchLinkMode(next: "external" | "internal" | "restore") {
     setLinkMode(next);
     if (next === "external") {
       if (!/^https?:\/\//i.test(pathVal)) setPathVal("https://");
       setOpenNewTab(true);
       if (iconKey === "link-2") setIconKey("globe");
-    } else {
+    } else if (next === "internal") {
       if (/^https?:\/\//i.test(pathVal) || !pathVal.trim()) setPathVal("/");
       setOpenNewTab(false);
       if (iconKey === "globe" || iconKey === "external-link") {
@@ -217,30 +226,36 @@ export function SidebarItemSheet({
       onOpenChange={onOpenChange}
       title={
         mode === "create"
-          ? "Tambah Menu Custom"
+          ? "Tambah Menu Sidebar"
           : isBuiltin
             ? `Edit Modul · ${item?.defaultLabel}`
             : "Edit Menu Custom"
       }
       subtitle={
         mode === "create"
-          ? "Tambahkan link eksternal (Drive, Spreadsheet, Form) atau pintasan internal ke sidebar."
+          ? "Tambah link eksternal, pintasan internal, atau kembalikan modul bawaan yang terhapus."
           : isBuiltin
-            ? "Rename nama tampilan, ganti ikon, pindahkan grup, atau sembunyikan modul bawaan."
+            ? "Rename nama tampilan, ganti ikon, pindahkan grup, sembunyikan, atau hapus dari sidebar."
             : "Ubah nama, tautan, ikon, atau grup menu custom ini."
       }
       icon={mode === "create" ? Plus : PenSquare}
       iconTone={mode === "create" ? "red" : "yellow"}
       badge={isBuiltin ? "Bawaan" : mode === "create" ? "Baru" : "Custom"}
       badgeTone={isBuiltin ? "info" : mode === "create" ? "new" : "edit"}
-      onSubmitShortcut={() => handleSave()}
+      onSubmitShortcut={linkMode === "restore" ? undefined : () => handleSave()}
       footer={
         <>
-          {mode === "edit" && !isBuiltin && onDelete && (
+          {mode === "edit" && onDelete && (
             <Button
               type="button"
               variant="destructive"
               size="sm"
+              disabled={!canDelete}
+              title={
+                canDelete
+                  ? "Hapus menu ini dari sidebar"
+                  : "Minimal harus ada 1 menu di sidebar"
+              }
               onClick={() => {
                 onOpenChange(false);
                 onDelete();
@@ -257,7 +272,6 @@ export function SidebarItemSheet({
               variant="outline"
               size="sm"
               onClick={handleResetBuiltinFields}
-              className="mr-auto"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset Item</span>
@@ -268,79 +282,167 @@ export function SidebarItemSheet({
             variant="outline"
             onClick={() => onOpenChange(false)}
           >
-            Batal
+            {linkMode === "restore" ? "Tutup" : "Batal"}
           </Button>
-          <Button type="button" onClick={() => handleSave()}>
-            <Save className="h-4 w-4" />
-            <span>{mode === "create" ? "Tambah Menu" : "Terapkan"}</span>
-          </Button>
+          {linkMode !== "restore" && (
+            <Button type="button" onClick={() => handleSave()}>
+              <Save className="h-4 w-4" />
+              <span>{mode === "create" ? "Tambah Menu" : "Terapkan"}</span>
+            </Button>
+          )}
         </>
       }
     >
       <form onSubmit={handleSave} className="space-y-5">
-        {/* Live Preview Row */}
-        <div className="flex items-center gap-2.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper)] px-3 py-2.5 shadow-[2px_2px_0_var(--sh)]">
-          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)]">
-            <PreviewIcon className="h-4 w-4" strokeWidth={2.4} />
-          </span>
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-sm font-black text-[var(--ink)]">
-                {label.trim() || "Nama Menu"}
-              </span>
-              {!isBuiltin && (linkMode === "external" || openNewTab) && (
-                <ExternalLink className="h-3 w-3 shrink-0 text-[var(--gray)]" />
-              )}
-            </div>
-            <div className="truncate text-[11px] font-bold text-[var(--gray)]">
-              {selectedGroup?.name || "Grup"} ·{" "}
-              {isBuiltin ? item?.path : pathVal.trim() || "/tujuan"}
-            </div>
-          </div>
-          {hidden && (
-            <span className="rounded-full border border-[var(--line)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-black uppercase text-[var(--gray)]">
-              Tersembunyi
+        {/* Live Preview Row (sembunyikan di tab kembalikan modul bawaan) */}
+        {linkMode !== "restore" && (
+          <div className="flex items-center gap-2.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper)] px-3 py-2.5 shadow-[2px_2px_0_var(--sh)]">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)]">
+              <PreviewIcon className="h-4 w-4" strokeWidth={2.4} />
             </span>
-          )}
-        </div>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-sm font-black text-[var(--ink)]">
+                  {label.trim() || "Nama Menu"}
+                </span>
+                {!isBuiltin && (linkMode === "external" || openNewTab) && (
+                  <ExternalLink className="h-3 w-3 shrink-0 text-[var(--gray)]" />
+                )}
+              </div>
+              <div className="truncate text-[11px] font-bold text-[var(--gray)]">
+                {selectedGroup?.name || "Grup"} ·{" "}
+                {isBuiltin ? item?.path : pathVal.trim() || "/tujuan"}
+              </div>
+            </div>
+            {hidden && (
+              <span className="rounded-full border border-[var(--line)] bg-[var(--paper-2)] px-2 py-0.5 text-[10px] font-black uppercase text-[var(--gray)]">
+                Tersembunyi
+              </span>
+            )}
+          </div>
+        )}
 
-        {/* Tipe Link (khusus custom) */}
+        {/* Tipe Menu (khusus create / custom) */}
         {!isBuiltin && (
           <div className="space-y-2">
             <div className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
-              Jenis Tautan
+              Jenis Menu
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              className={cn(
+                "grid gap-2",
+                hasMissingBuiltins ? "grid-cols-3" : "grid-cols-2",
+              )}
+            >
               <button
                 type="button"
                 onClick={() => handleSwitchLinkMode("external")}
                 className={cn(
-                  "flex items-center justify-center gap-2 rounded-[12px] border-2 px-3 py-2.5 text-xs font-black transition-all cursor-pointer",
+                  "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
                   linkMode === "external"
                     ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[2.5px_2.5px_0_var(--sh)]"
                     : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
                 )}
               >
-                <Globe className="h-4 w-4" />
-                <span>Link Eksternal</span>
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Link Luar</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleSwitchLinkMode("internal")}
                 className={cn(
-                  "flex items-center justify-center gap-2 rounded-[12px] border-2 px-3 py-2.5 text-xs font-black transition-all cursor-pointer",
+                  "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
                   linkMode === "internal"
                     ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[2.5px_2.5px_0_var(--sh)]"
                     : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
                 )}
               >
-                <Link2 className="h-4 w-4" />
-                <span>Pintasan Internal</span>
+                <Link2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Pintasan</span>
               </button>
+              {hasMissingBuiltins && (
+                <button
+                  type="button"
+                  onClick={() => handleSwitchLinkMode("restore")}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
+                    linkMode === "restore"
+                      ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
+                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
+                  )}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    Bawaan ({missingBuiltins.length})
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         )}
 
+        {/* Tab Kembalikan Modul Bawaan yang Terhapus */}
+        {linkMode === "restore" && hasMissingBuiltins ? (
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="sidebarRestoreGroup"
+                className="text-xs font-black uppercase tracking-wider text-[var(--ink)]"
+              >
+                Masukkan ke Grup
+              </label>
+              <OsisDropdown
+                id="sidebarRestoreGroup"
+                value={groupId}
+                onChange={setGroupId}
+                options={groups.map((g) => ({
+                  value: g.id,
+                  label: g.superOnly ? `${g.name} (Super Admin)` : g.name,
+                }))}
+                searchable={false}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
+                Modul Bawaan yang Tersedia ({missingBuiltins.length})
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {missingBuiltins.map((mod) => {
+                  const Icon = mod.icon;
+                  return (
+                    <button
+                      key={mod.id}
+                      type="button"
+                      onClick={() => {
+                        onRestoreBuiltin?.(
+                          mod,
+                          groupId || groups[0]?.id || "utama",
+                        );
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-2.5 rounded-[13px] border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-2.5 text-left shadow-[2px_2px_0_var(--sh)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)]">
+                        <Icon className="h-4 w-4" strokeWidth={2.4} />
+                      </span>
+                      <div className="min-w-0 flex-1 leading-tight">
+                        <div className="truncate text-xs font-black">
+                          {mod.label}
+                        </div>
+                        <div className="truncate text-[10.5px] font-semibold opacity-70">
+                          {mod.path}
+                        </div>
+                      </div>
+                      <Plus className="h-4 w-4 shrink-0" strokeWidth={2.6} />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
         {/* Nama Menu + Grup */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -553,6 +655,8 @@ export function SidebarItemSheet({
             )}
           </div>
         </div>
+          </>
+        )}
       </form>
     </OsisSheet>
   );

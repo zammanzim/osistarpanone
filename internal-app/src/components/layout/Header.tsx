@@ -4,20 +4,19 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Bell,
   BellOff,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   Eye,
   FlaskConical,
   GraduationCap,
   Home,
-  IdCard,
   Layers,
   LayoutGrid,
   Lock,
   LogOut,
   Menu,
   Moon,
-  MoreVertical,
   Palette,
   Sun,
 } from "lucide-react";
@@ -32,6 +31,7 @@ import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
+import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
 import {
   disablePushNotifications,
@@ -41,7 +41,8 @@ import {
   syncExistingPushSubscription,
   type PushSubState,
 } from "@/lib/push-api";
-import { cn } from "@/lib/utils";
+import { cn, initialsName } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import {
@@ -272,7 +273,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
   }
 
   const displayName = (user?.nama || user?.username || "Akun").trim();
-  const chipTitle = `${user?.jabatan || "Anggota OSIS"} — klik untuk buka profil`;
+  const firstName = displayName.split(/\s+/)[0] || displayName;
 
   // Cascade stagger delay helper (paritas osis-header.js: 0.03s + idx * 0.04s)
   const staggerStyle = (idx: number): React.CSSProperties => ({
@@ -286,15 +287,15 @@ export function Header({ onOpenMobile }: HeaderProps) {
         className="sticky top-0 z-30 print:hidden flex h-16 lg:h-[76.4px] items-center justify-between gap-2.5 border-b-[3px] border-[var(--bd)] bg-[var(--surface)] px-3 sm:px-5"
       >
         {/* KIRI: Mobile = Hamburger + Brand; Desktop = Ikon Merah + Judul Halaman Besar */}
-        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <button
             type="button"
             onClick={onOpenMobile}
             title="Menu OSIS"
             aria-label="Buka menu OSIS"
-            className="osis-top-ctrl grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] lg:hidden cursor-pointer"
+            className="grid h-10 w-10 -ml-1.5 shrink-0 place-items-center rounded-[10px] text-[var(--ink)] transition-all hover:bg-[var(--paper-2)] active:scale-90 lg:hidden cursor-pointer"
           >
-            <Menu className="h-[18px] w-[18px]" strokeWidth={2.5} />
+            <Menu className="h-[25px] w-[25px]" strokeWidth={2.6} />
           </button>
 
           {/* Mobile Brand (.brand — disembunyikan di desktop seperti osis2.css) */}
@@ -379,36 +380,50 @@ export function Header({ onOpenMobile }: HeaderProps) {
             <span>Beranda</span>
           </a>
 
-          {/* 3. User Chip Kuning (a.user-chip — klik langsung buka /profil) */}
-          <Link
-            to="/profil"
-            title={chipTitle}
-            className="osis-top-ctrl inline-flex max-w-[140px] sm:max-w-[168px] items-center gap-1.5 rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--yellow)] px-3 py-2 text-[0.8rem] font-extrabold text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
-          >
-            <IdCard className="h-4 w-4 shrink-0" strokeWidth={2.4} />
-            <span className="truncate">{displayName}</span>
-          </Link>
-
-          {/* 4. Titik-Tiga (#osisMoreWrap / #osisMoreBtn / #osisMoreMenu) */}
+          {/* 3. Trigger More Menu: Pill "Hai, (nama) [PP] v" */}
           <div ref={moreWrapRef} className="relative inline-flex">
             <button
               type="button"
               onClick={() => setMoreOpen((v) => !v)}
-              title="Menu"
-              aria-label="Menu lainnya"
+              title={`${displayName} — buka menu akun & preferensi`}
+              aria-label="Menu akun dan lainnya"
               aria-expanded={moreOpen}
               className={cn(
-                "osis-more-btn relative grid h-10 w-10 place-items-center rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer",
+                "osis-user-trigger relative inline-flex h-10 sm:h-11 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--surface)] pl-3.5 pr-2.5 text-[0.84rem] sm:text-[0.9rem] text-[var(--ink)] cursor-pointer",
                 moreOpen && "active",
               )}
             >
-              <MoreVertical className="h-[18px] w-[18px]" strokeWidth={2.5} />
-              {pushState === "mati" && (
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-[var(--surface)] bg-[var(--red)]"
-                />
-              )}
+              <span className="inline-flex items-baseline gap-1 min-w-0">
+                <span className="font-medium text-[var(--gray)]">Hai,</span>
+                <span className="max-w-[82px] sm:max-w-[130px] truncate font-extrabold text-[var(--ink)]">
+                  {firstName}
+                </span>
+              </span>
+
+              <span className="relative shrink-0">
+                <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-[var(--line)]">
+                  {user?.foto && (
+                    <AvatarImage src={getFoto(user.foto)} alt={displayName} />
+                  )}
+                  <AvatarFallback className="bg-[var(--yellow)] text-[10.5px] font-black text-[var(--on-yellow)]">
+                    {initialsName(displayName)}
+                  </AvatarFallback>
+                </Avatar>
+                {pushState === "mati" && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--surface)] bg-[var(--red)]"
+                  />
+                )}
+              </span>
+
+              <ChevronDown
+                className={cn(
+                  "osis-more-chev h-4 w-4 shrink-0 text-[var(--gray)]",
+                  moreOpen && "open",
+                )}
+                strokeWidth={2.2}
+              />
             </button>
 
             <div
@@ -416,6 +431,39 @@ export function Header({ onOpenMobile }: HeaderProps) {
               role="menu"
               aria-hidden={!moreOpen}
             >
+              {/* 0. Shortcut Profil Saya */}
+              <div className="border-b-2 border-dashed border-[var(--line)] p-2">
+                <button
+                  type="button"
+                  onMouseEnter={() => preloadRoute("/profil")}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    navigate("/profil");
+                  }}
+                  style={staggerStyle(0)}
+                  className="osis-more-row osis-more-item w-full text-left"
+                >
+                  <Avatar className="h-8 w-8 shrink-0 border-2 border-[var(--bd)]">
+                    {user?.foto && (
+                      <AvatarImage src={getFoto(user.foto)} alt={displayName} />
+                    )}
+                    <AvatarFallback className="bg-[var(--yellow)] text-[10.5px] font-black text-[var(--on-yellow)]">
+                      {initialsName(displayName)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="osis-more-copy">
+                    <span className="osis-more-title">{displayName}</span>
+                    <span className="osis-more-sub">
+                      {user?.jabatan || "Lihat Profil Saya"}
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-[var(--gray)]"
+                    strokeWidth={2.4}
+                  />
+                </button>
+              </div>
+
               {/* 1. Scope Angkatan */}
               <div className="osis-more-head">
                 <div className="osis-more-sec-lbl">

@@ -8,6 +8,7 @@ import {
   GripVertical,
   Pencil,
   Plus,
+  Trash2,
 } from "lucide-react";
 import type {
   ResolvedSidebarGroup,
@@ -33,6 +34,7 @@ interface SidebarEditListProps {
   onMoveItem: (itemId: string, target: ItemDropTarget) => void;
   onMoveGroup: (groupId: string, target: GroupDropTarget) => void;
   onEditItem: (item: ResolvedSidebarItem) => void;
+  onDeleteItem: (item: ResolvedSidebarItem) => void;
   onToggleHidden: (itemId: string) => void;
   onAddItemToGroup: (groupId: string) => void;
   onEditGroup: (group: ResolvedSidebarGroup) => void;
@@ -66,6 +68,7 @@ export function SidebarEditList({
   onMoveItem,
   onMoveGroup,
   onEditItem,
+  onDeleteItem,
   onToggleHidden,
   onAddItemToGroup,
   onEditGroup,
@@ -659,7 +662,7 @@ export function SidebarEditList({
                         </div>
                       </div>
 
-                      {/* Aksi cepat: Hide/Show + Edit */}
+                      {/* Aksi cepat: Hide/Show + Edit + Hapus */}
                       <div className="flex items-center gap-0.5 shrink-0">
                         <button
                           type="button"
@@ -679,7 +682,7 @@ export function SidebarEditList({
                               : `Sembunyikan ${item.label}`
                           }
                           className={cn(
-                            "grid h-7 w-7 place-items-center rounded-[8px] transition-colors cursor-pointer",
+                            "grid h-6 w-6 place-items-center rounded-[7px] transition-colors cursor-pointer",
                             item.hidden
                               ? "bg-[var(--yellow)] text-[var(--on-yellow)] hover:brightness-95"
                               : "text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
@@ -700,9 +703,27 @@ export function SidebarEditList({
                           onPointerDown={(e) => e.stopPropagation()}
                           title={`Edit ${item.label}`}
                           aria-label={`Edit ${item.label}`}
-                          className="grid h-7 w-7 place-items-center rounded-[8px] text-[var(--gray)] transition-colors hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+                          className="grid h-6 w-6 place-items-center rounded-[7px] text-[var(--gray)] transition-colors hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
                         >
                           <Pencil className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDeleteItem(item);
+                          }}
+                          onPointerDown={(e) => e.stopPropagation()}
+                          disabled={items.length <= 1}
+                          title={
+                            items.length <= 1
+                              ? "Minimal harus ada 1 menu di sidebar"
+                              : `Hapus ${item.label}`
+                          }
+                          aria-label={`Hapus ${item.label}`}
+                          className="grid h-6 w-6 place-items-center rounded-[7px] text-[var(--gray)] transition-colors hover:bg-[var(--tone-red-bg)] hover:text-[var(--tone-red-fg)] disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
 

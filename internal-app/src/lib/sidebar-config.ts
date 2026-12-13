@@ -404,47 +404,49 @@ export function resolveSidebarConfig(
     }
   }
 
-  // 3. Forward-compatible: sisipkan modul bawaan baru yg belum ada di config tersimpan
-  for (const base of SIDEBAR_MODULES) {
-    if (itemSeen.has(base.id)) continue;
-    const preferredGroupId = base.group
-      ? GROUP_NAME_TO_DEFAULT_ID[base.group] || fallbackGroupId
-      : fallbackGroupId;
-    const groupId = groupMap.has(preferredGroupId)
-      ? preferredGroupId
-      : fallbackGroupId;
-    const grp = groupMap.get(groupId)!;
-    const defaultIconKey = BUILTIN_MODULE_ICON_KEYS[base.id] || "layout-grid";
-    const lockedSuper = Boolean(base.superOnly);
-    const superOnly = lockedSuper || grp.superOnly;
+  // 3. Jika belum dikustomisasi (masih bawaan), pastikan semua modul bawaan terisi
+  if (!isCustomized) {
+    for (const base of SIDEBAR_MODULES) {
+      if (itemSeen.has(base.id)) continue;
+      const preferredGroupId = base.group
+        ? GROUP_NAME_TO_DEFAULT_ID[base.group] || fallbackGroupId
+        : fallbackGroupId;
+      const groupId = groupMap.has(preferredGroupId)
+        ? preferredGroupId
+        : fallbackGroupId;
+      const grp = groupMap.get(groupId)!;
+      const defaultIconKey = BUILTIN_MODULE_ICON_KEYS[base.id] || "layout-grid";
+      const lockedSuper = Boolean(base.superOnly);
+      const superOnly = lockedSuper || grp.superOnly;
 
-    itemSeen.add(base.id);
-    cleanItems.push({
-      id: base.id,
-      kind: "builtin",
-      groupId,
-      ...(superOnly ? { superOnly: true } : {}),
-    });
+      itemSeen.add(base.id);
+      cleanItems.push({
+        id: base.id,
+        kind: "builtin",
+        groupId,
+        ...(superOnly ? { superOnly: true } : {}),
+      });
 
-    resolvedAllItems.push({
-      id: base.id,
-      kind: "builtin",
-      path: base.path,
-      label: base.label,
-      defaultLabel: base.label,
-      description: base.description,
-      iconKey: defaultIconKey,
-      defaultIconKey,
-      icon: base.icon,
-      groupId,
-      group: grp.name,
-      groupTone: grp.tone,
-      permission: base.permission,
-      superOnly,
-      lockedSuper,
-      external: false,
-      hidden: false,
-    });
+      resolvedAllItems.push({
+        id: base.id,
+        kind: "builtin",
+        path: base.path,
+        label: base.label,
+        defaultLabel: base.label,
+        description: base.description,
+        iconKey: defaultIconKey,
+        defaultIconKey,
+        icon: base.icon,
+        groupId,
+        group: grp.name,
+        groupTone: grp.tone,
+        permission: base.permission,
+        superOnly,
+        lockedSuper,
+        external: false,
+        hidden: false,
+      });
+    }
   }
 
   // 4. Default pins (seed bawaan)
@@ -480,6 +482,13 @@ export function resolveSidebarConfig(
   };
 }
 
+export function getMissingBuiltinModules(
+  items: SidebarItemConfig[],
+): MenuItemDef[] {
+  const existing = new Set(items.map((i) => i.id.trim().toLowerCase()));
+  return SIDEBAR_MODULES.filter((m) => !existing.has(m.id));
+}
+
 export function findResolvedModuleByPath(
   allItems: ResolvedSidebarItem[],
   pathname: string,
@@ -487,11 +496,34 @@ export function findResolvedModuleByPath(
   const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
   const staticHit = STATIC_EXTRA_MODULES.find((m) => m.path === clean);
   if (staticHit) return staticHit;
-  // Prioritaskan modul bawaan yang cocok persis, lalu custom internal
-  return (
+  // Prioritaskan modul di sidebar (termasuk yang di-rename), lalu fallback ke bawaan bila dihapus dari sidebar
+  const inSidebar =
     allItems.find((m) => m.kind === "builtin" && m.path === clean) ||
-    allItems.find((m) => !m.external && m.path.split("?")[0].split("#")[0] === clean)
-  );
+    allItems.find((m) => !m.external && m.path.split("?")[0].split("#")[0] === clean);
+  if (inSidebar) return inSidebar;
+
+  const fallback = SIDEBAR_MODULES.find((m) => m.path === clean);
+  if (!fallback) return undefined;
+  const iconKey = BUILTIN_MODULE_ICON_KEYS[fallback.id] || "layout-grid";
+  return {
+    id: fallback.id,
+    kind: "builtin",
+    path: fallback.path,
+    label: fallback.label,
+    defaultLabel: fallback.label,
+    description: fallback.description,
+    iconKey,
+    defaultIconKey: iconKey,
+    icon: fallback.icon,
+    groupId: fallback.group ? GROUP_NAME_TO_DEFAULT_ID[fallback.group] || "" : "",
+    group: fallback.group || "",
+    groupTone: "slate",
+    permission: fallback.permission,
+    superOnly: Boolean(fallback.superOnly),
+    lockedSuper: Boolean(fallback.superOnly),
+    external: false,
+    hidden: false,
+  };
 }
 
 export function sidebarConfigsEqual(

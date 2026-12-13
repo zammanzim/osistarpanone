@@ -16,21 +16,25 @@
   box-shadow: 0 0 0 var(--sh);
 }
 
-.osis-more-btn {
+.osis-user-trigger {
   transition:
-    transform 0.22s cubic-bezier(0.34, 1.3, 0.64, 1),
-    box-shadow 0.12s ease,
-    background-color 0.12s ease;
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    transform 0.12s ease;
 }
-.osis-more-btn:hover {
-  transform: translate(-1.5px, -1.5px);
-  box-shadow: 4px 4px 0 var(--sh);
+.osis-user-trigger:hover,
+.osis-user-trigger.active {
+  background: var(--paper-2);
+  border-color: var(--bd);
 }
-.osis-more-btn.active {
-  transform: rotate(90deg);
+.osis-user-trigger:active {
+  transform: scale(0.97);
 }
-.osis-more-btn.active:hover {
-  transform: rotate(90deg) translate(-1px, 1px);
+.osis-more-chev {
+  transition: transform 0.22s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.osis-more-chev.open {
+  transform: rotate(180deg);
 }
 
 .osis-more-menu {

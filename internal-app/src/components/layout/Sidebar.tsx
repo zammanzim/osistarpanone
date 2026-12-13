@@ -31,11 +31,12 @@ import { usePreferences } from "@/contexts/PreferencesContext";
 import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { aktivitasCatat } from "@/lib/aktivitas";
-import { DASHBOARD_ITEM, SIDEBAR_MODULES } from "@/lib/menu";
+import { DASHBOARD_ITEM, SIDEBAR_MODULES, type MenuItemDef } from "@/lib/menu";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
 import {
   buildDefaultSidebarConfig,
+  getMissingBuiltinModules,
   resolveSidebarConfig,
   sidebarConfigsEqual,
   slugifyId,
@@ -596,6 +597,33 @@ export function Sidebar({
     pushDraft(base);
   }
 
+  function handleRestoreBuiltin(mod: MenuItemDef, groupId: string) {
+    if (!draft) return;
+    if (draft.items.length >= 60) {
+      toast.error("Maksimal 60 menu di sidebar.");
+      return;
+    }
+    const base = cloneConfig(draft);
+    if (base.items.some((x) => x.id === mod.id)) return;
+    const grp = base.groups.find((g) => g.id === groupId) || base.groups[0];
+    if (!grp) return;
+    const restored: SidebarItemConfig = {
+      id: mod.id,
+      kind: "builtin",
+      groupId: grp.id,
+      ...(mod.superOnly || grp.superOnly ? { superOnly: true } : {}),
+    };
+    let lastIdx = -1;
+    for (let i = 0; i < base.items.length; i++) {
+      if (base.items[i].groupId === grp.id) lastIdx = i;
+    }
+    if (lastIdx >= 0) base.items.splice(lastIdx + 1, 0, restored);
+    else base.items.push(restored);
+
+    pushDraft(base);
+    toast.success(`Modul "${mod.label}" dikembalikan ke grup ${grp.name}.`);
+  }
+
   function handleOpenCreateGroup() {
     setGroupSheet({
       open: true,
@@ -744,6 +772,11 @@ export function Sidebar({
       const targetId = confirmAction.item.id;
       const targetLabel = confirmAction.item.label;
       const base = cloneConfig(draft);
+      if (base.items.length <= 1) {
+        setConfirmAction(null);
+        toast.error("Minimal harus ada 1 menu di sidebar.");
+        return;
+      }
       base.items = base.items.filter((x) => x.id !== targetId);
       if (base.defaultPins) {
         base.defaultPins = base.defaultPins.filter((id) => id !== targetId);
@@ -1157,6 +1190,9 @@ export function Sidebar({
               onMoveItem={handleMoveItem}
               onMoveGroup={handleMoveGroup}
               onEditItem={handleOpenEditItem}
+              onDeleteItem={(item) =>
+                setConfirmAction({ type: "delete-item", item })
+              }
               onToggleHidden={handleToggleHidden}
               onAddItemToGroup={handleOpenCreateItem}
               onEditGroup={handleOpenEditGroup}
@@ -1441,9 +1477,12 @@ export function Sidebar({
           item={itemSheet.item}
           defaultGroupId={itemSheet.defaultGroupId}
           groups={draftResolved.groups}
+          canDelete={(draft?.items.length || 0) > 1}
+          missingBuiltins={getMissingBuiltinModules(draft?.items || [])}
           onSubmit={handleSubmitItem}
+          onRestoreBuiltin={handleRestoreBuiltin}
           onDelete={
-            itemSheet.item && itemSheet.item.kind === "custom"
+            itemSheet.item
               ? () =>
                   setConfirmAction({
                     type: "delete-item",
@@ -1507,7 +1546,9 @@ export function Sidebar({
             : confirmAction?.type === "discard"
               ? "Ada perubahan sidebar yang belum disimpan. Keluar sekarang akan membatalkan perubahan tersebut."
               : confirmAction?.type === "delete-item"
-                ? "Menu custom ini akan dihapus dari draf sidebar."
+                ? confirmAction.item.kind === "builtin"
+                  ? "Modul bawaan ini akan dihapus dari sidebar semua pengurus. Tetap bisa ditambahkan lagi kapan saja lewat + Tambah Menu → tab Bawaan, atau Reset Bawaan."
+                  : "Menu custom ini akan dihapus dari draf sidebar."
                 : confirmAction?.type === "delete-group"
                   ? confirmAction.count > 0
                     ? `Grup ini masih berisi ${confirmAction.count} menu. Semua menu di dalamnya akan dipindahkan ke grup pertama yang tersisa.`
