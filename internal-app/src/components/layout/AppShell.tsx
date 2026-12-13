@@ -24,6 +24,7 @@ import { PageRouteSkeleton } from "@/components/osis/OsisSkeleton";
 import { useOsisSplitScroll } from "@/hooks/useOsisSplitScroll";
 import { Header } from "./Header";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { NotifPermissionModal } from "./NotifPermissionModal";
 import { Sidebar } from "./Sidebar";
 
 export function AppShell() {
@@ -226,6 +227,8 @@ export function AppShell() {
         onToggleMenu={handleToggleMobile}
         onCloseMenu={handleCloseMobile}
       />
+
+      <NotifPermissionModal />
     </div>
   );
 }

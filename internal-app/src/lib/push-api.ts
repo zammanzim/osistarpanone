@@ -9,6 +9,8 @@ const PUSH_CHANGE_EVENT = "osis-push-change";
 const FCM_TOKEN_KEY = "osis_fcm_token";
 const FCM_DISABLED_KEY = "osis_fcm_disabled";
 const FCM_SYNCED_KEY = "osis_fcm_synced";
+const APK_NOTIF_PERM_KEY = "osis_apk_notif_perm";
+const NOTIF_PROMPT_SNOOZE_KEY = "osis_notif_prompt_snooze_until";
 const FCM_NATIVE_PREFIX = "https://fcm-native.osistarpanone.internal/token/";
 
 function emitPushChange() {
@@ -27,27 +29,44 @@ export function captureFcmTokenFromLocation(): string {
   if (typeof window === "undefined") return "";
   try {
     const rawHash = window.location.hash || "";
-    if (!rawHash || !rawHash.includes("fcm_token=")) {
+    if (
+      !rawHash ||
+      (!rawHash.includes("fcm_token=") && !rawHash.includes("notif_perm="))
+    ) {
       return localStorage.getItem(FCM_TOKEN_KEY) || "";
     }
     const stripped = rawHash.replace(/^#/, "");
     const parts = stripped.split("&").filter(Boolean);
     let foundToken = "";
+    let foundNotifPerm: "1" | "0" | "" = "";
+    let changedHash = false;
     const rest: string[] = [];
     for (const p of parts) {
       if (p.startsWith("fcm_token=")) {
         foundToken = decodeURIComponent(p.slice("fcm_token=".length)).trim();
+        changedHash = true;
+      } else if (p.startsWith("notif_perm=")) {
+        const val = decodeURIComponent(p.slice("notif_perm=".length)).trim();
+        if (val === "1" || val === "0") {
+          foundNotifPerm = val;
+        }
+        changedHash = true;
       } else {
         rest.push(p);
       }
     }
     if (foundToken.length >= 20) {
       localStorage.setItem(FCM_TOKEN_KEY, foundToken);
+    }
+    if (foundNotifPerm) {
+      localStorage.setItem(APK_NOTIF_PERM_KEY, foundNotifPerm);
+    }
+    if (changedHash) {
       const nextHash = rest.length > 0 ? `#${rest.join("&")}` : "";
       const nextUrl = `${window.location.pathname}${window.location.search}${nextHash}`;
       window.history.replaceState(window.history.state, "", nextUrl);
-      return foundToken;
     }
+    if (foundToken.length >= 20) return foundToken;
   } catch {
     // Abaikan storage/history error
   }
@@ -69,6 +88,68 @@ export function getStoredFcmToken(): string {
 
 export function isNativeFcmApp(): boolean {
   return getStoredFcmToken().length >= 20;
+}
+
+/**
+ * Cek apakah izin notifikasi OS pada APK Android sudah aktif.
+ * Memprioritaskan Notification.permission (delegasi TWA real-time) dan fallback
+ * ke flag notif_perm dari LauncherActivity (penting untuk Android <= 12 & restart).
+ */
+export function isNativeNotifPermissionGranted(): boolean {
+  if (typeof window === "undefined") return false;
+  if ("Notification" in window) {
+    if (Notification.permission === "granted") return true;
+    if (Notification.permission === "denied") return false;
+  }
+  try {
+    return localStorage.getItem(APK_NOTIF_PERM_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function snoozeNotifPermissionPrompt(hours = 24): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(
+      NOTIF_PROMPT_SNOOZE_KEY,
+      String(Date.now() + hours * 60 * 60 * 1000),
+    );
+  } catch {
+    // Abaikan
+  }
+}
+
+export function isNotifPermissionPromptSnoozed(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const raw = Number(localStorage.getItem(NOTIF_PROMPT_SNOOZE_KEY) || "0");
+    return Number.isFinite(raw) && raw > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Apakah modal in-app "Aktifkan Notifikasi" layak ditampilkan setelah user login.
+ * Tidak tampil jika sudah aktif, diblokir permanen di OS/browser, user sengaja
+ * mematikan notif, atau sedang di-snooze.
+ */
+export function shouldShowInAppNotifPrompt(): boolean {
+  if (typeof window === "undefined") return false;
+  if (isNotifPermissionPromptSnoozed()) return false;
+
+  if (isNativeFcmApp()) {
+    if (isFcmOptedOut()) return false;
+    if (isNativeNotifPermissionGranted()) return false;
+    if ("Notification" in window && Notification.permission === "denied") {
+      return false;
+    }
+    return true;
+  }
+
+  if (!isPushSupported()) return false;
+  return Notification.permission === "default";
 }
 
 function isFcmOptedOut(): boolean {
@@ -195,6 +276,15 @@ export async function getPushSubscriptionState(): Promise<PushSubState> {
   const fcmTok = captureFcmTokenFromLocation();
   if (fcmTok.length >= 20) {
     if (isFcmOptedOut()) return "mati";
+    if (
+      typeof window !== "undefined" &&
+      "Notification" in window &&
+      Notification.permission === "denied" &&
+      localStorage.getItem(APK_NOTIF_PERM_KEY) !== "1"
+    ) {
+      return "diblokir";
+    }
+    if (!isNativeNotifPermissionGranted()) return "mati";
     try {
       return localStorage.getItem(FCM_SYNCED_KEY) === "1" ? "aktif" : "mati";
     } catch {
@@ -218,18 +308,29 @@ export async function enablePushNotifications(
 ): Promise<void> {
   const fcmTok = captureFcmTokenFromLocation();
   if (fcmTok.length >= 20) {
-    // Pancing prompt izin notifikasi Android 13+ lewat delegasi TWA jika sebelumnya dilewati
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      Notification.permission === "default"
-    ) {
-      await Notification.requestPermission().catch(() => "default");
+    // Minta izin notifikasi Android 13+ lewat delegasi TWA (NotificationPermissionRequestActivity)
+    if (!isNativeNotifPermissionGranted() && typeof window !== "undefined" && "Notification" in window) {
+      const perm = await Notification.requestPermission().catch(() => "denied" as NotificationPermission);
+      if (perm !== "granted") {
+        emitPushChange();
+        throw new Error(
+          perm === "denied"
+            ? "Izin notifikasi belum diberikan. Klik 'Izinkan' saat diminta atau aktifkan di Pengaturan HP → Aplikasi → OSIS TARPAN ONE → Notifikasi."
+            : "Izin notifikasi belum aktif — coba klik sekali lagi lalu pilih Izinkan.",
+        );
+      }
+      try {
+        localStorage.setItem(APK_NOTIF_PERM_KEY, "1");
+      } catch {
+        // Abaikan
+      }
     }
     await persistFcmTokenToDb(fcmTok, user);
     try {
       localStorage.removeItem(FCM_DISABLED_KEY);
+      localStorage.removeItem(NOTIF_PROMPT_SNOOZE_KEY);
       localStorage.setItem(FCM_SYNCED_KEY, "1");
+      localStorage.setItem(APK_NOTIF_PERM_KEY, "1");
     } catch {
       // Abaikan
     }
@@ -260,6 +361,11 @@ export async function enablePushNotifications(
     });
   }
   await persistPushSubToDb(sub, user);
+  try {
+    localStorage.removeItem(NOTIF_PROMPT_SNOOZE_KEY);
+  } catch {
+    // Abaikan
+  }
   emitPushChange();
 }
 
@@ -309,6 +415,8 @@ export async function syncExistingPushSubscription(
   const fcmTok = captureFcmTokenFromLocation();
   if (fcmTok.length >= 20) {
     if (isFcmOptedOut()) return;
+    // Hanya auto-sync diam-diam kalau izin notifikasi OS memang sudah diizinkan
+    if (!isNativeNotifPermissionGranted()) return;
     try {
       await persistFcmTokenToDb(fcmTok, user);
       localStorage.setItem(FCM_SYNCED_KEY, "1");

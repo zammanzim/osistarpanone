@@ -25,10 +25,10 @@ export const APP_CONFIG = {
   PUSH_KIRIM_URL:
     import.meta.env.VITE_PUSH_KIRIM_URL ||
     "https://osis-media-presign.nizzcuy.workers.dev/push-kirim",
-  APK_LATEST_VERSION_CODE: 5,
-  APK_LATEST_VERSION_NAME: "1.2.0",
+  APK_LATEST_VERSION_CODE: 6,
+  APK_LATEST_VERSION_NAME: "1.2.1",
   APK_RELEASE_NOTES:
-    "Izin notifikasi otomatis Android 13+, shortcut Scan Absen QR, dan cek update APK langsung dari app.",
+    "Izin notifikasi muncul nyaman di dalam aplikasi setelah login, shortcut Scan Absen QR, dan cek update otomatis.",
   APK_DOWNLOAD_URL:
     import.meta.env.VITE_APK_DOWNLOAD_URL ||
     "https://github.com/zammanzim/osistarpanone/releases/latest/download/OSIS-TARPAN-ONE.apk",
