@@ -1,6 +1,12 @@
 import { getOsisUserById } from "@/lib/auth-api";
 import { cekOk, supabase } from "@/lib/supabase";
-import { resolveEffectiveHalaman, type SimulasiState } from "@/types/auth";
+import {
+  DEFAULT_JABATAN_AKSES_MAP,
+  normJabatanKey,
+  resolveEffectiveHalaman,
+  type JabatanAksesMap,
+  type SimulasiState,
+} from "@/types/auth";
 
 export interface SuperAdminUserRow {
   id: number;
@@ -63,15 +69,15 @@ export const PERMISSION_DEFS: PermissionDef[] = [
   // Inti & Umum
   { key: "anggota", label: "Anggota", desc: "Data anggota pengurus", group: "inti" },
   { key: "informasi", label: "Informasi Harian", desc: "Papan informasi & pengumuman", group: "inti" },
-  { key: "kalender", label: "Kalender", desc: "Jadwal kegiatan OSIS", group: "inti" },
-  { key: "agenda", label: "Agenda", desc: "Dokumentasi & kendali global", group: "inti" },
-  { key: "program", label: "Program Kerja", desc: "Program bulanan & tahunan", group: "inti" },
+  { key: "kalender", label: "Kalender", desc: "Jadwal umum OSIS & semua sekbid (global)", group: "inti" },
+  { key: "agenda", label: "Agenda", desc: "Kelola agenda semua sekbid (global)", group: "inti" },
+  { key: "program", label: "Program Kerja", desc: "Kelola proker semua sekbid (global)", group: "inti" },
   { key: "poster", label: "Poster", desc: "Galeri poster & publikasi", group: "inti" },
   { key: "wawancara", label: "Wawancara Calon", desc: "Seleksi & catatan calon", group: "inti" },
   { key: "tes", label: "Tes & Kuis", desc: "Bank soal & evaluasi", group: "inti" },
   { key: "changelog", label: "Changelog", desc: "Catatan rilis aplikasi", group: "inti" },
   // Sekretaris
-  { key: "absensi", label: "Absensi", desc: "Absen rutin, kegiatan & panitia", group: "sekretaris" },
+  { key: "absensi", label: "Absensi", desc: "Absen rutin, kegiatan, panitia & operator QR", group: "sekretaris" },
   { key: "notulensi", label: "Notulensi", desc: "Catatan rapat & PDF", group: "sekretaris" },
   { key: "dokumen", label: "Dokumen", desc: "Arsip berkas digital R2", group: "sekretaris" },
   // Bendahara
@@ -360,6 +366,55 @@ export async function saveUserAkses(params: {
   }
 }
 
+export async function fetchJabatanAksesMap(): Promise<JabatanAksesMap> {
+  const { data, error } = await supabase.rpc("jabatan_akses_list");
+  if (error) {
+    if (
+      /jabatan_akses_list|PGRST202|42883|does not exist/i.test(
+        String(error.message || ""),
+      )
+    ) {
+      return DEFAULT_JABATAN_AKSES_MAP;
+    }
+    throw error;
+  }
+  if (
+    data &&
+    typeof data === "object" &&
+    "error" in (data as Record<string, unknown>)
+  ) {
+    const code = String((data as { error: unknown }).error);
+    if (code === "ERR_NO_AUTH") return DEFAULT_JABATAN_AKSES_MAP;
+    throw new Error(translateAdminError(code));
+  }
+  const map: Record<string, string[]> = {};
+  if (Array.isArray(data)) {
+    for (const item of data as Array<{ jabatan?: string; halaman?: unknown }>) {
+      const k = normJabatanKey(item?.jabatan);
+      if (!k) continue;
+      map[k] = Array.isArray(item.halaman)
+        ? item.halaman.map((x) => String(x || "").trim()).filter(Boolean)
+        : [];
+    }
+  }
+  return map;
+}
+
+export async function saveJabatanAkses(params: {
+  adminId: number;
+  jabatan: string;
+  halaman: string[];
+}): Promise<void> {
+  const { data, error } = await supabase.rpc("jabatan_akses_simpan", {
+    p_user_id: params.adminId,
+    p_jabatan: params.jabatan,
+    p_halaman: params.halaman,
+  });
+  if (error) throw error;
+  const res = String(data || "");
+  if (res !== "OK") throw new Error(translateAdminError(res));
+}
+
 export async function fetchMasterAngkatan(): Promise<MasterAngkatanRow[]> {
   const { data, error } = await supabase.rpc("angkatan_list");
   if (error) throw error;
@@ -440,9 +495,15 @@ export async function fetchAktivitasLogs(params: {
 /** Bangun state simulasi "Lihat Sebagai User" (termasuk foto & bio bila tersedia). */
 export async function buildUserSimulasiState(
   row: SuperAdminUserRow,
+  jabatanRules?: JabatanAksesMap,
 ): Promise<SimulasiState> {
   const profil = await getOsisUserById(row.id).catch(() => null);
-  const mergedHalaman = resolveEffectiveHalaman(row.halaman, row.jabatan);
+  const mergedHalaman = resolveEffectiveHalaman(
+    row.halaman,
+    row.jabatan,
+    row.sekbid_nama,
+    jabatanRules,
+  );
 
   return {
     aktif: true,

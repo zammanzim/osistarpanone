@@ -6,16 +6,23 @@ import {
   Pencil,
   Plus,
   Shield,
+  SlidersHorizontal,
   Trash2,
   UserCheck,
   Users,
 } from "lucide-react";
+import type { SekbidRow } from "@/api/kalender";
 import { PERMISSION_DEFS, type MasterAngkatanRow } from "@/api/superadmin";
+import { normJabatanKey, type JabatanAksesMap } from "@/types/auth";
 import { OsisPanel } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { AngkatanCounts, UserStats } from "./superadmin-users-helpers";
+import {
+  PERM_LABEL_MAP,
+  type AngkatanCounts,
+  type UserStats,
+} from "./superadmin-users-helpers";
 
 export interface UsersSidebarSummaryProps {
   stats: UserStats;
@@ -23,9 +30,12 @@ export interface UsersSidebarSummaryProps {
   usersLoading: boolean;
   angkatanList: MasterAngkatanRow[];
   angkatanLoading: boolean;
+  sekbidList: SekbidRow[];
+  jabatanRules: JabatanAksesMap;
   countByAng: AngkatanCounts;
   filterAng: string;
   onSelectAng: (value: string) => void;
+  onOpenJabatanEditor: (jabatanKey?: string) => void;
   onCreateAng: () => void;
   onEditAng: (item: MasterAngkatanRow) => void;
   onDeleteAng: (item: MasterAngkatanRow) => void;
@@ -37,13 +47,24 @@ export function UsersSidebarSummary({
   usersLoading,
   angkatanList,
   angkatanLoading,
+  sekbidList,
+  jabatanRules,
   countByAng,
   filterAng,
   onSelectAng,
+  onOpenJabatanEditor,
   onCreateAng,
   onEditAng,
   onDeleteAng,
 }: UsersSidebarSummaryProps) {
+  const configuredSekbids = sekbidList.map((s) => {
+    const k = normJabatanKey(s.nama);
+    const cnt = (jabatanRules[k] || []).filter((h) =>
+      PERM_LABEL_MAP.has(h),
+    ).length;
+    return { id: s.id, nama: s.nama, key: k, cnt };
+  });
+  const activeRuleCount = configuredSekbids.filter((x) => x.cnt > 0).length;
   return (
     <aside className="osis-side">
       {/* 4 Stat Ringkas */}
@@ -163,6 +184,54 @@ export function UsersSidebarSummary({
           </button>
         </div>
       </div>
+
+      {/* Panel Akses Otomatis per Sekbid / BPH */}
+      <OsisPanel
+        title="Akses Bawaan Sekbid"
+        subtitle={`${activeRuleCount} dari ${sekbidList.length} sekbid/BPH aktif`}
+        icon={SlidersHorizontal}
+        iconTone="purple"
+        action={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => onOpenJabatanEditor()}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>Atur</span>
+          </Button>
+        }
+        contentClassName="p-3 sm:p-3.5"
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {configuredSekbids.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onOpenJabatanEditor(item.key)}
+              title={`Edit akses otomatis untuk ${item.nama}`}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] px-2.5 py-1 text-[11px] font-black transition-all hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer",
+                item.cnt > 0
+                  ? "bg-[var(--tone-purple-bg)] text-[var(--tone-purple-fg)] shadow-[2px_2px_0_var(--sh)]"
+                  : "bg-[var(--paper)] text-[var(--ink)]",
+              )}
+            >
+              <span>{item.nama}</span>
+              <span
+                className={cn(
+                  "rounded px-1 text-[10px] font-black tabular",
+                  item.cnt > 0
+                    ? "bg-[var(--surface)] text-[var(--tone-purple-fg)]"
+                    : "bg-[var(--paper-2)] text-[var(--gray)]",
+                )}
+              >
+                {item.cnt}
+              </span>
+            </button>
+          ))}
+        </div>
+      </OsisPanel>
 
       {/* Panel Master Angkatan */}
       <OsisPanel

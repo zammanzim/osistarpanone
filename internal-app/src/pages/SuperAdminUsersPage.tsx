@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Layers, UserCog, UserPlus } from "lucide-react";
+import { Layers, SlidersHorizontal, UserCog, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { fetchSekbidList } from "@/api/kalender";
 import {
@@ -9,9 +9,11 @@ import {
   buildUserSimulasiState,
   deleteMasterAngkatan,
   deleteOsisUser,
+  fetchJabatanAksesMap,
   fetchMasterAngkatan,
   fetchPeriodeList,
   fetchSuperAdminUsers,
+  saveJabatanAkses,
   saveMasterAngkatan,
   saveOsisUser,
   saveUserAkses,
@@ -22,6 +24,7 @@ import {
 } from "@/api/superadmin";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { DEFAULT_JABATAN_AKSES_MAP, getJabatanAkses } from "@/types/auth";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
 import {
@@ -30,6 +33,7 @@ import {
   type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
+import { JabatanAksesSheet } from "@/components/superadmin/users/JabatanAksesSheet";
 import { MasterAngkatanSheet } from "@/components/superadmin/users/MasterAngkatanSheet";
 import { UserAksesSheet } from "@/components/superadmin/users/UserAksesSheet";
 import { UserFormSheet } from "@/components/superadmin/users/UserFormSheet";
@@ -81,6 +85,10 @@ export function SuperAdminUsersPage() {
   const [aksesSet, setAksesSet] = React.useState<Set<string>>(new Set());
   const [aksesSuper, setAksesSuper] = React.useState(false);
 
+  // Sheet Akses Otomatis per Sekbid / BPH
+  const [jabatanSheetOpen, setJabatanSheetOpen] = React.useState(false);
+  const [jabatanSheetInitial, setJabatanSheetInitial] = React.useState("");
+
   // Sheet Master Angkatan
   const [angSheetOpen, setAngSheetOpen] = React.useState(false);
   const [editingAng, setEditingAng] =
@@ -107,7 +115,7 @@ export function SuperAdminUsersPage() {
     }
     setImpersonatingId(item.id);
     try {
-      const nextSim = await buildUserSimulasiState(item);
+      const nextSim = await buildUserSimulasiState(item, jabatanRules);
       setSimulasi(nextSim);
       toast.success(`Masuk Mode Uji sebagai ${item.nama || item.username}.`);
       navigate("/", { replace: true });
@@ -141,13 +149,23 @@ export function SuperAdminUsersPage() {
     queryFn: fetchPeriodeList,
   });
 
+  const jabatanAksesQuery = useQuery({
+    queryKey: ["superadmin", "jabatan-akses"],
+    queryFn: fetchJabatanAksesMap,
+    enabled: Boolean(user?.id),
+  });
+
   const allUsers = usersQuery.data || [];
   const angkatanList = angkatanQuery.data || [];
   const sekbidList = sekbidQuery.data || [];
   const periodeList = periodeQuery.data || [];
+  const jabatanRules = jabatanAksesQuery.data || DEFAULT_JABATAN_AKSES_MAP;
 
   // Statistik ringkas
-  const stats = React.useMemo(() => computeUserStats(allUsers), [allUsers]);
+  const stats = React.useMemo(
+    () => computeUserStats(allUsers, jabatanRules),
+    [allUsers, jabatanRules],
+  );
 
   // Hitung jumlah akun per angkatan untuk rail kanan
   const countByAng = React.useMemo(
@@ -159,13 +177,17 @@ export function SuperAdminUsersPage() {
   const qNorm = filterQ.trim().toLowerCase();
   const visibleUsers = React.useMemo(
     () =>
-      filterSuperAdminUsers(allUsers, {
-        filterAng,
-        filterRole,
-        filterStatus,
-        qNorm,
-      }),
-    [allUsers, filterAng, filterRole, filterStatus, qNorm],
+      filterSuperAdminUsers(
+        allUsers,
+        {
+          filterAng,
+          filterRole,
+          filterStatus,
+          qNorm,
+        },
+        jabatanRules,
+      ),
+    [allUsers, filterAng, filterRole, filterStatus, qNorm, jabatanRules],
   );
 
   // Kelompokkan roster per angkatan (angka terbesar di atas, tanpa angkatan di bawah)
@@ -504,7 +526,63 @@ export function SuperAdminUsersPage() {
     [angkatanList],
   );
 
+  const saveJabatanAksesMut = useMutation({
+    mutationFn: async (params: {
+      jabatan: string;
+      label: string;
+      halaman: string[];
+    }) => {
+      if (!user) throw new Error("Sesi tidak valid.");
+      await saveJabatanAkses({
+        adminId: user.id,
+        jabatan: params.jabatan,
+        halaman: params.halaman,
+      });
+      return params;
+    },
+    onSuccess: async (params) => {
+      void aktivitasCatat(
+        "ubah_akses_sekbid",
+        "Akun & Akses",
+        `${params.label} (${params.halaman.length} modul)`,
+        user,
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["superadmin", "jabatan-akses"],
+        }),
+        queryClient.invalidateQueries({ queryKey: ["superadmin", "users"] }),
+      ]);
+      void refreshAuth();
+      toast.success(
+        `Akses otomatis ${params.label} disimpan (${params.halaman.length} modul).`,
+      );
+    },
+    onError: (err) => {
+      toast.error(translateAdminError(err));
+    },
+  });
+
+  function openJabatanEditor(key?: string) {
+    setAksesTargetId(null);
+    setJabatanSheetInitial(key || "");
+    setJabatanSheetOpen(true);
+  }
+
+  const aksesAutoSet = React.useMemo(
+    () =>
+      new Set(
+        getJabatanAkses(
+          aksesTarget?.jabatan,
+          aksesTarget?.sekbid_nama,
+          jabatanRules,
+        ),
+      ),
+    [aksesTarget?.jabatan, aksesTarget?.sekbid_nama, jabatanRules],
+  );
+
   function togglePerm(key: string) {
+    if (aksesSuper || aksesAutoSet.has(key)) return;
     setAksesSet((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
@@ -514,9 +592,11 @@ export function SuperAdminUsersPage() {
   }
 
   function toggleGroupPerms(groupId: PermissionDef["group"]) {
-    const keys = PERMISSION_DEFS.filter((p) => p.group === groupId).map(
-      (p) => p.key,
-    );
+    if (aksesSuper) return;
+    const keys = PERMISSION_DEFS.filter(
+      (p) => p.group === groupId && !aksesAutoSet.has(p.key),
+    ).map((p) => p.key);
+    if (keys.length === 0) return;
     setAksesSet((prev) => {
       const allOn = keys.every((k) => prev.has(k));
       const next = new Set(prev);
@@ -575,7 +655,7 @@ export function SuperAdminUsersPage() {
         subtitle="Satu tempat untuk kelola akun login pengurus, atur hak akses per halaman dengan preset role cepat, dan kelola master angkatan."
       />
 
-      {/* Smart FAB Speed-Dial: Tambah Akun & Tambah Angkatan */}
+      {/* Smart FAB Speed-Dial: Tambah Akun, Akses per Sekbid & Tambah Angkatan */}
       <OsisFab
         actions={[
           {
@@ -584,6 +664,12 @@ export function SuperAdminUsersPage() {
             icon: UserPlus,
             onClick: openUserCreate,
             primary: true,
+          },
+          {
+            id: "akses-sekbid",
+            label: "Akses per Sekbid",
+            icon: SlidersHorizontal,
+            onClick: () => openJabatanEditor(),
           },
           {
             id: "tambah-angkatan",
@@ -608,12 +694,15 @@ export function SuperAdminUsersPage() {
           usersLoading={usersQuery.isLoading}
           angkatanList={angkatanList}
           angkatanLoading={angkatanQuery.isLoading}
+          sekbidList={sekbidList}
+          jabatanRules={jabatanRules}
           countByAng={countByAng}
           filterAng={filterAng}
           onSelectAng={(value) => {
             setFilterAng(value);
             setMobileTab("main");
           }}
+          onOpenJabatanEditor={openJabatanEditor}
           onCreateAng={openAngCreate}
           onEditAng={openAngEdit}
           onDeleteAng={setDeleteAngTarget}
@@ -631,6 +720,7 @@ export function SuperAdminUsersPage() {
           error={usersQuery.error}
           onRetry={() => void usersQuery.refetch()}
           groupedUsers={groupedUsers}
+          jabatanRules={jabatanRules}
           currentUserId={user?.id}
           impersonatingId={impersonatingId}
           onResetFilters={resetFilters}
@@ -650,6 +740,7 @@ export function SuperAdminUsersPage() {
         navIdx={aksesNavIdx}
         aksesSet={aksesSet}
         aksesSuper={aksesSuper}
+        jabatanRules={jabatanRules}
         dirty={aksesDirty}
         isPending={saveAksesMut.isPending}
         onClose={() => setAksesTargetId(null)}
@@ -658,7 +749,20 @@ export function SuperAdminUsersPage() {
         onSetAksesSet={setAksesSet}
         onTogglePerm={togglePerm}
         onToggleGroupPerms={toggleGroupPerms}
+        onOpenJabatanEditor={openJabatanEditor}
         onSave={() => saveAksesMut.mutate()}
+      />
+
+      {/* SHEET 1B: ATUR AKSES OTOMATIS PER SEKBID / BPH */}
+      <JabatanAksesSheet
+        open={jabatanSheetOpen}
+        initialKey={jabatanSheetInitial}
+        sekbidList={sekbidList}
+        allUsers={allUsers}
+        jabatanRules={jabatanRules}
+        isPending={saveJabatanAksesMut.isPending}
+        onClose={() => setJabatanSheetOpen(false)}
+        onSave={(params) => saveJabatanAksesMut.mutate(params)}
       />
 
       {/* SHEET 2: TAMBAH / EDIT AKUN OSIS */}

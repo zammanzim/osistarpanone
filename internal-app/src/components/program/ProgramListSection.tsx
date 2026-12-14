@@ -14,6 +14,7 @@ import {
   bindContextMenu,
   copyToClipboard,
 } from "@/components/osis/OsisContextMenu";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { CardGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -288,24 +289,12 @@ export function ProgramListSection({
         <div className="agenda-list-wrap">
           {groupedByDate.map((group) => (
             <div key={group.key || "__none__"} className="agenda-hari">
-              <div className="agenda-hari-head">
-                <span className="agenda-hari-date">
-                  <CalendarDays
-                    className="h-4 w-4 text-[var(--yellow)]"
-                    strokeWidth={2.5}
-                  />
-                  <span>
-                    {isBulanan
-                      ? labelBulan(group.key)
-                      : labelTahun(group.key)}
-                  </span>
-                </span>
-                <div className="agenda-hari-badges">
-                  <span className="agenda-grup-count">
-                    {group.items.length} program
-                  </span>
-                </div>
-              </div>
+              <OsisGroupDivider
+                label={
+                  isBulanan ? labelBulan(group.key) : labelTahun(group.key)
+                }
+                count={`${group.items.length} program`}
+              />
               <div className="grid gap-4 sm:grid-cols-2">
                 {group.items.map(renderCard)}
               </div>

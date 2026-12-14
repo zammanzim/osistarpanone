@@ -159,6 +159,7 @@ export function QrDraftListCard({
                 </div>
                 <div className="mt-0.5 truncate text-[11px] font-semibold text-[var(--gray)]">
                   {fmtJam(d.scanned_at)} · {metodeLabel(d.metode)}
+                  {d.angkatan_label ? ` · ${d.angkatan_label}` : ""}
                   {d.kelas ? ` · ${d.kelas}` : ""}
                   {d.alasan ? ` · "${d.alasan}"` : ""}
                 </div>

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { fmtBulan, fmtTanggalPanjang } from "@/api/absensi";
 import { cn } from "@/lib/utils";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -103,13 +104,13 @@ export function AbsensiTabHadir({
         );
         return (
           <div key={ym} className="space-y-3.5">
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="inline-flex items-center gap-2 text-sm font-black uppercase tracking-wider">
-                <Calendar className="h-4 w-4 text-[var(--green)]" />
-                <span>{fmtBulan(ym)}</span>
-              </div>
-              <Badge variant="green">{totalHadirBulan} hadir</Badge>
-            </div>
+            <OsisGroupDivider
+              label={fmtBulan(ym)}
+              icon={Calendar}
+              iconTone="green"
+              count={`${totalHadirBulan} hadir`}
+              countTone="green"
+            />
 
             {days.map((g) => {
               const kebabOpen = openKebabTgl === g.tanggal;

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -39,6 +39,7 @@ import {
   qrAbsenScanSesi,
   qrAbsenSesiBatal,
   qrAbsenSesiBuat,
+  qrAbsenSesiPublikAtur,
   qrAbsenSesiPublish,
   qrAbsenSesiUbah,
   type AbsensiStatus,
@@ -48,6 +49,7 @@ import {
 } from "@/api/absensi";
 import {
   fetchQrSesiOverview,
+  generateRandomPin,
   sesiTitle,
   targetLabel,
   toLocalDateTimeVal,
@@ -90,6 +92,7 @@ function parseTab(raw: string | null, canManage: boolean): QrTabId {
 }
 
 export function AbsensiQrPage() {
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const {
@@ -143,7 +146,11 @@ export function AbsensiQrPage() {
   );
   const [formPreset, setFormPreset] = React.useState<number | null>(30);
   const [formAutoAlpha, setFormAutoAlpha] = React.useState(false);
+  const [formAllowPublik, setFormAllowPublik] = React.useState(false);
+  const [formUsePin, setFormUsePin] = React.useState(false);
+  const [formPinPublik, setFormPinPublik] = React.useState("");
   const [creatingSesi, setCreatingSesi] = React.useState(false);
+  const [savingPublik, setSavingPublik] = React.useState(false);
 
   // Manual draft picker
   const [manualOpen, setManualOpen] = React.useState(false);
@@ -199,6 +206,7 @@ export function AbsensiQrPage() {
   const {
     data: overviewData,
     isLoading: loadingOverview,
+    isFetching: fetchingOverview,
     refetch: refetchOverview,
   } = useQuery({
     queryKey: ["qr-sesi-overview", user?.id ?? 0, angkatanAktif ?? 0],
@@ -544,6 +552,12 @@ export function AbsensiQrPage() {
       return;
     }
 
+    const cleanPin = formPinPublik.trim().toUpperCase();
+    if (formAllowPublik && formUsePin && cleanPin.length < 4) {
+      toast.error("PIN rapat minimal 4 huruf/angka ya.");
+      return;
+    }
+
     const parsedTahun =
       isRosterTarget && formTahun !== "__all__"
         ? parseInt(formTahun, 10)
@@ -572,6 +586,8 @@ export function AbsensiQrPage() {
         tahunRoster: Number.isFinite(parsedTahun) ? parsedTahun : null,
         acaraId: formTarget === "panitia" ? (acaraInfo?.id ?? null) : null,
         angkatanId: targetAngkatanId,
+        allowPublik: formAllowPublik,
+        pinPublik: formAllowPublik && formUsePin ? cleanPin : null,
       });
 
       if (r.status !== "OK" || !r.sesi_id) {
@@ -605,6 +621,47 @@ export function AbsensiQrPage() {
       );
     } finally {
       setCreatingSesi(false);
+    }
+  }
+
+  async function handleAturPublik(params: {
+    allowPublik: boolean;
+    pinPublik: string | null;
+  }) {
+    if (!user || !sesiAktif || !butuh("absensi") || savingPublik) return;
+    const cleanPin = (params.pinPublik || "").trim().toUpperCase();
+    if (params.allowPublik && cleanPin && cleanPin.length < 4) {
+      toast.error("PIN rapat minimal 4 huruf/angka ya.");
+      return;
+    }
+
+    setSavingPublik(true);
+    try {
+      const r = await qrAbsenSesiPublikAtur({
+        userId: user.id,
+        sesiId: sesiAktif.id,
+        allowPublik: params.allowPublik,
+        pinPublik: params.allowPublik ? cleanPin || null : null,
+      });
+      if (r.status !== "OK") {
+        toast.error(pesanQr(r.status));
+        return;
+      }
+      toast.success(
+        params.allowPublik
+          ? cleanPin
+            ? `Mode Google Meet aktif (PIN: ${cleanPin}).`
+            : "Mode Google Meet aktif (tanpa PIN)."
+          : "Mode Google Meet dimatikan.",
+      );
+      await refetchOverview();
+    } catch (err) {
+      toast.error(
+        "Gagal ubah pengaturan Meet: " +
+          (err instanceof Error ? err.message : "cek koneksi"),
+      );
+    } finally {
+      setSavingPublik(false);
     }
   }
 
@@ -786,6 +843,22 @@ export function AbsensiQrPage() {
   }
 
   async function handleScanSesiUser(raw: string): Promise<boolean> {
+    const meetMatch = raw
+      .trim()
+      .match(/(?:^|\/)absen\/([A-Za-z0-9-]{4,24})(?:[/?#]|$)/i);
+    if (meetMatch?.[1]) {
+      playBeep(true);
+      try {
+        navigator.vibrate?.(70);
+      } catch {
+        // ignore
+      }
+      const kode = meetMatch[1].toUpperCase();
+      toast.success(`Membuka absen rapat (${kode})...`);
+      navigate(`/absen/${encodeURIComponent(kode)}`);
+      return true;
+    }
+
     if (!raw.startsWith("QR1|S|")) {
       const msg = raw.startsWith("QR1|U|")
         ? pesanQr("ERR_BUKAN_QR_SESI")
@@ -1088,10 +1161,16 @@ export function AbsensiQrPage() {
             manualAlasan={manualAlasan}
             manualQ={manualQ}
             manualBusy={manualBusy}
+            savingPublik={savingPublik}
+            refreshingDraft={fetchingOverview}
             mobileTab={mobileTab}
             onMobileTabChange={setMobileTab}
             onSelectSession={handleSelectSession}
-            onRefresh={() => void refetchOverview()}
+            onRefresh={() => {
+              void refetchOverview().then(() => {
+                toast.success("Daftar peserta masuk sudah disinkronkan.");
+              });
+            }}
             onSelectOpMode={(mode) => {
               setOpMode(mode);
               if (mode === "scan") setBigQr(false);
@@ -1110,6 +1189,7 @@ export function AbsensiQrPage() {
             onTambahManual={handleTambahManual}
             onCycleDraftStatus={handleCycleDraftStatus}
             onHapusDraft={handleHapusDraft}
+            onAturPublik={handleAturPublik}
             onOpenEditJadwal={openEditJadwalSheet}
             onOpenConfirmBatal={() => setConfirmBatal(true)}
             onOpenConfirmPublish={() => setConfirmPublish(true)}
@@ -1303,6 +1383,9 @@ export function AbsensiQrPage() {
         formPublish={formPublish}
         formPreset={formPreset}
         formAutoAlpha={formAutoAlpha}
+        formAllowPublik={formAllowPublik}
+        formUsePin={formUsePin}
+        formPinPublik={formPinPublik}
         creatingSesi={creatingSesi}
         onFormTanggalChange={setFormTanggal}
         onFormKegiatanChange={setFormKegiatan}
@@ -1316,6 +1399,23 @@ export function AbsensiQrPage() {
         }}
         onApplyFormPreset={(minutes) => applyPreset(minutes, false)}
         onFormAutoAlphaChange={setFormAutoAlpha}
+        onFormAllowPublikChange={(checked) => {
+          setFormAllowPublik(checked);
+          if (checked) {
+            setFormTahun("__all__");
+            setFormTahunTouched(true);
+          } else if (defaultTahun != null) {
+            setFormTahun(String(defaultTahun));
+          }
+        }}
+        onFormUsePinChange={(checked) => {
+          setFormUsePin(checked);
+          if (checked && !formPinPublik.trim()) {
+            setFormPinPublik(generateRandomPin(4));
+          }
+        }}
+        onFormPinPublikChange={setFormPinPublik}
+        onRandomPin={() => setFormPinPublik(generateRandomPin(4))}
         onSubmit={handleBuatSesi}
       />
 

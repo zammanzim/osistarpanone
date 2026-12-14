@@ -32,7 +32,7 @@ import {
 } from "@/api/informasi";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
-import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
+import { OsisGroupDivider, OsisHero, OsisPanel } from "@/components/osis/OsisKit";
 import { bindContextMenu } from "@/components/osis/OsisContextMenu";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
@@ -875,20 +875,10 @@ export function InformasiPage() {
                       key={group.key || "__nodate__"}
                       className="agenda-hari"
                     >
-                      <div className="agenda-hari-head">
-                        <span className="agenda-hari-date">
-                          <CalendarDays
-                            className="h-4 w-4 text-[var(--yellow)]"
-                            strokeWidth={2.5}
-                          />
-                          <span>{group.label}</span>
-                        </span>
-                        <div className="agenda-hari-badges">
-                          <span className="agenda-grup-count">
-                            {group.items.length} informasi
-                          </span>
-                        </div>
-                      </div>
+                      <OsisGroupDivider
+                        label={group.label}
+                        count={`${group.items.length} informasi`}
+                      />
                       <div className="space-y-3">
                         {group.items.map(renderInfoCard)}
                       </div>

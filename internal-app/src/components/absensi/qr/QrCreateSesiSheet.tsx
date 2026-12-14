@@ -4,7 +4,10 @@ import {
   CalendarCheck,
   ClipboardCheck,
   Clock,
+  Dices,
   ExternalLink,
+  Globe,
+  KeyRound,
   Loader2,
   Play,
   QrCode,
@@ -48,6 +51,9 @@ export interface QrCreateSesiSheetProps {
   formPublish: string;
   formPreset: number | null;
   formAutoAlpha: boolean;
+  formAllowPublik: boolean;
+  formUsePin: boolean;
+  formPinPublik: string;
   creatingSesi: boolean;
   onFormTanggalChange: (val: string) => void;
   onFormKegiatanChange: (val: string) => void;
@@ -55,6 +61,10 @@ export interface QrCreateSesiSheetProps {
   onFormPublishChange: (val: string) => void;
   onApplyFormPreset: (minutes: number) => void;
   onFormAutoAlphaChange: (checked: boolean) => void;
+  onFormAllowPublikChange: (checked: boolean) => void;
+  onFormUsePinChange: (checked: boolean) => void;
+  onFormPinPublikChange: (val: string) => void;
+  onRandomPin: () => void;
   onSubmit: (e: React.FormEvent) => Promise<void>;
 }
 
@@ -74,6 +84,9 @@ export function QrCreateSesiSheet({
   formPublish,
   formPreset,
   formAutoAlpha,
+  formAllowPublik,
+  formUsePin,
+  formPinPublik,
   creatingSesi,
   onFormTanggalChange,
   onFormKegiatanChange,
@@ -81,6 +94,10 @@ export function QrCreateSesiSheet({
   onFormPublishChange,
   onApplyFormPreset,
   onFormAutoAlphaChange,
+  onFormAllowPublikChange,
+  onFormUsePinChange,
+  onFormPinPublikChange,
+  onRandomPin,
   onSubmit,
 }: QrCreateSesiSheetProps) {
   const isRosterTarget = target === "rutin" || target === "kegiatan";
@@ -221,10 +238,16 @@ export function QrCreateSesiSheet({
                       </SelectItem>
                     ))}
                     <SelectItem value="__all__">
-                      Semua tahun aktif angkatan ini
+                      Semua angkatan aktif
                     </SelectItem>
                   </SelectContent>
                 </Select>
+                {formAllowPublik && formTahun === "__all__" && (
+                  <p className="text-[11px] font-semibold text-[var(--gray)]">
+                    Otomatis ke semua angkatan aktif karena Mode Google Meet
+                    menyala.
+                  </p>
+                )}
               </div>
             </>
           ) : acaraList.length === 0 ? (
@@ -299,7 +322,7 @@ export function QrCreateSesiSheet({
                 <Button
                   key={p.m}
                   type="button"
-                  variant={formPreset === p.m ? "dark" : "outline"}
+                  variant={formPreset === p.m ? "yellow" : "outline"}
                   size="sm"
                   className="h-7 px-2.5 text-xs"
                   onClick={() => onApplyFormPreset(p.m)}
@@ -332,6 +355,84 @@ export function QrCreateSesiSheet({
               onCheckedChange={onFormAutoAlphaChange}
             />
           </div>
+        </div>
+
+        {/* Mode Google Meet / Link Publik Tanpa Login */}
+        <div className="osis-fsec space-y-3">
+          <div className="osis-fsec-head">
+            <span className="osis-fsec-lbl">
+              <Globe className="h-3.5 w-3.5 text-[var(--red)]" />
+              <span>Mode Google Meet / Tanpa Login</span>
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between gap-3 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] px-3.5 py-3">
+            <div className="text-xs">
+              <div className="font-extrabold text-[var(--ink)]">
+                Buka Link Publik (Jilid 3 / 4 / 5)
+              </div>
+              <div className="font-medium text-[var(--gray)]">
+                Menghasilkan QR URL &amp; link untuk chat Meet. Yang belum login
+                tinggal pilih nama dari daftar atau ketik manual.
+              </div>
+            </div>
+            <Switch
+              checked={formAllowPublik}
+              onCheckedChange={onFormAllowPublikChange}
+            />
+          </div>
+
+          {formAllowPublik && (
+            <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)]/60 p-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs">
+                  <KeyRound className="h-4 w-4 shrink-0 text-[var(--red)]" />
+                  <div>
+                    <div className="font-black text-[var(--ink)]">
+                      Wajib PIN Rapat (Opsional)
+                    </div>
+                    <div className="text-[11px] font-semibold text-[var(--gray)]">
+                      Anti titip absen — peserta harus lihat PIN di share screen
+                      Meet.
+                    </div>
+                  </div>
+                </div>
+                <Switch
+                  checked={formUsePin}
+                  onCheckedChange={onFormUsePinChange}
+                />
+              </div>
+
+              {formUsePin && (
+                <div className="flex items-center gap-2 pt-0.5">
+                  <Input
+                    value={formPinPublik}
+                    onChange={(e) =>
+                      onFormPinPublikChange(
+                        e.target.value
+                          .toUpperCase()
+                          .replace(/[^A-Z0-9]/g, "")
+                          .slice(0, 8),
+                      )
+                    }
+                    placeholder="cth: 4821"
+                    maxLength={8}
+                    className="h-9 bg-[var(--surface)] font-mono text-sm font-black tracking-[0.2em]"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onRandomPin}
+                    className="shrink-0 bg-[var(--surface)]"
+                  >
+                    <Dices className="h-3.5 w-3.5" />
+                    <span>Acak</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </form>
     </OsisSheet>

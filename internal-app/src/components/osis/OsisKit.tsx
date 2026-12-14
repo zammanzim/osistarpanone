@@ -1,6 +1,11 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
-import { BarChart3, LayoutList, type LucideIcon } from "lucide-react";
+import {
+  BarChart3,
+  CalendarDays,
+  LayoutList,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type OsisTone = "yellow" | "red" | "green" | "blue" | "purple" | "ink";
@@ -521,6 +526,59 @@ export function OsisWorkspace({
       >
         {children}
       </div>
+    </div>
+  );
+}
+
+/* =====================================================================
+   OsisGroupDivider — Pemisah Periode / Grup (Pil Garis Neo-Brutalism)
+   ===================================================================== */
+export interface OsisGroupDividerProps {
+  label: React.ReactNode;
+  icon?: LucideIcon;
+  iconTone?: OsisTone;
+  count?: React.ReactNode;
+  countTone?: "default" | "yellow" | "green" | "red" | "blue";
+  extraBadge?: React.ReactNode;
+  className?: string;
+}
+
+export function OsisGroupDivider({
+  label,
+  icon: Icon = CalendarDays,
+  iconTone = "yellow",
+  count,
+  countTone = "default",
+  extraBadge,
+  className,
+}: OsisGroupDividerProps) {
+  const hasRight = Boolean(extraBadge || count);
+  return (
+    <div className={cn("osis-grp-div", className)}>
+      <div className="osis-grp-pill">
+        <span className={cn("osis-grp-ico", ICON_TONE_CLASS[iconTone])}>
+          <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
+        </span>
+        <span className="osis-grp-label">{label}</span>
+      </div>
+
+      <span className="osis-grp-rule" aria-hidden="true" />
+
+      {hasRight && (
+        <div className="osis-grp-badges">
+          {extraBadge && <span className="osis-grp-subpill">{extraBadge}</span>}
+          {count && (
+            <span
+              className={cn(
+                "osis-grp-count",
+                countTone !== "default" && `tone-${countTone}`,
+              )}
+            >
+              {count}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

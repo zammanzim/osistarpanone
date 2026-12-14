@@ -138,7 +138,54 @@ export function sesiTitle(s: QrSesiItem): string {
 export function metodeLabel(m: QrDraftItem["metode"]): string {
   if (m === "scan_sesi") return "Scan QR";
   if (m === "scan_kartu") return "Scan Kartu";
+  if (m === "link_publik") return "Link Meet";
   return "Manual";
+}
+
+export function generateRandomPin(len = 4): string {
+  let out = "";
+  for (let i = 0; i < len; i++) {
+    out += String(Math.floor(Math.random() * 10));
+  }
+  return out;
+}
+
+export function formatRekapWaDraft(sesi: QrSesiItem): string {
+  const judul = sesiTitle(sesi);
+  const rows = sesi.draft || [];
+  const groups = new Map<string, QrDraftItem[]>();
+  for (const r of rows) {
+    const key =
+      (r.angkatan_label || "").trim() ||
+      (r.tahun ? `Periode ${r.tahun}` : "Peserta");
+    const arr = groups.get(key) || [];
+    arr.push(r);
+    groups.set(key, arr);
+  }
+  const lines: string[] = [
+    `*REKAP ABSENSI — ${judul}*`,
+    `Tanggal: ${sesi.tanggal}`,
+    `Total tercatat: ${rows.length} orang (${sesi.jumlah_hadir} hadir)`,
+    "",
+  ];
+  for (const [grp, items] of groups.entries()) {
+    lines.push(`*${grp} (${items.length})*`);
+    items.forEach((it, idx) => {
+      const st =
+        it.status === "hadir"
+          ? "Hadir"
+          : it.status === "izin"
+            ? `Izin${it.alasan ? ` (${it.alasan})` : ""}`
+            : it.status === "sakit"
+              ? `Sakit${it.alasan ? ` (${it.alasan})` : ""}`
+              : "Alpha";
+      lines.push(
+        `${idx + 1}. ${it.nama}${it.kelas ? ` (${it.kelas})` : ""} — ${st}`,
+      );
+    });
+    lines.push("");
+  }
+  return lines.join("\n").trim();
 }
 
 export function statusBadgeVariant(

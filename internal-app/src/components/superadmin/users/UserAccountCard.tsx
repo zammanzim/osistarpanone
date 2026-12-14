@@ -11,12 +11,18 @@ import {
   Trash2,
 } from "lucide-react";
 import type { SuperAdminUserRow } from "@/api/superadmin";
+import type { JabatanAksesMap } from "@/types/auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { initialOf, PERM_LABEL_MAP } from "./superadmin-users-helpers";
+import {
+  getEffectiveVisibleHalaman,
+  initialOf,
+  PERM_LABEL_MAP,
+} from "./superadmin-users-helpers";
 
 export interface UserAccountCardProps {
   item: SuperAdminUserRow;
+  jabatanRules: JabatanAksesMap;
   isSelf: boolean;
   impersonatingId: number | null;
   onOpenAkses: (item: SuperAdminUserRow) => void;
@@ -27,6 +33,7 @@ export interface UserAccountCardProps {
 
 export function UserAccountCard({
   item,
+  jabatanRules,
   isSelf,
   impersonatingId,
   onOpenAkses,
@@ -34,8 +41,12 @@ export function UserAccountCard({
   onEdit,
   onDelete,
 }: UserAccountCardProps) {
-  const previewPerms = item.halaman.slice(0, 4);
-  const moreCount = Math.max(0, item.halaman.length - previewPerms.length);
+  const { all: effectivePerms, autoSet } = getEffectiveVisibleHalaman(
+    item,
+    jabatanRules,
+  );
+  const previewPerms = effectivePerms.slice(0, 4);
+  const moreCount = Math.max(0, effectivePerms.length - previewPerms.length);
 
   return (
     <article
@@ -133,20 +144,33 @@ export function UserAccountCard({
             <ShieldCheck className="h-3.5 w-3.5 text-[var(--red)] shrink-0" />
             <span>Kendali penuh semua modul + kelola Super Admin</span>
           </div>
-        ) : item.halaman.length === 0 ? (
+        ) : effectivePerms.length === 0 ? (
           <div className="text-[11px] font-bold text-[var(--gray)]">
             Akses standar — belum ada modul khusus dicentang
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-1">
-            {previewPerms.map((k) => (
-              <span
-                key={k}
-                className="rounded-md border border-[var(--bd)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--ink)]"
-              >
-                {PERM_LABEL_MAP.get(k) || k}
-              </span>
-            ))}
+            {previewPerms.map((k) => {
+              const isAuto = autoSet.has(k);
+              return (
+                <span
+                  key={k}
+                  title={
+                    isAuto
+                      ? `Otomatis dari jabatan ${item.jabatan || ""}`.trim()
+                      : "Akses tambahan manual"
+                  }
+                  className={cn(
+                    "rounded-md border border-[var(--bd)] px-1.5 py-0.5 text-[10px] font-extrabold",
+                    isAuto
+                      ? "bg-[var(--tone-purple-bg)] text-[var(--tone-purple-fg)]"
+                      : "bg-[var(--surface)] text-[var(--ink)]",
+                  )}
+                >
+                  {PERM_LABEL_MAP.get(k) || k}
+                </span>
+              );
+            })}
             {moreCount > 0 && (
               <span className="rounded-md border border-[var(--bd)] bg-[var(--tone-amber-bg)] px-1.5 py-0.5 text-[10px] font-black text-[var(--tone-amber-fg)]">
                 +{moreCount} modul
@@ -167,8 +191,8 @@ export function UserAccountCard({
           <KeyRound className="h-3.5 w-3.5" />
           <span>
             Atur Akses
-            {!item.is_super && item.halaman.length > 0
-              ? ` (${item.halaman.length})`
+            {!item.is_super && effectivePerms.length > 0
+              ? ` (${effectivePerms.length})`
               : ""}
           </span>
         </Button>

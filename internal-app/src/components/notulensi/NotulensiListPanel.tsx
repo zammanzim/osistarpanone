@@ -1,6 +1,5 @@
 import * as React from "react";
 import {
-  CalendarDays,
   ChevronRight,
   ClipboardList,
   Clock,
@@ -19,6 +18,7 @@ import {
 import type { NotulensiRow } from "@/api/notulensi";
 import { cn } from "@/lib/utils";
 import { bindContextMenu } from "@/components/osis/OsisContextMenu";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { CardGridSkeleton } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import { NotulensiTerbaruCard } from "./NotulensiSidebarSummary";
@@ -211,20 +211,10 @@ export function NotulensiListPanel({
         <div className="agenda-list-wrap">
           {groupedByDay.map((group) => (
             <div key={group.key || "__nodate__"} className="agenda-hari">
-              <div className="agenda-hari-head">
-                <span className="agenda-hari-date">
-                  <CalendarDays
-                    className="h-4 w-4 text-[var(--yellow)]"
-                    strokeWidth={2.5}
-                  />
-                  <span>{group.label}</span>
-                </span>
-                <div className="agenda-hari-badges">
-                  <span className="agenda-grup-count">
-                    {group.items.length} notulensi
-                  </span>
-                </div>
-              </div>
+              <OsisGroupDivider
+                label={group.label}
+                count={`${group.items.length} notulensi`}
+              />
 
               <div className="space-y-3">
                 {group.items.map((item) => {

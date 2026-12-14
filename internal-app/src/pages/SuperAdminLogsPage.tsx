@@ -4,7 +4,6 @@ import {
   Activity,
   AlertTriangle,
   Bell,
-  CalendarDays,
   ChevronsDown,
   Eye,
   History,
@@ -32,6 +31,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import {
+  OsisGroupDivider,
   OsisHero,
   OsisPanel,
   OsisWorkspace,
@@ -708,20 +708,10 @@ export function SuperAdminLogsPage() {
             <div className="space-y-4">
               {groupedLogs.map((grp) => (
                 <div key={grp.dateKey} className="agenda-hari">
-                  <div className="agenda-hari-head">
-                    <span className="agenda-hari-date">
-                      <CalendarDays
-                        className="h-4 w-4 text-[var(--yellow)]"
-                        strokeWidth={2.5}
-                      />
-                      <span>{grp.label}</span>
-                    </span>
-                    <div className="agenda-hari-badges">
-                      <span className="agenda-grup-count">
-                        {grp.items.length} aksi
-                      </span>
-                    </div>
-                  </div>
+                  <OsisGroupDivider
+                    label={grp.label}
+                    count={`${grp.items.length} aksi`}
+                  />
 
                   <div className="space-y-2">
                     {grp.items.map((a) => {

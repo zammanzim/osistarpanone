@@ -1,7 +1,6 @@
 import type * as React from "react";
 import {
   Calendar,
-  CalendarDays,
   CalendarX,
   ChevronsDown,
   Eraser,
@@ -16,6 +15,7 @@ import {
 import type { AgendaRingkas, AgendaRow } from "@/api/agenda";
 import type { SekbidRow } from "@/api/kalender";
 import { cn } from "@/lib/utils";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import type { AgendaDayGroup, AgendaViewMode } from "./agenda-helpers";
@@ -214,9 +214,13 @@ export function AgendaTimelinePanel({
           <div className="space-y-4">
             {[0, 1].map((g) => (
               <div key={g} className="agenda-hari">
-                <div className="agenda-hari-head">
-                  <Skel className="h-4 w-48 opacity-40" />
-                  <Skel className="ml-auto h-5 w-20 rounded-full opacity-40" />
+                <div className="osis-grp-div" aria-hidden="true">
+                  <div className="osis-grp-pill">
+                    <Skel className="h-[22px] w-[22px] rounded-full" />
+                    <Skel className="h-3.5 w-36" />
+                  </div>
+                  <span className="osis-grp-rule" />
+                  <Skel className="h-6 w-20 rounded-full" />
                 </div>
                 <div className="agenda-grid">
                   {[0, 1, 2].map((i) => (
@@ -308,26 +312,15 @@ export function AgendaTimelinePanel({
 
             return (
               <div key={group.key || "__nodate__"} className="agenda-hari">
-                {/* Dark Header Per Hari */}
-                <div className="agenda-hari-head">
-                  <span className="agenda-hari-date">
-                    <CalendarDays
-                      className="h-4 w-4 text-[var(--yellow)]"
-                      strokeWidth={2.5}
-                    />
-                    <span>{group.label}</span>
-                  </span>
-                  <div className="agenda-hari-badges">
-                    {group.nSekbidHari > 1 && (
-                      <span className="agenda-grup-subpill">
-                        {group.nSekbidHari} sekbid
-                      </span>
-                    )}
-                    <span className="agenda-grup-count">
-                      {group.items.length} agenda
-                    </span>
-                  </div>
-                </div>
+                <OsisGroupDivider
+                  label={group.label}
+                  extraBadge={
+                    group.nSekbidHari > 1
+                      ? `${group.nSekbidHari} sekbid`
+                      : undefined
+                  }
+                  count={`${group.items.length} agenda`}
+                />
 
                 {/* Grid / List Kartu Agenda */}
                 <div className={cn("agenda-grid", gridMod)}>

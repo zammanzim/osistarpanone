@@ -9,6 +9,8 @@ import {
   translateAdminError,
   type SuperAdminUserRow,
 } from "@/api/superadmin";
+import type { JabatanAksesMap } from "@/types/auth";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -30,6 +32,7 @@ export interface UsersRosterPanelProps {
   error: unknown;
   onRetry: () => void;
   groupedUsers: UserGroup[];
+  jabatanRules: JabatanAksesMap;
   currentUserId: number | undefined;
   impersonatingId: number | null;
   onResetFilters: () => void;
@@ -51,6 +54,7 @@ export function UsersRosterPanel({
   error,
   onRetry,
   groupedUsers,
+  jabatanRules,
   currentUserId,
   impersonatingId,
   onResetFilters,
@@ -168,26 +172,18 @@ export function UsersRosterPanel({
         <div className="space-y-4">
           {groupedUsers.map((group) => (
             <div key={group.key || "__none__"} className="agenda-hari">
-              <div className="agenda-hari-head">
-                <span className="agenda-hari-date">
-                  <GraduationCap
-                    className="h-4 w-4 text-[var(--yellow)]"
-                    strokeWidth={2.5}
-                  />
-                  <span>{group.label}</span>
-                </span>
-                <div className="agenda-hari-badges">
-                  <span className="agenda-grup-count">
-                    {group.items.length} akun
-                  </span>
-                </div>
-              </div>
+              <OsisGroupDivider
+                label={group.label}
+                icon={GraduationCap}
+                count={`${group.items.length} akun`}
+              />
 
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {group.items.map((item) => (
                   <UserAccountCard
                     key={item.id}
                     item={item}
+                    jabatanRules={jabatanRules}
                     isSelf={item.id === currentUserId}
                     impersonatingId={impersonatingId}
                     onOpenAkses={onOpenAkses}

@@ -314,59 +314,141 @@
   color: var(--on-yellow);
 }
 
-/* Day Groups & Dark Header Bar */
+/* Period / Group Dividers — Capsule on Rule (Pil Garis Neo-Brutalism) */
 .agenda-list-wrap {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
 }
 .agenda-hari {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
 }
-.agenda-hari-head {
+.osis-grp-div {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  background: var(--inv-bg);
-  color: #ffffff;
-  border: 2.5px solid var(--bd);
-  border-radius: 14px;
-  padding: 9px 13px;
-  font-size: 0.82rem;
-  font-weight: 900;
-  box-shadow: 3px 3px 0 rgba(15, 10, 11, 0.25);
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 0;
 }
-.agenda-hari-date {
+.osis-grp-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--bd);
+  border-radius: 999px;
+  padding: 5px 13px 5px 6px;
+  font-size: 0.8rem;
+  font-weight: 900;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  box-shadow: 2.5px 2.5px 0 var(--sh);
 }
-.agenda-hari-badges {
-  margin-left: auto;
+.osis-grp-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bd);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.osis-grp-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.osis-grp-rule {
+  flex: 1 1 14px;
+  min-width: 8px;
+  height: 0;
+  border-top: 2px dashed var(--bd);
+  opacity: 0.26;
+}
+.osis-grp-badges {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-shrink: 0;
 }
-.agenda-grup-subpill {
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  border-radius: 999px;
-  font-size: 0.66rem;
-  font-weight: 700;
-  padding: 2px 9px;
-}
-.agenda-grup-count {
-  background: var(--yellow);
-  color: var(--on-yellow);
-  border: 2px solid var(--yellow);
+.osis-grp-subpill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+  border: 1.5px solid var(--bd);
   border-radius: 999px;
   font-size: 0.68rem;
   font-weight: 800;
-  padding: 2px 10px;
+  line-height: 1.25;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
+.osis-grp-count {
+  display: inline-flex;
+  align-items: center;
+  background: var(--paper-2);
+  color: var(--ink);
+  border: 2px solid var(--bd);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.osis-grp-count.tone-yellow {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+.osis-grp-count.tone-green {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+.osis-grp-count.tone-red {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-fg);
+}
+.osis-grp-count.tone-blue {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+html[data-ui-radius="sharp"] .osis-grp-pill {
+  border-radius: 8px;
+}
+html[data-ui-radius="sharp"] .osis-grp-ico {
+  border-radius: 5px;
+}
+html[data-ui-radius="sharp"] .osis-grp-subpill,
+html[data-ui-radius="sharp"] .osis-grp-count {
+  border-radius: 6px;
+}
+@media (max-width: 420px) {
+  .osis-grp-div {
+    gap: 7px;
+  }
+  .osis-grp-pill {
+    padding: 4px 11px 4px 5px;
+    gap: 6px;
+    font-size: 0.76rem;
+  }
+  .osis-grp-ico {
+    width: 22px;
+    height: 22px;
+  }
+  .osis-grp-count,
+  .osis-grp-subpill {
+    font-size: 0.65rem;
+    padding: 2.5px 8px;
+  }
 }
 
 /* Bento Multi-Column Grid + Mobile 2-Col + Spotlight + Compact List */

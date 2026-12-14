@@ -5,7 +5,7 @@ export type AbsensiStatus = "hadir" | "izin" | "sakit" | "alpha";
 export type AbsensiTidakHadirStatus = "izin" | "sakit" | "alpha";
 export type PanitiaStatus = "belum" | "hadir" | "izin" | "sakit" | "alpha";
 export type QrTarget = "rutin" | "kegiatan" | "panitia";
-export type QrMetode = "scan_sesi" | "scan_kartu" | "manual";
+export type QrMetode = "scan_sesi" | "scan_kartu" | "manual" | "link_publik";
 
 export interface AbsensiRow {
   id: number;
@@ -79,9 +79,11 @@ export interface QrDraftItem {
   nama: string;
   kelas: string;
   tahun: number | null;
+  angkatan_label?: string;
   status: AbsensiStatus;
   alasan: string;
   metode: QrMetode;
+  user_id?: number | null;
   panitia_id: number | null;
   scanned_at: string;
 }
@@ -111,6 +113,9 @@ export interface QrSesiItem {
   ringkasan: QrRingkasan;
   pengunggah: string;
   created_at: string;
+  allow_publik?: boolean;
+  kode_publik?: string | null;
+  pin_publik?: string | null;
   jumlah: number;
   jumlah_hadir: number;
   panitia_total: number;
@@ -130,7 +135,90 @@ export interface QrSesiBuatResult {
   status: string;
   sesi_id?: number;
   publish_at?: string;
+  allow_publik?: boolean;
+  kode_publik?: string | null;
+  pin_publik?: string | null;
   server_now?: string;
+}
+
+export interface QrPublikAturResult {
+  status: string;
+  allow_publik?: boolean;
+  kode_publik?: string | null;
+  pin_publik?: string | null;
+}
+
+export interface QrPublikAngkatanItem {
+  id: number;
+  nama: string;
+  tahun: number | null;
+}
+
+export interface QrPublikRosterItem {
+  panitia_id: number | null;
+  nama: string;
+  kelas: string;
+  jabatan: string;
+  tahun: number | null;
+  angkatan_id: number | null;
+  angkatan_nama: string;
+  sudah_absen: boolean;
+}
+
+export interface QrPublikMyDraft {
+  nama: string;
+  kelas: string;
+  tahun: number | null;
+  angkatan_label: string;
+  status: AbsensiStatus;
+  alasan: string;
+  scanned_at: string;
+}
+
+export interface QrPublikMe {
+  id: number;
+  nama: string;
+  jabatan: string;
+  kelas: string;
+  angkatan_id: number | null;
+  angkatan_nama: string;
+  tahun: number | null;
+}
+
+export interface QrPublikInfoResult {
+  status: string;
+  closed_reason?: string;
+  server_now?: string;
+  sesi?: {
+    id: number;
+    kode_publik: string;
+    target: QrTarget;
+    angkatan_id?: number;
+    kegiatan: string;
+    nama_acara: string;
+    tanggal: string;
+    publish_at?: string;
+    published_at?: string | null;
+    butuh_pin?: boolean;
+    jumlah: number;
+    jumlah_hadir: number;
+  };
+  angkatan?: QrPublikAngkatanItem[];
+  roster?: QrPublikRosterItem[];
+  me?: QrPublikMe | null;
+  my_draft?: QrPublikMyDraft | null;
+}
+
+export interface QrPublikSubmitResult {
+  status: string;
+  nama?: string;
+  kelas?: string;
+  tahun?: number | null;
+  angkatan_label?: string;
+  status_absen?: AbsensiStatus;
+  alasan?: string;
+  scanned_at?: string;
+  kegiatan?: string;
 }
 
 export interface QrSesiTokenResult {
@@ -347,7 +435,10 @@ export function pesanQr(
     ERR_NO_TANGGAL: "Tanggal kegiatan wajib diisi.",
     ERR_NO_ACARA: "Pilih acara kepanitiaan dulu sebelum membuat sesi QR.",
     ERR_ACARA_NOT_FOUND: "Acara panitia tidak ditemukan.",
-    ERR_NO_NAMA: "Nama akun tidak terbaca.",
+    ERR_NO_NAMA: "Nama lengkap wajib diisi (minimal 2 huruf).",
+    ERR_NOT_FOUND: "Link absensi tidak ditemukan atau kodenya salah.",
+    ERR_NOT_PUBLIC: "Sesi ini tidak membuka mode absen publik/Meet.",
+    ERR_PIN_SALAH: "PIN rapat tidak cocok — cek PIN terbaru di layar Meet.",
     ERR_BELUM_MIGRASI:
       "Migrasi SQL Absen QR v2 belum dijalankan di Supabase.",
   };
@@ -857,6 +948,8 @@ export async function qrAbsenSesiBuat(params: {
   tahunRoster?: number | null;
   acaraId?: number | null;
   angkatanId?: number | null;
+  allowPublik?: boolean;
+  pinPublik?: string | null;
 }): Promise<QrSesiBuatResult> {
   const { data, error } = await supabase.rpc("qr_absen_sesi_buat", {
     p_user_id: params.userId,
@@ -869,9 +962,78 @@ export async function qrAbsenSesiBuat(params: {
       params.tahunRoster != null ? Number(params.tahunRoster) : null,
     p_acara_id: params.acaraId ? Number(params.acaraId) : null,
     p_angkatan_id: params.angkatanId ?? null,
+    p_allow_publik: Boolean(params.allowPublik),
+    p_pin_publik: params.allowPublik ? (params.pinPublik || "").trim() || null : null,
   });
   if (error) throw error;
   return (data || { status: "ERR_UNKNOWN" }) as QrSesiBuatResult;
+}
+
+export async function qrAbsenSesiPublikAtur(params: {
+  userId: number;
+  sesiId: number;
+  allowPublik: boolean;
+  pinPublik?: string | null;
+}): Promise<QrPublikAturResult> {
+  const { data, error } = await supabase.rpc("qr_absen_sesi_publik_atur", {
+    p_user_id: params.userId,
+    p_sesi_id: Number(params.sesiId),
+    p_allow_publik: Boolean(params.allowPublik),
+    p_pin_publik: params.allowPublik ? (params.pinPublik || "").trim() || null : null,
+  });
+  if (error) throw error;
+  return (data || { status: "ERR_UNKNOWN" }) as QrPublikAturResult;
+}
+
+export async function qrAbsenPublikInfo(
+  kode: string,
+  deviceId = "",
+): Promise<QrPublikInfoResult> {
+  const { data, error } = await supabase.rpc("qr_absen_publik_info", {
+    p_kode: (kode || "").trim(),
+    p_device_id: (deviceId || "").trim(),
+  });
+  if (error) throw error;
+  return (data || { status: "ERR_UNKNOWN" }) as QrPublikInfoResult;
+}
+
+export async function qrAbsenPublikSubmit(params: {
+  kode: string;
+  nama: string;
+  kelas?: string;
+  tahun?: number | null;
+  angkatanLabel?: string;
+  status?: "hadir" | "izin";
+  alasan?: string;
+  pin?: string;
+  deviceId?: string;
+  panitiaId?: number | null;
+}): Promise<QrPublikSubmitResult> {
+  const { data, error } = await supabase.rpc("qr_absen_publik_submit", {
+    p_kode: params.kode.trim(),
+    p_nama: params.nama.trim(),
+    p_kelas: (params.kelas || "").trim(),
+    p_tahun: params.tahun != null ? Number(params.tahun) : null,
+    p_angkatan_label: (params.angkatanLabel || "").trim(),
+    p_status: params.status || "hadir",
+    p_alasan: (params.alasan || "").trim(),
+    p_pin: (params.pin || "").trim(),
+    p_device_id: (params.deviceId || "").trim(),
+    p_panitia_id: params.panitiaId ? Number(params.panitiaId) : null,
+  });
+  if (error) throw error;
+  return (data || { status: "ERR_UNKNOWN" }) as QrPublikSubmitResult;
+}
+
+export function buildAbsenPublikUrl(kode: string): string {
+  const clean = encodeURIComponent(kode.trim().toUpperCase());
+  const origin =
+    typeof window !== "undefined" &&
+    window.location.origin &&
+    !/localhost|127\.0\.0\.1/i.test(window.location.origin)
+      ? window.location.origin
+      : "https://app.osistarpanone.my.id";
+  return `${origin}/absen/${clean}`;
 }
 
 export async function qrAbsenSesiUbah(params: {

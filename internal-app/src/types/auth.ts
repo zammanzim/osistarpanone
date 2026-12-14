@@ -59,8 +59,10 @@ export interface SimulasiState {
   target?: SimulasiTargetUser | null;
 }
 
-/** Aturan hak bawaan jabatan (mirror exact dari tabel public.jabatan_akses + akses_saya). */
-const JABATAN_AKSES_MAP: Record<string, readonly string[]> = {
+export type JabatanAksesMap = Record<string, readonly string[]>;
+
+/** Fallback aturan hak bawaan jabatan (mirror public.jabatan_akses). */
+export const DEFAULT_JABATAN_AKSES_MAP: JabatanAksesMap = {
   bendahara: ["keuangan", "tabungan", "uang-kas"],
   "ketua osis": ["kalender"],
   "wakil ketua osis": ["kalender"],
@@ -84,22 +86,44 @@ const JABATAN_AKSES_MAP: Record<string, readonly string[]> = {
   ],
 };
 
-export function resolveEffectiveHalaman(
-  explicitHalaman: readonly string[],
-  jabatan?: string | null,
-): string[] {
-  const norm = String(jabatan || "")
+export function normJabatanKey(jabatan?: string | null): string {
+  return String(jabatan || "")
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ");
+}
+
+/**
+ * Daftar hak bawaan otomatis dari kolom jabatan & sekbid
+ * (mirror exact akses_saya & osis_hak_jabatan di Postgres).
+ */
+export function getJabatanAkses(
+  jabatan?: string | null,
+  sekbidNama?: string | null,
+  rules: JabatanAksesMap = DEFAULT_JABATAN_AKSES_MAP,
+): string[] {
+  const norm = normJabatanKey(jabatan);
+  const sekbidNorm = normJabatanKey(sekbidNama);
+  if (!norm && !sekbidNorm) return [];
+  const set = new Set<string>();
+  const add = (list?: readonly string[]) => {
+    if (!list) return;
+    for (const h of list) set.add(h);
+  };
+  if (norm) add(rules[norm]);
+  if (sekbidNorm && sekbidNorm !== norm) add(rules[sekbidNorm]);
+  if (norm.includes("sekbid")) add(rules.sekbid);
+  return Array.from(set).sort();
+}
+
+export function resolveEffectiveHalaman(
+  explicitHalaman: readonly string[],
+  jabatan?: string | null,
+  sekbidNama?: string | null,
+  rules: JabatanAksesMap = DEFAULT_JABATAN_AKSES_MAP,
+): string[] {
   const set = new Set<string>(explicitHalaman);
-  const byExact = JABATAN_AKSES_MAP[norm];
-  if (byExact) {
-    for (const h of byExact) set.add(h);
-  }
-  if (norm.includes("sekbid")) {
-    for (const h of JABATAN_AKSES_MAP.sekbid) set.add(h);
-  }
+  for (const h of getJabatanAkses(jabatan, sekbidNama, rules)) set.add(h);
   return Array.from(set).sort();
 }
 

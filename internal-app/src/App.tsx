@@ -25,6 +25,11 @@ const LazyLoginPage = React.lazy(() =>
 const LazyMigrasiPage = React.lazy(() =>
   import("@/pages/MigrasiPage").then((m) => ({ default: m.MigrasiPage })),
 );
+const LazyAbsenPublikPage = React.lazy(() =>
+  import("@/pages/AbsenPublikPage").then((m) => ({
+    default: m.AbsenPublikPage,
+  })),
+);
 
 const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   anggota: <LazyPages.AnggotaPage />,
@@ -85,6 +90,14 @@ export function App() {
                     element={
                       <React.Suspense fallback={<ShellBootSkeleton />}>
                         <LazyMigrasiPage />
+                      </React.Suspense>
+                    }
+                  />
+                  <Route
+                    path="/absen/:kode"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyAbsenPublikPage />
                       </React.Suspense>
                     }
                   />

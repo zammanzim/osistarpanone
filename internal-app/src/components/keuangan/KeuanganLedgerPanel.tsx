@@ -2,7 +2,6 @@ import * as React from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  CalendarDays,
   Coins,
   Copy,
   ExternalLink,
@@ -26,6 +25,7 @@ import {
   copyToClipboard,
 } from "@/components/osis/OsisContextMenu";
 import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import { Button } from "@/components/ui/button";
 import { fmtTanggal, fmtTanggalHari } from "./keuangan-helpers";
@@ -391,20 +391,10 @@ export function KeuanganLedgerPanel({
         <div className="agenda-list-wrap">
           {groupedByDate.map((group) => (
             <div key={group.key || "__nodate__"} className="agenda-hari">
-              <div className="agenda-hari-head">
-                <span className="agenda-hari-date">
-                  <CalendarDays
-                    className="h-4 w-4 text-[var(--yellow)]"
-                    strokeWidth={2.5}
-                  />
-                  <span>{group.label}</span>
-                </span>
-                <div className="agenda-hari-badges">
-                  <span className="agenda-grup-count">
-                    {group.items.length} transaksi
-                  </span>
-                </div>
-              </div>
+              <OsisGroupDivider
+                label={group.label}
+                count={`${group.items.length} transaksi`}
+              />
               <div className="space-y-2.5">
                 {group.items.map(renderTransactionCard)}
               </div>

@@ -3,6 +3,11 @@ import {
   type PermissionDef,
   type SuperAdminUserRow,
 } from "@/api/superadmin";
+import {
+  DEFAULT_JABATAN_AKSES_MAP,
+  getJabatanAkses,
+  type JabatanAksesMap,
+} from "@/types/auth";
 import type { OsisDropdownOption } from "@/components/osis/OsisDropdown";
 
 export const PERM_GROUPS: Array<{
@@ -35,6 +40,21 @@ export const PERM_GROUPS: Array<{
 export const PERM_LABEL_MAP = new Map(
   PERMISSION_DEFS.map((p) => [p.key, p.label]),
 );
+
+/** Gabungan modul manual (osis_akses) + modul otomatis dari jabatan/sekbid yang tampil di daftar akses. */
+export function getEffectiveVisibleHalaman(
+  u: Pick<SuperAdminUserRow, "halaman" | "jabatan" | "sekbid_nama">,
+  jabatanRules: JabatanAksesMap = DEFAULT_JABATAN_AKSES_MAP,
+): { all: string[]; autoSet: Set<string> } {
+  const autoVisible = getJabatanAkses(
+    u.jabatan,
+    u.sekbid_nama,
+    jabatanRules,
+  ).filter((k) => PERM_LABEL_MAP.has(k));
+  const autoSet = new Set(autoVisible);
+  const combined = new Set<string>([...autoVisible, ...u.halaman]);
+  return { all: Array.from(combined), autoSet };
+}
 
 export type RoleFilter = "semua" | "super" | "berakses" | "standar";
 export type StatusFilter = "semua" | "tertaut" | "siap_klaim" | "tanpa_pw";
@@ -119,12 +139,16 @@ export function angkatanRank(label: string): number | null {
   return m ? parseFloat(m[0]) : null;
 }
 
-export function computeUserStats(allUsers: SuperAdminUserRow[]): UserStats {
+export function computeUserStats(
+  allUsers: SuperAdminUserRow[],
+  jabatanRules: JabatanAksesMap = DEFAULT_JABATAN_AKSES_MAP,
+): UserStats {
   const total = allUsers.length;
   const superCount = allUsers.filter((u) => u.is_super).length;
   const linkedCount = allUsers.filter((u) => u.tertaut).length;
   const aksesCount = allUsers.filter(
-    (u) => u.is_super || u.halaman.length > 0,
+    (u) =>
+      u.is_super || getEffectiveVisibleHalaman(u, jabatanRules).all.length > 0,
   ).length;
   return { total, superCount, linkedCount, aksesCount };
 }
@@ -147,6 +171,7 @@ export function computeCountByAngkatan(
 export function filterSuperAdminUsers(
   allUsers: SuperAdminUserRow[],
   { filterAng, filterRole, filterStatus, qNorm }: UserFilterParams,
+  jabatanRules: JabatanAksesMap = DEFAULT_JABATAN_AKSES_MAP,
 ): SuperAdminUserRow[] {
   return allUsers.filter((u) => {
     if (filterAng === "-1" && u.angkatan_id) return false;
@@ -154,13 +179,14 @@ export function filterSuperAdminUsers(
       return false;
     }
     if (filterRole === "super" && !u.is_super) return false;
+    const effectivePerms = getEffectiveVisibleHalaman(u, jabatanRules).all;
     if (
       filterRole === "berakses" &&
-      !(u.is_super || u.halaman.length > 0)
+      !(u.is_super || effectivePerms.length > 0)
     ) {
       return false;
     }
-    if (filterRole === "standar" && (u.is_super || u.halaman.length > 0)) {
+    if (filterRole === "standar" && (u.is_super || effectivePerms.length > 0)) {
       return false;
     }
     if (filterStatus === "tertaut" && !u.tertaut) return false;
@@ -171,7 +197,7 @@ export function filterSuperAdminUsers(
       return false;
     }
     if (!qNorm) return true;
-    const permLabels = u.halaman
+    const permLabels = effectivePerms
       .map((k) => PERM_LABEL_MAP.get(k) || k)
       .join(" ");
     return [

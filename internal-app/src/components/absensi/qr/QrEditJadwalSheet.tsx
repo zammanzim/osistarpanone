@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Clock, Loader2, Save } from "lucide-react";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -28,6 +29,12 @@ export function QrEditJadwalSheet({
   onApplyPreset,
   onSimpanJadwal,
 }: QrEditJadwalSheetProps) {
+  const [activePreset, setActivePreset] = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (open) setActivePreset(null);
+  }, [open]);
+
   return (
     <OsisSheet
       open={open}
@@ -77,10 +84,13 @@ export function QrEditJadwalSheet({
               <Button
                 key={m}
                 type="button"
-                variant="outline"
+                variant={activePreset === m ? "yellow" : "outline"}
                 size="sm"
                 className="h-7 px-2.5 text-xs"
-                onClick={() => onApplyPreset(m)}
+                onClick={() => {
+                  setActivePreset(m);
+                  onApplyPreset(m);
+                }}
               >
                 +{m} mnt
               </Button>
@@ -89,7 +99,10 @@ export function QrEditJadwalSheet({
           <OsisDatePicker
             type="datetime-local"
             value={editPublish}
-            onChange={onEditPublishChange}
+            onChange={(v) => {
+              setActivePreset(null);
+              onEditPublishChange(v);
+            }}
           />
         </div>
 
