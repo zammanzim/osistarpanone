@@ -17,7 +17,9 @@ import {
   type NotulensiStatus,
 } from "@/api/notulensi";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
@@ -31,10 +33,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   blankTl,
   createEmptyForm,
-  readDraft,
   STATUS_OPTIONS,
   todayYmd,
-  writeDraft,
   type NotulensiStats,
   type PendingFileItem,
   type PendingTaskEntry,
@@ -77,7 +77,92 @@ export function NotulensiPage() {
   >([]);
   const [pendingFiles, setPendingFiles] = React.useState<PendingFileItem[]>([]);
   const [dragOver, setDragOver] = React.useState(false);
-  const [draftRestored, setDraftRestored] = React.useState(false);
+
+  const notulensiFiles = React.useMemo(
+    () => pendingFiles.map((p) => p.file),
+    [pendingFiles],
+  );
+  const notulensiDraftData = React.useMemo(
+    () => ({ form, removedLampiranPaths }),
+    [form, removedLampiranPaths],
+  );
+  const notulensiDraft = useFormDraft<{
+    form: NotulensiFormPayload;
+    removedLampiranPaths: string[];
+  }>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "notulensi",
+          editingItem ? `edit:${editingItem.id}` : "create",
+        )
+      : null,
+    active: sheetOpen,
+    data: notulensiDraftData,
+    files: notulensiFiles,
+    isDirty: (d, fs) => {
+      if (fs.length > 0 || d.removedLampiranPaths.length > 0) return true;
+      if (editingItem) {
+        return (
+          d.form.judul !== editingItem.judul ||
+          d.form.tanggal !== (editingItem.tanggal || todayYmd()) ||
+          d.form.waktu_mulai !== editingItem.waktu_mulai ||
+          d.form.waktu_selesai !== editingItem.waktu_selesai ||
+          d.form.lokasi !== editingItem.lokasi ||
+          d.form.divisi !== editingItem.divisi ||
+          d.form.pimpinan !== editingItem.pimpinan ||
+          d.form.notulis !== editingItem.notulis ||
+          d.form.peserta !== editingItem.peserta ||
+          d.form.agenda_topik !== editingItem.agenda_topik ||
+          d.form.isi_pembahasan !== editingItem.isi_pembahasan ||
+          d.form.keputusan !== editingItem.keputusan ||
+          d.form.status !== ((editingItem.status as NotulensiStatus) || "selesai") ||
+          JSON.stringify(d.form.tindak_lanjut) !==
+            JSON.stringify(
+              editingItem.tindak_lanjut.length > 0
+                ? editingItem.tindak_lanjut
+                : [blankTl()],
+            )
+        );
+      }
+      return Boolean(
+        d.form.judul.trim() ||
+          d.form.lokasi.trim() ||
+          d.form.pimpinan.trim() ||
+          d.form.peserta.trim() ||
+          d.form.agenda_topik.trim() ||
+          d.form.isi_pembahasan.trim() ||
+          d.form.keputusan.trim() ||
+          d.form.tindak_lanjut.some((t) => t.tugas.trim() || t.pic.trim()),
+      );
+    },
+    onRestoreData: (saved) => {
+      if (saved?.form) setForm(saved.form);
+      if (
+        editingItem &&
+        Array.isArray(saved?.removedLampiranPaths) &&
+        saved.removedLampiranPaths.length > 0
+      ) {
+        setRemovedLampiranPaths(saved.removedLampiranPaths);
+        const remSet = new Set(saved.removedLampiranPaths);
+        setExistingLampiran(
+          editingItem.lampiran
+            .filter((l) => !remSet.has(l.path))
+            .map((l) => ({ ...l })),
+        );
+      }
+    },
+    onRestoreFiles: (savedFiles) => {
+      const restored = savedFiles.map((f) => ({
+        file: f,
+        previewUrl: URL.createObjectURL(f),
+      }));
+      setPendingFiles((prev) => {
+        prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+        return restored;
+      });
+    },
+  });
 
   // Confirm hapus & state toggle TL
   const [deleteTarget, setDeleteTarget] = React.useState<NotulensiRow | null>(
@@ -122,22 +207,6 @@ export function NotulensiPage() {
       }
     };
   }, []);
-
-  // Auto-save draft saat form tambah terbuka
-  React.useEffect(() => {
-    if (!sheetOpen || editingItem) return;
-    const t = window.setTimeout(() => {
-      const hasVal = Boolean(
-        form.judul.trim() ||
-          form.agenda_topik.trim() ||
-          form.isi_pembahasan.trim() ||
-          form.keputusan.trim() ||
-          form.peserta.trim(),
-      );
-      if (hasVal) writeDraft(form);
-    }, 350);
-    return () => window.clearTimeout(t);
-  }, [sheetOpen, editingItem, form]);
 
   // Opsi Divisi (BPH + Umum + daftar Sekbid + nilai unik yg sudah ada di data)
   const divisiOptions = React.useMemo(() => {
@@ -248,14 +317,7 @@ export function NotulensiPage() {
     setEditingItem(null);
     setExistingLampiran([]);
     setRemovedLampiranPaths([]);
-    const savedDraft = readDraft();
-    if (savedDraft) {
-      setForm(savedDraft);
-      setDraftRestored(true);
-    } else {
-      setForm(createEmptyForm(user?.nama || ""));
-      setDraftRestored(false);
-    }
+    setForm(createEmptyForm(user?.nama || ""));
     setSheetOpen(true);
   }
 
@@ -267,7 +329,6 @@ export function NotulensiPage() {
     }
     clearPendingFiles();
     setEditingItem(item);
-    setDraftRestored(false);
     setExistingLampiran(item.lampiran.map((l) => ({ ...l })));
     setRemovedLampiranPaths([]);
     setForm({
@@ -300,10 +361,35 @@ export function NotulensiPage() {
   }
 
   function handleClearDraft() {
-    writeDraft(null);
-    setForm(createEmptyForm(user?.nama || ""));
-    setDraftRestored(false);
-    toast.info("Draft dibersihkan.");
+    notulensiDraft.clearDraft();
+    clearPendingFiles();
+    setRemovedLampiranPaths([]);
+    if (editingItem) {
+      setExistingLampiran(editingItem.lampiran.map((l) => ({ ...l })));
+      setForm({
+        judul: editingItem.judul,
+        tanggal: editingItem.tanggal || todayYmd(),
+        waktu_mulai: editingItem.waktu_mulai,
+        waktu_selesai: editingItem.waktu_selesai,
+        lokasi: editingItem.lokasi,
+        divisi: editingItem.divisi,
+        pimpinan: editingItem.pimpinan,
+        notulis: editingItem.notulis,
+        peserta: editingItem.peserta,
+        agenda_topik: editingItem.agenda_topik,
+        isi_pembahasan: editingItem.isi_pembahasan,
+        keputusan: editingItem.keputusan,
+        tindak_lanjut:
+          editingItem.tindak_lanjut.length > 0
+            ? editingItem.tindak_lanjut.map((t) => ({ ...t }))
+            : [blankTl()],
+        status: (editingItem.status as NotulensiStatus) || "selesai",
+      });
+    } else {
+      setExistingLampiran([]);
+      setForm(createEmptyForm(user?.nama || ""));
+    }
+    toast.info("Draft notulensi dibuang.");
   }
 
   function handleAddFiles(fileList: FileList | null) {
@@ -374,8 +460,8 @@ export function NotulensiPage() {
         form.judul.trim(),
         user,
       );
+      notulensiDraft.clearDraft();
       if (res.mode === "create") {
-        writeDraft(null);
         toast.success("Notulensi terbit! Link siap dibagikan.");
         setSearchParams({ id: String(res.id) });
       } else {
@@ -629,7 +715,9 @@ export function NotulensiPage() {
         pendingFiles={pendingFiles}
         dragOver={dragOver}
         setDragOver={setDragOver}
-        draftRestored={draftRestored}
+        draftRestored={notulensiDraft.restored}
+        draftSavedAt={notulensiDraft.savedAt}
+        draftFileCount={notulensiDraft.restoredFileCount}
         isSaving={saveMutation.isPending}
         onClose={closeSheet}
         onSubmit={handleSaveSubmit}

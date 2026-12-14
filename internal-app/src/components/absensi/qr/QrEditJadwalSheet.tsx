@@ -16,6 +16,7 @@ export interface QrEditJadwalSheetProps {
   onEditAutoAlphaChange: (checked: boolean) => void;
   onApplyPreset: (minutes: number) => void;
   onSimpanJadwal: () => Promise<void>;
+  draftBanner?: React.ReactNode;
 }
 
 export function QrEditJadwalSheet({
@@ -28,6 +29,7 @@ export function QrEditJadwalSheet({
   onEditAutoAlphaChange,
   onApplyPreset,
   onSimpanJadwal,
+  draftBanner,
 }: QrEditJadwalSheetProps) {
   const [activePreset, setActivePreset] = React.useState<number | null>(null);
 
@@ -77,6 +79,7 @@ export function QrEditJadwalSheet({
       }
     >
       <div className="osis-fstack">
+        {draftBanner}
         <div className="osis-fsec">
           <Label>Waktu Publish Baru</Label>
           <div className="flex flex-wrap gap-1.5">

@@ -65,6 +65,7 @@ export interface PanitiaAcaraSheetProps {
   onPilihSemuaTersedia: () => void;
   onAddPanitia: (nama: string, tahun: number | null, sie?: string) => void;
   onAddCustomNames: () => void;
+  draftBanner?: React.ReactNode;
 }
 
 export function PanitiaAcaraSheet({
@@ -100,6 +101,7 @@ export function PanitiaAcaraSheet({
   onPilihSemuaTersedia,
   onAddPanitia,
   onAddCustomNames,
+  draftBanner,
 }: PanitiaAcaraSheetProps) {
   return (
     <OsisSheet
@@ -127,6 +129,7 @@ export function PanitiaAcaraSheet({
         </>
       }
     >
+      {draftBanner && <div className="mb-3">{draftBanner}</div>}
       <form id="ap-acara-form" onSubmit={onSubmit} className="osis-fcols">
         {/* Left Column: Detail Acara + Roster Picker */}
         <div className="osis-fstack">

@@ -6,6 +6,7 @@ import { PreferencesProvider } from "@/contexts/PreferencesContext";
 import { SidebarConfigProvider } from "@/contexts/SidebarConfigContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { SIDEBAR_MODULES } from "@/lib/menu";
+import { purgeExpiredFormDrafts } from "@/lib/form-draft";
 import {
   attachQueryCachePersistence,
   hydrateQueryCache,
@@ -16,6 +17,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { OsisContextMenu } from "@/components/osis/OsisContextMenu";
 import { RequireAuth, RequireSuper } from "@/components/auth/RequireAuth";
 import { AppShell } from "@/components/layout/AppShell";
+import { PwaUpdateNotice } from "@/components/layout/PwaUpdateNotice";
 import { ShellBootSkeleton } from "@/components/osis/OsisSkeleton";
 import { ModulePlaceholderPage } from "@/pages/ModulePlaceholderPage";
 
@@ -66,6 +68,13 @@ const queryClient = new QueryClient({
 // Hydrate SWR localStorage cache sebelum render pertama (0ms instant data)
 hydrateQueryCache(queryClient);
 attachQueryCachePersistence(queryClient);
+
+// Bersihkan draft form kedaluwarsa (>24 jam) saat idle setelah boot
+if (typeof window !== "undefined") {
+  window.setTimeout(() => {
+    purgeExpiredFormDrafts();
+  }, 1500);
+}
 
 export function App() {
   return (
@@ -146,6 +155,7 @@ export function App() {
                 <OsisContextMenu />
               </BrowserRouter>
               <Toaster />
+              <PwaUpdateNotice />
             </TooltipProvider>
           </PreferencesProvider>
           </SidebarConfigProvider>

@@ -11,6 +11,7 @@ import { formatRupiahInput } from "@/api/keuangan";
 import type { TabunganRow } from "@/api/tabungan";
 import { normNama } from "@/api/uang-kas";
 import { cn, formatRupiah } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,9 @@ export interface TabunganFormSheetProps {
   isSaving: boolean;
   onClose: () => void;
   onSubmit: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  onDiscardDraft?: () => void;
 }
 
 export function TabunganFormSheet({
@@ -55,6 +59,9 @@ export function TabunganFormSheet({
   isSaving,
   onClose,
   onSubmit,
+  draftRestored = false,
+  draftSavedAt = null,
+  onDiscardDraft,
 }: TabunganFormSheetProps) {
   return (
     <OsisSheet
@@ -103,6 +110,13 @@ export function TabunganFormSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            onDiscard={onDiscardDraft}
+          />
+        )}
         {/* Jenis Toggle */}
         <div className="grid grid-cols-2 gap-2">
           <button

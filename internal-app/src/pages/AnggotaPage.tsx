@@ -26,7 +26,10 @@ import {
   type AnggotaRow,
 } from "@/api/anggota";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { cn, initialsName } from "@/lib/utils";
 import {
   OsisDetailHero,
@@ -262,6 +265,50 @@ export function AnggotaPage() {
     return angkatanAktif;
   }
 
+  const anggotaDraft = useFormDraft({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "anggota",
+          editingItem ? `edit:${editingItem.id}` : `create:${activeTahun}`,
+        )
+      : null,
+    active: formOpen,
+    data: formState,
+    isDirty: (d) => {
+      if (editingItem) {
+        return (
+          d.nama !== (editingItem.nama || "") ||
+          d.kelas !== (editingItem.kelas || "") ||
+          d.jabatan !== (editingItem.jabatan || "") ||
+          d.username !== (editingItem.username || "")
+        );
+      }
+      return Boolean(
+        d.nama.trim() ||
+          d.kelas.trim() ||
+          d.jabatan.trim() ||
+          d.username.trim(),
+      );
+    },
+    onRestoreData: (saved) => setFormState(saved),
+  });
+
+  function discardAnggotaDraft() {
+    anggotaDraft.clearDraft();
+    if (editingItem) {
+      setFormState({
+        nama: editingItem.nama || "",
+        kelas: editingItem.kelas || "",
+        jabatan: editingItem.jabatan || "",
+        username: editingItem.username || "",
+      });
+    } else {
+      setFormState({ nama: "", kelas: "", jabatan: "", username: "" });
+    }
+    toast.info("Draft anggota dibuang.");
+  }
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sesi tidak valid.");
@@ -292,6 +339,7 @@ export function AnggotaPage() {
       toast.success(
         editingItem ? "Anggota diperbarui!" : "Anggota ditambahkan!",
       );
+      anggotaDraft.clearDraft();
       setFormOpen(false);
       setEditingItem(null);
     },
@@ -1086,6 +1134,11 @@ export function AnggotaPage() {
           }}
           className="space-y-4"
         >
+          <FormDraftBanner
+            visible={anggotaDraft.restored}
+            savedAt={anggotaDraft.savedAt}
+            onDiscard={discardAnggotaDraft}
+          />
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="ang-nama">Nama Lengkap *</Label>

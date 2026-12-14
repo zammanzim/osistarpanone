@@ -77,8 +77,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 
 function parseTarget(raw: string | null): QrTarget {
   if (raw === "kegiatan" || raw === "panitia" || raw === "rutin") return raw;
@@ -520,6 +523,155 @@ export function AbsensiQrPage() {
     setEditJadwalOpen(true);
   }
 
+  const createQrDraftKey = React.useMemo(
+    () => makeDraftKey(user?.id, "absensi-qr-create", "create"),
+    [user?.id],
+  );
+
+  const createQrDraftData = React.useMemo(
+    () => ({
+      formTarget,
+      selectedAcaraId,
+      formTanggal,
+      formKegiatan,
+      formTahun,
+      formTahunTouched,
+      formPublish,
+      formPreset,
+      formAutoAlpha,
+      formAllowPublik,
+      formUsePin,
+      formPinPublik,
+    }),
+    [
+      formTarget,
+      selectedAcaraId,
+      formTanggal,
+      formKegiatan,
+      formTahun,
+      formTahunTouched,
+      formPublish,
+      formPreset,
+      formAutoAlpha,
+      formAllowPublik,
+      formUsePin,
+      formPinPublik,
+    ],
+  );
+
+  const {
+    restored: createQrDraftRestored,
+    savedAt: createQrDraftSavedAt,
+    clearDraft: clearCreateQrDraft,
+  } = useFormDraft({
+    draftKey: createQrDraftKey,
+    active: createOpen,
+    data: createQrDraftData,
+    isDirty: (d) =>
+      Boolean(
+        d.formKegiatan.trim() ||
+          d.formAutoAlpha ||
+          d.formAllowPublik ||
+          d.formUsePin ||
+          d.formPinPublik.trim() ||
+          d.formTarget !== initTarget ||
+          d.formTanggal !== (initTglParam || hariIniIso()),
+      ),
+    onRestoreData: (saved) => {
+      if (
+        saved.formTarget === "rutin" ||
+        saved.formTarget === "kegiatan" ||
+        saved.formTarget === "panitia"
+      ) {
+        setFormTarget(saved.formTarget);
+      }
+      if (
+        saved.selectedAcaraId === null ||
+        typeof saved.selectedAcaraId === "number"
+      ) {
+        setSelectedAcaraId(saved.selectedAcaraId);
+      }
+      if (typeof saved.formTanggal === "string")
+        setFormTanggal(saved.formTanggal);
+      if (typeof saved.formKegiatan === "string")
+        setFormKegiatan(saved.formKegiatan);
+      if (typeof saved.formTahun === "string") setFormTahun(saved.formTahun);
+      if (typeof saved.formTahunTouched === "boolean")
+        setFormTahunTouched(saved.formTahunTouched);
+      if (typeof saved.formPublish === "string")
+        setFormPublish(saved.formPublish);
+      if (saved.formPreset === null || typeof saved.formPreset === "number")
+        setFormPreset(saved.formPreset);
+      if (typeof saved.formAutoAlpha === "boolean")
+        setFormAutoAlpha(saved.formAutoAlpha);
+      if (typeof saved.formAllowPublik === "boolean")
+        setFormAllowPublik(saved.formAllowPublik);
+      if (typeof saved.formUsePin === "boolean")
+        setFormUsePin(saved.formUsePin);
+      if (typeof saved.formPinPublik === "string")
+        setFormPinPublik(saved.formPinPublik);
+    },
+  });
+
+  function handleDiscardCreateQrDraft() {
+    clearCreateQrDraft();
+    setFormTarget(initTarget);
+    setSelectedAcaraId(initAcaraParam > 0 ? initAcaraParam : null);
+    setFormTanggal(initTglParam || hariIniIso());
+    setFormKegiatan(initKegParam);
+    setFormTahun(defaultTahun != null ? String(defaultTahun) : "__all__");
+    setFormTahunTouched(false);
+    setFormPublish(
+      toLocalDateTimeVal(
+        new Date(Date.now() + clockOffsetRef.current + 30 * 60_000),
+      ),
+    );
+    setFormPreset(30);
+    setFormAutoAlpha(false);
+    setFormAllowPublik(false);
+    setFormUsePin(false);
+    setFormPinPublik("");
+    toast.info("Draft sesi QR dibuang.");
+  }
+
+  const editJadwalDraftKey = React.useMemo(
+    () =>
+      sesiAktif
+        ? makeDraftKey(user?.id, "absensi-qr-jadwal", `sesi:${sesiAktif.id}`)
+        : null,
+    [user?.id, sesiAktif],
+  );
+
+  const editJadwalDraftData = React.useMemo(
+    () => ({ editPublish, editAutoAlpha }),
+    [editPublish, editAutoAlpha],
+  );
+
+  const {
+    restored: editJadwalDraftRestored,
+    savedAt: editJadwalDraftSavedAt,
+    clearDraft: clearEditJadwalDraft,
+  } = useFormDraft({
+    draftKey: editJadwalDraftKey,
+    active: editJadwalOpen && Boolean(sesiAktif),
+    data: editJadwalDraftData,
+    onRestoreData: (saved) => {
+      if (typeof saved.editPublish === "string")
+        setEditPublish(saved.editPublish);
+      if (typeof saved.editAutoAlpha === "boolean")
+        setEditAutoAlpha(saved.editAutoAlpha);
+    },
+  });
+
+  function handleDiscardEditJadwalDraft() {
+    clearEditJadwalDraft();
+    if (sesiAktif) {
+      setEditPublish(toLocalDateTimeVal(new Date(sesiAktif.publish_at)));
+      setEditAutoAlpha(sesiAktif.auto_alpha);
+    }
+    toast.info("Draft jadwal QR dibuang.");
+  }
+
   function applyPreset(minutes: number, isEdit: boolean) {
     const val = toLocalDateTimeVal(
       new Date(Date.now() + clockOffsetRef.current + minutes * 60_000),
@@ -605,6 +757,7 @@ export function AbsensiQrPage() {
         `${formTarget}: ${formKegiatan || acaraInfo?.nama_acara || formTanggal}`,
         user,
       );
+      clearCreateQrDraft();
       resetSesiQr();
       const newId = Number(r.sesi_id);
       setCreateOpen(false);
@@ -686,6 +839,7 @@ export function AbsensiQrPage() {
         return;
       }
       toast.success("Jadwal publish diperbarui.");
+      clearEditJadwalDraft();
       setEditJadwalOpen(false);
       await refetchOverview();
     } catch (err) {
@@ -1417,6 +1571,13 @@ export function AbsensiQrPage() {
         onFormPinPublikChange={setFormPinPublik}
         onRandomPin={() => setFormPinPublik(generateRandomPin(4))}
         onSubmit={handleBuatSesi}
+        draftBanner={
+          <FormDraftBanner
+            visible={createQrDraftRestored}
+            savedAt={createQrDraftSavedAt}
+            onDiscard={handleDiscardCreateQrDraft}
+          />
+        }
       />
 
       {/* OsisSheet: Atur Jadwal & Auto-Alpha */}
@@ -1430,6 +1591,13 @@ export function AbsensiQrPage() {
         onEditAutoAlphaChange={setEditAutoAlpha}
         onApplyPreset={(minutes) => applyPreset(minutes, true)}
         onSimpanJadwal={handleSimpanJadwal}
+        draftBanner={
+          <FormDraftBanner
+            visible={editJadwalDraftRestored}
+            savedAt={editJadwalDraftSavedAt}
+            onDiscard={handleDiscardEditJadwalDraft}
+          />
+        }
       />
 
       {/* Confirm Publish */}

@@ -31,7 +31,10 @@ import {
   type InformasiRow,
 } from "@/api/informasi";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisGroupDivider, OsisHero, OsisPanel } from "@/components/osis/OsisKit";
 import { bindContextMenu } from "@/components/osis/OsisContextMenu";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
@@ -388,6 +391,65 @@ export function InformasiPage() {
     null,
   );
 
+  const informasiDraft = useFormDraft<InformasiFormPayload>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "informasi",
+          editingItem ? `edit:${editingItem.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: form,
+    isDirty: (d) => {
+      if (editingItem) {
+        return (
+          d.judul !== (editingItem.judul || "") ||
+          d.subjudul !== (editingItem.subjudul || "") ||
+          d.kepada !== (editingItem.kepada || "") ||
+          d.pembuka !== (editingItem.pembuka || "") ||
+          d.tanggal !== (editingItem.tanggal || "") ||
+          d.jam !== (editingItem.jam || "") ||
+          d.tempat !== (editingItem.tempat || "") ||
+          d.bawaan !== (editingItem.bawaan || "") ||
+          d.penutup !== (editingItem.penutup || "")
+        );
+      }
+      return Boolean(
+        d.judul.trim() ||
+          d.subjudul.trim() ||
+          d.kepada.trim() ||
+          d.pembuka.trim() ||
+          d.tanggal.trim() ||
+          d.jam.trim() ||
+          d.tempat.trim() ||
+          d.bawaan.trim() ||
+          d.penutup.trim(),
+      );
+    },
+    onRestoreData: (saved) => setForm(saved),
+  });
+
+  function discardInformasiDraft() {
+    informasiDraft.clearDraft();
+    if (editingItem) {
+      setForm({
+        judul: editingItem.judul || "",
+        subjudul: editingItem.subjudul || "",
+        kepada: editingItem.kepada || "",
+        pembuka: editingItem.pembuka || "",
+        tanggal: editingItem.tanggal || "",
+        jam: editingItem.jam || "",
+        tempat: editingItem.tempat || "",
+        bawaan: editingItem.bawaan || "",
+        penutup: editingItem.penutup || "",
+      });
+    } else {
+      setForm(EMPTY_FORM);
+    }
+    toast.info("Draft informasi dibuang.");
+  }
+
   const listQuery = useQuery({
     queryKey: ["informasi", "list", angkatanAktif],
     queryFn: () => fetchInformasiList(angkatanAktif),
@@ -441,6 +503,7 @@ export function InformasiPage() {
           ? "Informasi terbit! Link siap dibagikan."
           : "Informasi diperbarui!",
       );
+      informasiDraft.clearDraft();
       setFormOpen(false);
       setEditingItem(null);
       if (isNew && id > 0) {
@@ -993,6 +1056,11 @@ export function InformasiPage() {
           }}
           className="space-y-5"
         >
+          <FormDraftBanner
+            visible={informasiDraft.restored}
+            savedAt={informasiDraft.savedAt}
+            onDiscard={discardInformasiDraft}
+          />
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="space-y-3 lg:col-span-6">
               <div className="space-y-1.5">

@@ -55,7 +55,10 @@ import {
   type RosterCandidate,
 } from "@/components/absensi/panitia/panitia-helpers";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import {
   OsisGoPill,
   OsisHero,
@@ -470,6 +473,7 @@ export function AbsensiPanitiaPage() {
         };
       });
       toast.success("Status & keterangan disimpan.");
+      clearAlasanDraft();
       setAlasanTarget(null);
     } catch (err) {
       toast.error("Gagal simpan: " + pesanDbPanitia(err));
@@ -531,6 +535,140 @@ export function AbsensiPanitiaPage() {
       })),
     );
     setFormOpen(true);
+  }
+
+  const acaraDraftKey = React.useMemo(
+    () =>
+      makeDraftKey(
+        user?.id,
+        "absensi-panitia-acara",
+        formEditId ? `edit:${formEditId}` : "create",
+      ),
+    [user?.id, formEditId],
+  );
+
+  const acaraDraftData = React.useMemo(
+    () => ({
+      formNama,
+      formTanggal,
+      formLokasi,
+      formCatatan,
+      formTahunFokus,
+      formDipilih,
+    }),
+    [
+      formNama,
+      formTanggal,
+      formLokasi,
+      formCatatan,
+      formTahunFokus,
+      formDipilih,
+    ],
+  );
+
+  const {
+    restored: acaraDraftRestored,
+    savedAt: acaraDraftSavedAt,
+    clearDraft: clearAcaraDraft,
+  } = useFormDraft({
+    draftKey: acaraDraftKey,
+    active: formOpen,
+    data: acaraDraftData,
+    isDirty: (d) =>
+      Boolean(
+        formEditId ||
+          d.formNama.trim() ||
+          d.formLokasi.trim() ||
+          d.formCatatan.trim() ||
+          d.formDipilih.length > 0,
+      ),
+    onRestoreData: (saved) => {
+      if (typeof saved.formNama === "string") setFormNama(saved.formNama);
+      if (typeof saved.formTanggal === "string")
+        setFormTanggal(saved.formTanggal);
+      if (typeof saved.formLokasi === "string") setFormLokasi(saved.formLokasi);
+      if (typeof saved.formCatatan === "string")
+        setFormCatatan(saved.formCatatan);
+      if (typeof saved.formTahunFokus === "number")
+        setFormTahunFokus(saved.formTahunFokus);
+      if (Array.isArray(saved.formDipilih)) setFormDipilih(saved.formDipilih);
+    },
+  });
+
+  function handleDiscardAcaraDraft() {
+    clearAcaraDraft();
+    const editingAcara = formEditId
+      ? acaraList.find((a) => a.id === formEditId)
+      : null;
+    if (editingAcara) {
+      setFormNama(editingAcara.nama_acara || "");
+      setFormTanggal(editingAcara.tanggal || hariIniIso());
+      setFormLokasi(editingAcara.lokasi || "");
+      setFormCatatan(editingAcara.catatan || "");
+      setFormTahunFokus(0);
+      setFormSearch("");
+      setFormSalinId("");
+      setFormDipilih(
+        panitiaByAcara(editingAcara.id).map((p) => ({
+          nama: p.nama,
+          tahun: p.tahun,
+          sie: p.sie || "",
+        })),
+      );
+    } else {
+      setFormNama("");
+      setFormTanggal(filterTanggal || hariIniIso());
+      setFormLokasi("");
+      setFormCatatan("");
+      setFormTahunFokus(0);
+      setFormSearch("");
+      setFormSalinId("");
+      setFormDipilih([]);
+    }
+    toast.info("Draft acara panitia dibuang.");
+  }
+
+  const alasanDraftKey = React.useMemo(
+    () =>
+      alasanTarget
+        ? makeDraftKey(
+            user?.id,
+            "absensi-panitia-alasan",
+            `panitia:${alasanTarget.id}`,
+          )
+        : null,
+    [user?.id, alasanTarget],
+  );
+
+  const alasanDraftData = React.useMemo(
+    () => ({ alasanStatus, alasanInput }),
+    [alasanStatus, alasanInput],
+  );
+
+  const {
+    restored: alasanDraftRestored,
+    savedAt: alasanDraftSavedAt,
+    clearDraft: clearAlasanDraft,
+  } = useFormDraft({
+    draftKey: alasanDraftKey,
+    active: Boolean(alasanTarget),
+    data: alasanDraftData,
+    onRestoreData: (saved) => {
+      if (saved.alasanStatus) setAlasanStatus(saved.alasanStatus);
+      if (typeof saved.alasanInput === "string")
+        setAlasanInput(saved.alasanInput);
+    },
+  });
+
+  function handleDiscardAlasanDraft() {
+    clearAlasanDraft();
+    if (alasanTarget) {
+      setAlasanStatus(
+        alasanTarget.status === "belum" ? "izin" : alasanTarget.status,
+      );
+      setAlasanInput(alasanTarget.alasan || "");
+    }
+    toast.info("Draft keterangan panitia dibuang.");
   }
 
   const formTersedia = React.useMemo(() => {
@@ -715,6 +853,7 @@ export function AbsensiPanitiaPage() {
           user,
         );
       }
+      clearAcaraDraft();
       setFormOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: acaraQueryKey }),
@@ -1152,6 +1291,13 @@ export function AbsensiPanitiaPage() {
         onPilihSemuaTersedia={pilihSemuaFormTersedia}
         onAddPanitia={addPanitiaToForm}
         onAddCustomNames={addCustomNamesToForm}
+        draftBanner={
+          <FormDraftBanner
+            visible={acaraDraftRestored}
+            savedAt={acaraDraftSavedAt}
+            onDiscard={handleDiscardAcaraDraft}
+          />
+        }
       />
 
       <PanitiaAlasanSheet
@@ -1163,6 +1309,13 @@ export function AbsensiPanitiaPage() {
         saving={savingAlasan}
         onClose={() => setAlasanTarget(null)}
         onSubmit={(e) => void handleSaveAlasan(e)}
+        draftBanner={
+          <FormDraftBanner
+            visible={alasanDraftRestored}
+            savedAt={alasanDraftSavedAt}
+            onDiscard={handleDiscardAlasanDraft}
+          />
+        }
       />
 
       <ConfirmDialog

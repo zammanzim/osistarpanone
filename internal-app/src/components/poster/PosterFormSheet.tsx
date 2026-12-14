@@ -3,6 +3,7 @@ import { Loader2, Newspaper, Upload } from "lucide-react";
 import type { PosterRow } from "@/api/poster";
 import { getFoto } from "@/lib/r2";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,10 @@ export interface PosterFormSheetProps {
   onSubmit: () => void;
   onPickFile: (file: File | null | undefined) => void;
   onClearPickedFile: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  draftFileCount?: number;
+  onDiscardDraft?: () => void;
 }
 
 export function PosterFormSheet({
@@ -39,6 +44,10 @@ export function PosterFormSheet({
   onSubmit,
   onPickFile,
   onClearPickedFile,
+  draftRestored = false,
+  draftSavedAt = null,
+  draftFileCount = 0,
+  onDiscardDraft,
 }: PosterFormSheetProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
@@ -79,6 +88,15 @@ export function PosterFormSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            fileCount={draftFileCount}
+            onDiscard={onDiscardDraft}
+          />
+        )}
+
         {/* Single Image Dropzone */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">

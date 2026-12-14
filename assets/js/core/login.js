@@ -231,22 +231,22 @@ const Login = {
             });
             if (eLink) {
                 console.error(eLink);
-                try { await supa.auth.signOut(); } catch {}
+                try { await supa.auth.signOut({ scope: "local" }); } catch {}
                 return Login.tampilError("Gagal mengaktifkan akun. Hubungi admin.");
             }
             if (hasil === "ERR_SUDAH") {
                 // Baris milik akun auth lain — kemungkinan password Auth beda.
-                try { await supa.auth.signOut(); } catch {}
+                try { await supa.auth.signOut({ scope: "local" }); } catch {}
                 return Login.tampilError("Password salah, coba lagi!");
             }
             if (hasil !== "OK") {
-                try { await supa.auth.signOut(); } catch {}
+                try { await supa.auth.signOut({ scope: "local" }); } catch {}
                 return Login.tampilError("Password salah, coba lagi!");
             }
             await Login.lanjutMasukOsis(row.id);
         } catch (err) {
             console.error(err);
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Gagal masuk. Cek koneksi.");
         }
     },
@@ -279,14 +279,14 @@ const Login = {
                 // ERR_SUDAH = baris ini milik akun Auth lain: user masuk pakai
                 // password akun yatim/duplikat. Jangan diam — kasih tahu jelas.
                 if (hasil === "ERR_SUDAH") {
-                    try { await supa.auth.signOut(); } catch {}
+                    try { await supa.auth.signOut({ scope: "local" }); } catch {}
                     return Login.tampilError("Kamu masuk pakai akun duplikat. Pakai password aslimu, atau hubungi admin.");
                 }
             } catch (err) {
                 console.warn("heal tautan OSIS gagal:", err);
             }
         }
-        try { await supa.auth.signOut(); } catch {}
+        try { await supa.auth.signOut({ scope: "local" }); } catch {}
         return Login.tampilError("Akun login belum tertaut ke data OSIS. Hubungi admin untuk reset.");
     },
 
@@ -331,11 +331,11 @@ const Login = {
                     console.error(err);
                 }
             }
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Akun login belum tertaut. Coba daftar ulang atau hubungi admin.");
         } catch (err) {
             console.error(err);
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Gagal masuk. Cek koneksi.");
         }
     },
@@ -402,7 +402,7 @@ const Login = {
                     // Kalau password cocok berarti ini percobaan dobel -> heal + masuk.
                     const s2 = await supa.auth.signInWithPassword({ email, password: pw });
                     if (s2.error || !s2.data.session) {
-                        try { await supa.auth.signOut(); } catch {}
+                        try { await supa.auth.signOut({ scope: "local" }); } catch {}
                         return Login.tampilError("Username sudah terdaftar. Masuk aja di form atas.");
                     }
                     sesi = s2.data.session;
@@ -422,7 +422,7 @@ const Login = {
             } catch (err) {
                 console.error(err);
                 // Auth sudah jadi: suruh masuk (login bakal self-heal link).
-                try { await supa.auth.signOut(); } catch {}
+                try { await supa.auth.signOut({ scope: "local" }); } catch {}
                 Login.pilih("");
                 return Login.tampilError("Akun dibuat! Sekarang masuk pakai username + password barumu.");
             }
@@ -437,7 +437,7 @@ const Login = {
     async lanjutMasukOsis(osisId) {
         const fresh = await getOsisUserById(osisId);
         if (!fresh) {
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Akun tidak terdaftar sebagai OSIS.");
         }
         OsisAuth.loginOsis(fresh);
@@ -456,11 +456,11 @@ const Login = {
             fresh = await getBiasaUserById(biasaId);
         } catch (err) {
             console.error(err);
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Gagal masuk. Cek koneksi.");
         }
         if (!fresh) {
-            try { await supa.auth.signOut(); } catch {}
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             return Login.tampilError("Akun tidak ditemukan.");
         }
         OsisAuth.loginBiasa(fresh);

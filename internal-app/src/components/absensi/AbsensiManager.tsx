@@ -61,8 +61,11 @@ import type {
   SettingDraft,
 } from "@/components/absensi/manager/absensi-manager-helpers";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import {
   OsisGoPill,
   OsisHero,
@@ -581,6 +584,100 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
     setFormOpen(true);
   }
 
+  const absensiDraftKey = React.useMemo(
+    () =>
+      makeDraftKey(
+        user?.id,
+        `absensi-${mode}`,
+        `${formMode}:${editTanggal || "create"}`,
+      ),
+    [user?.id, mode, formMode, editTanggal],
+  );
+
+  const absensiDraftData = React.useMemo(
+    () => ({
+      formTanggal,
+      formKegiatan,
+      formRows,
+      tanggalDimuat,
+    }),
+    [formTanggal, formKegiatan, formRows, tanggalDimuat],
+  );
+
+  const {
+    restored: absensiDraftRestored,
+    savedAt: absensiDraftSavedAt,
+    clearDraft: clearAbsensiDraft,
+  } = useFormDraft({
+    draftKey: absensiDraftKey,
+    active: formOpen,
+    data: absensiDraftData,
+    isDirty: (d) =>
+      formMode !== "create" ||
+      Boolean(
+        d.formKegiatan.trim() ||
+          d.formRows.length > 0 ||
+          (d.formTanggal && d.formTanggal !== (filterTanggal || hariIniIso())),
+      ),
+    onRestoreData: (saved) => {
+      if (typeof saved.formTanggal === "string") {
+        setFormTanggal(saved.formTanggal);
+      }
+      if (typeof saved.formKegiatan === "string") {
+        setFormKegiatan(saved.formKegiatan);
+      }
+      if (formMode !== "kegiatan" && Array.isArray(saved.formRows)) {
+        setFormRows(saved.formRows);
+      }
+      if (
+        formMode === "create" &&
+        (saved.tanggalDimuat === null || typeof saved.tanggalDimuat === "string")
+      ) {
+        setTanggalDimuat(saved.tanggalDimuat);
+      }
+    },
+  });
+
+  function handleDiscardAbsensiDraft() {
+    clearAbsensiDraft();
+    if (formMode === "kegiatan" && editTanggal) {
+      setFormTanggal(editTanggal);
+      setFormKegiatan(findKegiatanForDate(editTanggal));
+    } else if (formMode === "pengurus" && editTanggal) {
+      const rows = cacheAktif
+        .filter(
+          (r) =>
+            String(r.tanggal) === editTanggal &&
+            r.status !== "hadir" &&
+            cocokFokus(r.nama),
+        )
+        .slice()
+        .sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+      setFormTanggal(editTanggal);
+      setFormKegiatan(findKegiatanForDate(editTanggal));
+      setFormSearch("");
+      setFormRows(
+        rows.map((r) => ({
+          key: `existing-${r.id}`,
+          id: r.id,
+          nama: r.nama,
+          status: (r.status === "izin" ||
+          r.status === "sakit" ||
+          r.status === "alpha"
+            ? r.status
+            : "izin") as AbsensiTidakHadirStatus,
+          alasan: r.alasan || "",
+        })),
+      );
+    } else {
+      const tDef = filterTanggal || hariIniIso();
+      setFormTanggal(tDef);
+      setFormSearch("");
+      preloadTanggalIntoForm(tDef);
+    }
+    toast.info("Draft absensi dibuang.");
+  }
+
   const formPickerData = React.useMemo(() => {
     const dipilihSet = new Set(formRows.map((r) => normText(r.nama)));
     const basis = editTanggal || tanggalDimuat;
@@ -746,6 +843,7 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         `${formTanggal} (${formRows.length} orang)`,
         user,
       );
+      clearAbsensiDraft();
       setConfirmKosongkan(false);
       setFormOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["absensi", mode] });
@@ -824,6 +922,7 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         `Edit kegiatan ${formTanggal}${kegiatanClean ? ` · ${kegiatanClean}` : ""}`,
         user,
       );
+      clearAbsensiDraft();
       setFormOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["absensi", mode] });
     } catch (err) {
@@ -1656,6 +1755,13 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         setFormRows={setFormRows}
         onAddPerson={addFormPerson}
         onSave={handleClickSaveForm}
+        draftBanner={
+          <FormDraftBanner
+            visible={absensiDraftRestored}
+            savedAt={absensiDraftSavedAt}
+            onDiscard={handleDiscardAbsensiDraft}
+          />
+        }
       />
 
       <AbsensiLangsungSheet

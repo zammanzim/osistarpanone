@@ -2,6 +2,7 @@ import type * as React from "react";
 import { Calendar, CalendarRange, Loader2 } from "lucide-react";
 import { PROGRAM_STATUS_OPTIONS, type SekbidRow } from "@/api/program";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,9 @@ export interface ProgramFormSheetProps {
   setForm: React.Dispatch<React.SetStateAction<ProgramFormState>>;
   onClose: () => void;
   onSubmit: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  onDiscardDraft?: () => void;
 }
 
 export function ProgramFormSheet({
@@ -51,6 +55,9 @@ export function ProgramFormSheet({
   setForm,
   onClose,
   onSubmit,
+  draftRestored = false,
+  draftSavedAt = null,
+  onDiscardDraft,
 }: ProgramFormSheetProps) {
   return (
     <OsisSheet
@@ -85,6 +92,13 @@ export function ProgramFormSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            onDiscard={onDiscardDraft}
+          />
+        )}
         {/* Sekbid */}
         <div className="space-y-1.5">
           <Label>Sekbid *</Label>

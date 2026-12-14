@@ -12,6 +12,7 @@ import type { AgendaFoto } from "@/api/agenda";
 import type { SekbidRow } from "@/api/kalender";
 import { getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -37,6 +38,10 @@ export interface AgendaFormSheetProps {
   onAddFiles: (files: FileList | null) => void;
   onRemoveExistingFoto: (idx: number, path: string) => void;
   onRemovePendingFile: (idx: number, previewUrl: string) => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  draftFileCount?: number;
+  onDiscardDraft?: () => void;
 }
 
 export function AgendaFormSheet({
@@ -55,6 +60,10 @@ export function AgendaFormSheet({
   onAddFiles,
   onRemoveExistingFoto,
   onRemovePendingFile,
+  draftRestored = false,
+  draftSavedAt = null,
+  draftFileCount = 0,
+  onDiscardDraft,
 }: AgendaFormSheetProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
@@ -98,6 +107,15 @@ export function AgendaFormSheet({
         </>
       }
     >
+      {onDiscardDraft && (
+        <FormDraftBanner
+          visible={draftRestored}
+          savedAt={draftSavedAt}
+          fileCount={draftFileCount}
+          onDiscard={onDiscardDraft}
+          className="mb-4"
+        />
+      )}
       <div className="osis-fcols">
         {/* Kolom Kiri: Detail Agenda (Utama) */}
         <div className="osis-fsec">

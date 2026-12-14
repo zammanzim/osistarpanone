@@ -49,7 +49,10 @@ import {
 } from "@/api/profil";
 import { useAuth } from "@/contexts/AuthContext";
 import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import {
   getInstalledApkVersionCode,
   hasApkUpdateAvailable,
@@ -282,6 +285,49 @@ export function ProfilPage() {
     return null;
   }, [pwBaru, pwKonfirm]);
 
+  const profilFiles = React.useMemo(
+    () => (pendingFile ? [pendingFile] : []),
+    [pendingFile],
+  );
+  const profilDraftData = React.useMemo(
+    () => ({ nama, bio, fotoDihapus }),
+    [nama, bio, fotoDihapus],
+  );
+  const profilDraft = useFormDraft<{
+    nama: string;
+    bio: string;
+    fotoDihapus: boolean;
+  }>({
+    draftKey:
+      user && !isSimulasi ? makeDraftKey(user.id, "profil", "edit") : null,
+    active: editSheetOpen && !isSimulasi,
+    data: profilDraftData,
+    files: profilFiles,
+    isDirty: (d, fs) => {
+      if (fs.length > 0 || d.fotoDihapus) return true;
+      return (
+        d.nama !== (user?.nama || "") || d.bio !== (user?.bio || "")
+      );
+    },
+    onRestoreData: (saved) => {
+      if (typeof saved?.nama === "string") setNama(saved.nama);
+      if (typeof saved?.bio === "string") setBio(saved.bio);
+      if (typeof saved?.fotoDihapus === "boolean") {
+        setFotoDihapus(saved.fotoDihapus);
+      }
+    },
+    onRestoreFiles: (savedFiles) => {
+      if (savedFiles[0]) {
+        setPendingFile(savedFiles[0]);
+        setPendingUrl((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(savedFiles[0]);
+        });
+        setFotoDihapus(false);
+      }
+    },
+  });
+
   if (!user) return null;
 
   const fotoTersimpan = user.foto || "";
@@ -377,6 +423,7 @@ export function ProfilPage() {
       setPendingUrl(null);
       setPendingFile(null);
       setFotoDihapus(false);
+      profilDraft.clearDraft();
       await refreshAuth();
       void aktivitasCatat("update_profil", "Profil Saya", nama.trim(), user);
       toast.success("Profil berhasil diperbarui!");
@@ -1523,6 +1570,22 @@ export function ProfilPage() {
           onSubmit={handleSaveProfil}
           className="space-y-5"
         >
+          <FormDraftBanner
+            visible={profilDraft.restored}
+            savedAt={profilDraft.savedAt}
+            fileCount={profilDraft.restoredFileCount}
+            onDiscard={() => {
+              profilDraft.clearDraft();
+              setNama(user.nama || "");
+              setBio(user.bio || "");
+              setFotoDihapus(false);
+              if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+              setPendingUrl(null);
+              setPendingFile(null);
+              toast.info("Draft profil dibuang.");
+            }}
+          />
+
           {isSimulasi && (
             <div className="flex items-center gap-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)] px-3 py-2 text-xs font-bold text-[var(--tone-amber-fg)]">
               <AlertCircle className="h-4 w-4 shrink-0" />

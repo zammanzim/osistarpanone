@@ -2625,7 +2625,7 @@ const PengaturanApp = {
       if (!(await this.tanya("Konfirmasi terakhir: Kamu harus login ulang sesudahnya. Lanjutkan?"))) return;
       try { localStorage.clear(); } catch {}
       try { if (window.indexedDB && indexedDB.deleteDatabase) indexedDB.deleteDatabase("osis_outbox"); } catch {}
-      try { if (typeof supa !== "undefined" && supa.auth) await supa.auth.signOut(); } catch {}
+      try { if (typeof supa !== "undefined" && supa.auth) await supa.auth.signOut({ scope: "local" }); } catch {}
       location.reload();
     });
 

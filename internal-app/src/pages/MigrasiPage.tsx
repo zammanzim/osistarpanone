@@ -76,7 +76,7 @@ async function runSessionHandoff(payload: MigrasiHandoffPayload) {
 
   const osisRow = await getOsisUserByAuthId(authUid);
   if (!osisRow) {
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     return {
       ok: false,
       isNonOsis: true,

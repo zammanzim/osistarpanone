@@ -34,7 +34,9 @@ import {
   type UangKasSetoranRow,
 } from "@/api/uang-kas";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { formatRupiah } from "@/lib/utils";
 import {
   OsisHero,
@@ -527,6 +529,56 @@ export function UangKasPage() {
     },
   });
 
+  const setorDraft = useFormDraft({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "uang-kas-setor",
+          editingSetoran ? `edit:${editingSetoran.id}` : "create",
+        )
+      : null,
+    active: setorOpen,
+    data: setorForm,
+    isDirty: (d) => {
+      if (editingSetoran) {
+        return (
+          d.nama !== (editingSetoran.nama || "") ||
+          d.tanggal !==
+            (editingSetoran.tanggal
+              ? editingSetoran.tanggal.slice(0, 10)
+              : hariIniYmd()) ||
+          d.nominalRaw !== formatRupiahInput(editingSetoran.nominal) ||
+          d.catatan !== (editingSetoran.catatan || "")
+        );
+      }
+      return Boolean(d.nama.trim() || d.nominalRaw.trim() || d.catatan.trim());
+    },
+    onRestoreData: (saved) => setSetorForm(saved),
+  });
+
+  function discardSetorDraft() {
+    setorDraft.clearDraft();
+    if (editingSetoran) {
+      setSetorForm({
+        nama: editingSetoran.nama || "",
+        tanggal: editingSetoran.tanggal
+          ? editingSetoran.tanggal.slice(0, 10)
+          : hariIniYmd(),
+        nominalRaw: formatRupiahInput(editingSetoran.nominal),
+        catatan: editingSetoran.catatan || "",
+      });
+    } else {
+      setSetorNamaLocked(false);
+      setSetorForm({
+        nama: "",
+        tanggal: hariIniYmd(),
+        nominalRaw: "",
+        catatan: "",
+      });
+    }
+    toast.info("Draft setoran dibuang.");
+  }
+
   const saveSetorMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sesi tidak valid.");
@@ -575,6 +627,7 @@ export function UangKasPage() {
           ? "Setoran diperbarui di Uang Kas & Keuangan!"
           : "Setoran tersimpan — minggu diceklis & masuk Keuangan!",
       );
+      setorDraft.clearDraft();
       setSetorOpen(false);
       setEditingSetoran(null);
     },
@@ -622,6 +675,62 @@ export function UangKasPage() {
     );
     setCustomLiburDate("");
     setSettingOpen(true);
+  }
+
+  const settingDraftData = React.useMemo(
+    () => ({
+      nominalRaw: settingNominalRaw,
+      tarifScope: settingTarifScope,
+      mulai: settingMulai,
+      catatan: settingCatatan,
+      draftLibur,
+    }),
+    [
+      settingNominalRaw,
+      settingTarifScope,
+      settingMulai,
+      settingCatatan,
+      draftLibur,
+    ],
+  );
+  const settingDraft = useFormDraft({
+    draftKey: user
+      ? makeDraftKey(user.id, "uang-kas-setting", `ang:${angkatanAktif || 0}`)
+      : null,
+    active: settingOpen,
+    data: settingDraftData,
+    isDirty: (d) =>
+      d.nominalRaw !== formatRupiahInput(cfg.nominal_mingguan || 2000) ||
+      d.mulai !== cfg.tanggal_mulai ||
+      d.catatan !== (cfg.catatan || "") ||
+      JSON.stringify(d.draftLibur) !==
+        JSON.stringify(
+          (cfg.minggu_libur || []).map((x) => seninDari(x)).filter(Boolean),
+        ),
+    onRestoreData: (saved) => {
+      if (typeof saved?.nominalRaw === "string") {
+        setSettingNominalRaw(saved.nominalRaw);
+      }
+      if (saved?.tarifScope) setSettingTarifScope(saved.tarifScope);
+      if (typeof saved?.mulai === "string" && setoran.length === 0) {
+        setSettingMulai(saved.mulai);
+      }
+      if (typeof saved?.catatan === "string") setSettingCatatan(saved.catatan);
+      if (Array.isArray(saved?.draftLibur)) setDraftLibur(saved.draftLibur);
+    },
+  });
+
+  function discardSettingDraft() {
+    settingDraft.clearDraft();
+    const curTarif = cfg.nominal_mingguan || 2000;
+    setSettingNominalRaw(formatRupiahInput(curTarif));
+    setSettingTarifScope("minggu_ini");
+    setSettingMulai(cfg.tanggal_mulai);
+    setSettingCatatan(cfg.catatan || "");
+    setDraftLibur(
+      (cfg.minggu_libur || []).map((x) => seninDari(x)).filter(Boolean),
+    );
+    toast.info("Draft pengaturan kas dibuang.");
   }
 
   const saveSettingMutation = useMutation({
@@ -689,6 +798,7 @@ export function UangKasPage() {
         user,
       );
       toast.success("Pengaturan uang kas disimpan!");
+      settingDraft.clearDraft();
       setSettingOpen(false);
     },
     onError: (err) => {
@@ -885,6 +995,9 @@ export function UangKasPage() {
           setEditingSetoran(null);
         }}
         onSubmit={() => saveSetorMutation.mutate()}
+        draftRestored={setorDraft.restored}
+        draftSavedAt={setorDraft.savedAt}
+        onDiscardDraft={discardSetorDraft}
       />
 
       {/* Settings Bottom Sheet */}
@@ -908,6 +1021,9 @@ export function UangKasPage() {
         onChangeCustomLiburDate={setCustomLiburDate}
         isSaving={saveSettingMutation.isPending}
         onSubmit={() => saveSettingMutation.mutate()}
+        draftRestored={settingDraft.restored}
+        draftSavedAt={settingDraft.savedAt}
+        onDiscardDraft={discardSettingDraft}
       />
 
       {/* Delete Setoran Confirmation */}

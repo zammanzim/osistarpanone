@@ -9,6 +9,7 @@ import {
   type UangKasSetoranRow,
 } from "@/api/uang-kas";
 import { cn, formatRupiah } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +37,9 @@ export interface UangKasSetorSheetProps {
   isSaving: boolean;
   onClose: () => void;
   onSubmit: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  onDiscardDraft?: () => void;
 }
 
 export function UangKasSetorSheet({
@@ -53,6 +57,9 @@ export function UangKasSetorSheet({
   isSaving,
   onClose,
   onSubmit,
+  draftRestored = false,
+  draftSavedAt = null,
+  onDiscardDraft,
 }: UangKasSetorSheetProps) {
   const baseSetoranForPreview = React.useMemo(() => {
     if (!editingSetoran) return setoran;
@@ -126,6 +133,13 @@ export function UangKasSetorSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            onDiscard={onDiscardDraft}
+          />
+        )}
         {/* Member Picker */}
         <div className="space-y-2">
           <div className="flex items-center justify-between">

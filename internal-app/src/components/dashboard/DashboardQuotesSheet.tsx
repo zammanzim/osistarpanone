@@ -3,9 +3,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, RotateCcw, Save, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { DASH_QUOTES_MAX_CHARS, saveDashboardQuotes } from "@/api/dashboard";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
 import type { OsisUser } from "@/types/auth";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,15 +32,48 @@ export function DashboardQuotesSheet({
     ...activeQuotes,
   ]);
   const [newQuoteInput, setNewQuoteInput] = React.useState("");
-  const prevOpenRef = React.useRef(open);
 
   React.useEffect(() => {
-    if (open && !prevOpenRef.current) {
+    if (!open) {
       setDraftQuotes([...activeQuotes]);
       setNewQuoteInput("");
     }
-    prevOpenRef.current = open;
   }, [open, activeQuotes]);
+
+  const quotesDraftKey = React.useMemo(
+    () => makeDraftKey(user?.id, "dashboard-quotes", "edit"),
+    [user?.id],
+  );
+
+  const quotesDraftData = React.useMemo(
+    () => ({ draftQuotes, newQuoteInput }),
+    [draftQuotes, newQuoteInput],
+  );
+
+  const {
+    restored: quotesDraftRestored,
+    savedAt: quotesDraftSavedAt,
+    clearDraft: clearQuotesDraft,
+  } = useFormDraft({
+    draftKey: quotesDraftKey,
+    active: open,
+    data: quotesDraftData,
+    onRestoreData: (saved) => {
+      if (Array.isArray(saved.draftQuotes)) {
+        setDraftQuotes(saved.draftQuotes);
+      }
+      if (typeof saved.newQuoteInput === "string") {
+        setNewQuoteInput(saved.newQuoteInput);
+      }
+    },
+  });
+
+  function handleDiscardQuotesDraft() {
+    clearQuotesDraft();
+    setDraftQuotes([...activeQuotes]);
+    setNewQuoteInput("");
+    toast.info("Draft quotes dibuang.");
+  }
 
   const saveQuotesMutation = useMutation({
     mutationFn: (quotes: string[]) =>
@@ -50,6 +86,7 @@ export function DashboardQuotesSheet({
         `${saved.length} quotes santai`,
         user,
       );
+      clearQuotesDraft();
       onOpenChange(false);
       toast.success(
         saved.length > 0
@@ -143,6 +180,12 @@ export function DashboardQuotesSheet({
       }
     >
       <div className="space-y-4">
+        <FormDraftBanner
+          visible={quotesDraftRestored}
+          savedAt={quotesDraftSavedAt}
+          onDiscard={handleDiscardQuotesDraft}
+        />
+
         {/* Tambah quote baru */}
         <div className="flex items-center gap-2">
           <Input

@@ -170,7 +170,7 @@ export async function loginOsisWithUsername(
           },
         );
         if (eLink || hasil !== "OK") {
-          await supabase.auth.signOut().catch(() => {});
+          await supabase.auth.signOut({ scope: "local" }).catch(() => {});
           if (hasil === "ERR_SUDAH") {
             throw new Error(
               "Kamu masuk pakai akun duplikat. Pakai password aslimu, atau hubungi admin.",
@@ -181,7 +181,7 @@ export async function loginOsisWithUsername(
           );
         }
       } else {
-        await supabase.auth.signOut().catch(() => {});
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         throw new Error(
           "Akun login belum tertaut ke data OSIS. Hubungi admin untuk reset.",
         );
@@ -233,14 +233,14 @@ export async function loginOsisWithUsername(
       },
     );
     if (eLink || hasil !== "OK") {
-      await supabase.auth.signOut().catch(() => {});
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
       throw new Error("Password salah, coba lagi!");
     }
   }
 
   const fresh = await getOsisUserById(row.id);
   if (!fresh) {
-    await supabase.auth.signOut().catch(() => {});
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     throw new Error("Akun tidak terdaftar sebagai OSIS.");
   }
 

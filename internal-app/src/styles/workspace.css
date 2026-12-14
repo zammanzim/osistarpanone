@@ -45,7 +45,7 @@
     display: none;
   }
   body.osis-split-active .osis-app-main {
-    padding-bottom: 14px !important;
+    padding-bottom: 2px !important;
   }
   .osis-cols {
     display: grid;
@@ -56,7 +56,7 @@
   .osis-cols > .osis-main {
     grid-column: 1;
     grid-row: 1;
-    min-height: min(380px, calc(100dvh - var(--osis-nav-h, 76.4px) - 28px));
+    min-height: min(380px, calc(100dvh - var(--osis-nav-h, 76.4px)));
   }
   .osis-cols > .osis-side {
     grid-column: 2;
@@ -70,14 +70,14 @@
   }
   .osis-cols > .osis-main,
   .osis-cols > .osis-side {
-    max-height: calc(100dvh - var(--osis-nav-h, 76.4px) - 28px);
+    max-height: calc(100dvh - var(--osis-nav-h, 76.4px));
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior-y: contain;
     scrollbar-width: none;
     -ms-overflow-style: none;
-    padding: 4px 7px 88px 4px;
-    margin: -4px -7px 0 -4px;
+    padding: 11px 8px 88px 5px;
+    margin: -11px -8px 0 -5px;
   }
   .osis-cols > .osis-main::-webkit-scrollbar,
   .osis-cols > .osis-side::-webkit-scrollbar {

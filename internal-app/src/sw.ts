@@ -13,8 +13,7 @@ declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
 };
 
-// Auto-update: langsung aktifkan SW baru agar pengguna TWA selalu dapat versi terbaru
-self.skipWaiting();
+// Tunggu persetujuan user (klik tombol Refresh -> kirim SKIP_WAITING) agar tidak auto-reload paksa
 clientsClaim();
 
 cleanupOutdatedCaches();

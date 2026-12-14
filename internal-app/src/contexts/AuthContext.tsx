@@ -9,7 +9,12 @@ import {
 } from "@/lib/auth-api";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { clearQueryCacheStorage } from "@/lib/query-cache";
-import { isNetworkError, supabase } from "@/lib/supabase";
+import {
+  hasStoredSupabaseSession,
+  isDefinitiveAuthError,
+  isNetworkError,
+  supabase,
+} from "@/lib/supabase";
 import {
   resolveEffectiveHalaman,
   type AngkatanItem,
@@ -238,55 +243,115 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [user, akses, angkatanAktif, angkatanList]);
 
-  const syncAuth = React.useCallback(async () => {
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      const session = data.session;
+  const syncInFlightRef = React.useRef<Promise<void> | null>(null);
 
-      if (!session) {
-        if (error && isNetworkError(error)) {
-          return; // Offline: pertahankan cache lokal sementara
+  const syncAuth = React.useCallback((): Promise<void> => {
+    if (syncInFlightRef.current) return syncInFlightRef.current;
+
+    const run = (async () => {
+      try {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          return; // Offline: pertahankan sesi cache lokal
         }
-        clearLocal();
-        return;
+
+        const { data, error } = await supabase.auth.getSession();
+        let session = data.session;
+
+        if (!session) {
+          if (error) {
+            // Hanya buang cache jika server definitif menolak token (bukan kedip 5xx / timeout)
+            if (isDefinitiveAuthError(error)) {
+              clearLocal();
+            }
+            return;
+          }
+          // Jika token masih ada di localStorage, coba refresh sekali sebelum menyimpulkan logout
+          if (hasStoredSupabaseSession()) {
+            const { data: refData, error: refErr } =
+              await supabase.auth.refreshSession();
+            if (refData.session) {
+              session = refData.session;
+            } else {
+              if (refErr && isDefinitiveAuthError(refErr)) {
+                clearLocal();
+              }
+              return;
+            }
+          } else {
+            clearLocal();
+            return;
+          }
+        }
+
+        let row = await getOsisUserByAuthId(session.user.id);
+        if (!row) {
+          // Jangan langsung signOut — RLS osis_users mengembalikan null bila JWT baru saja kedaluwarsa.
+          // Segarkan token dulu lalu cek ulang sekali.
+          const { data: refData, error: refErr } =
+            await supabase.auth.refreshSession();
+          if (refErr) {
+            if (isDefinitiveAuthError(refErr)) {
+              clearLocal();
+            }
+            return;
+          }
+          const freshUid = refData.session?.user?.id || session.user.id;
+          row = await getOsisUserByAuthId(freshUid);
+          if (!row) {
+            // Pastikan sesi di server memang hidup tapi tidak terlink ke osis_users (mis. akun biasa)
+            const { data: userCheck, error: userErr } =
+              await supabase.auth.getUser();
+            if (userErr) {
+              if (isDefinitiveAuthError(userErr)) {
+                clearLocal();
+              }
+              return;
+            }
+            if (userCheck.user) {
+              await supabase.auth
+                .signOut({ scope: "local" })
+                .catch(() => {});
+              clearLocal();
+            }
+            return;
+          }
+        }
+
+        const [freshAkses, freshAngkatan] = await Promise.all([
+          aksesSaya(row.id),
+          getAngkatanList().catch(() => [] as AngkatanItem[]),
+        ]);
+
+        const merged: OsisUser = {
+          ...row,
+          angkatan_id: freshAkses.angkatan_id ?? row.angkatan_id,
+          angkatan: freshAkses.angkatan || row.angkatan,
+          lintas_angkatan: freshAkses.lintas_angkatan,
+        };
+
+        setUserAsli(merged);
+        setAksesAsli(freshAkses);
+        writeJson(localStorage, KEYS.USER, merged);
+        writeJson(localStorage, KEYS.AKSES, freshAkses);
+
+        if (freshAngkatan.length > 0) {
+          setAngkatanList(freshAngkatan);
+          writeJson(localStorage, KEYS.ANGKATAN_LIST, freshAngkatan);
+        }
+      } catch (err) {
+        if (isDefinitiveAuthError(err)) {
+          clearLocal();
+        } else if (!isNetworkError(err)) {
+          console.error("syncAuth gagal:", err);
+        }
+      } finally {
+        setLoading(false);
+        syncInFlightRef.current = null;
       }
+    })();
 
-      const row = await getOsisUserByAuthId(session.user.id);
-      if (!row) {
-        // Session valid tapi bukan akun OSIS (mis. akun biasa) -> tolak di portal internal
-        await supabase.auth.signOut().catch(() => {});
-        clearLocal();
-        return;
-      }
-
-      const [freshAkses, freshAngkatan] = await Promise.all([
-        aksesSaya(row.id),
-        getAngkatanList().catch(() => [] as AngkatanItem[]),
-      ]);
-
-      const merged: OsisUser = {
-        ...row,
-        angkatan_id: freshAkses.angkatan_id ?? row.angkatan_id,
-        angkatan: freshAkses.angkatan || row.angkatan,
-        lintas_angkatan: freshAkses.lintas_angkatan,
-      };
-
-      setUserAsli(merged);
-      setAksesAsli(freshAkses);
-      writeJson(localStorage, KEYS.USER, merged);
-      writeJson(localStorage, KEYS.AKSES, freshAkses);
-
-      if (freshAngkatan.length > 0) {
-        setAngkatanList(freshAngkatan);
-        writeJson(localStorage, KEYS.ANGKATAN_LIST, freshAngkatan);
-      }
-    } catch (err) {
-      if (!isNetworkError(err)) {
-        console.error("syncAuth gagal:", err);
-      }
-    } finally {
-      setLoading(false);
-    }
+    syncInFlightRef.current = run;
+    return run;
   }, [clearLocal]);
 
   React.useEffect(() => {
@@ -301,8 +366,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
+    // Jaga siklus autoRefreshToken di mobile PWA / Android TWA saat keluar-masuk background
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void supabase.auth.startAutoRefresh();
+        if (navigator.onLine) {
+          void syncAuth();
+        }
+      } else {
+        void supabase.auth.stopAutoRefresh();
+      }
+    };
+    const onOnline = () => {
+      void supabase.auth.startAutoRefresh();
+      void syncAuth();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onOnline);
+
     return () => {
       listener.subscription.unsubscribe();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onOnline);
     };
   }, [syncAuth, clearLocal, queryClient]);
 
@@ -348,7 +434,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     clearLocal();
     queryClient.clear();
-    await supabase.auth.signOut().catch(() => {});
+    // scope: "local" agar logout di 1 perangkat tidak ikut mengeluarkan HP / browser lain
+    await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   }, [userAsli, clearLocal, queryClient]);
 
   const setAngkatanAktif = React.useCallback(

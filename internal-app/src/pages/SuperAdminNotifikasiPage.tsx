@@ -23,7 +23,9 @@ import {
   fetchSuperAdminUsers,
 } from "@/api/superadmin";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import {
   disablePushNotifications,
   enablePushNotifications,
@@ -36,6 +38,7 @@ import {
   type PushSubState,
 } from "@/lib/push-api";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
 import {
@@ -170,6 +173,91 @@ export function SuperAdminNotifikasiPage() {
     React.useState<PushSubState>("mati");
   const [devicePushBusy, setDevicePushBusy] = React.useState(false);
 
+  const notifDraftKey = React.useMemo(
+    () => makeDraftKey(user?.id, "superadmin-notifikasi", "compose"),
+    [user?.id],
+  );
+
+  const notifDraftData = React.useMemo(
+    () => ({
+      judul,
+      isi,
+      url,
+      targetMode,
+      selectedSekbidIds,
+      selectedUserIds,
+      targetAngkatanId,
+    }),
+    [
+      judul,
+      isi,
+      url,
+      targetMode,
+      selectedSekbidIds,
+      selectedUserIds,
+      targetAngkatanId,
+    ],
+  );
+
+  const {
+    restored: notifDraftRestored,
+    savedAt: notifDraftSavedAt,
+    clearDraft: clearNotifDraft,
+  } = useFormDraft({
+    draftKey: notifDraftKey,
+    active: Boolean(user?.id),
+    data: notifDraftData,
+    isDirty: (d) =>
+      Boolean(
+        d.judul.trim() ||
+          d.isi.trim() ||
+          (d.url.trim() && d.url.trim() !== "/informasi") ||
+          d.targetMode !== "osis" ||
+          d.selectedSekbidIds.length > 0 ||
+          d.selectedUserIds.length > 0 ||
+          d.targetAngkatanId !== null,
+      ),
+    onRestoreData: (saved) => {
+      if (typeof saved.judul === "string") setJudul(saved.judul);
+      if (typeof saved.isi === "string") setIsi(saved.isi);
+      if (typeof saved.url === "string") setUrl(saved.url);
+      if (
+        saved.targetMode === "semua" ||
+        saved.targetMode === "osis" ||
+        saved.targetMode === "sekbid" ||
+        saved.targetMode === "custom" ||
+        saved.targetMode === "publik"
+      ) {
+        setTargetMode(saved.targetMode);
+      }
+      if (Array.isArray(saved.selectedSekbidIds)) {
+        setSelectedSekbidIds(saved.selectedSekbidIds);
+      }
+      if (Array.isArray(saved.selectedUserIds)) {
+        setSelectedUserIds(saved.selectedUserIds);
+      }
+      if (
+        saved.targetAngkatanId === null ||
+        typeof saved.targetAngkatanId === "number"
+      ) {
+        setTargetAngkatanId(saved.targetAngkatanId);
+      }
+    },
+  });
+
+  function handleDiscardNotifDraft() {
+    clearNotifDraft();
+    setJudul("");
+    setIsi("");
+    setUrl("/informasi");
+    setTargetMode("osis");
+    setSelectedSekbidIds([]);
+    setSelectedUserIds([]);
+    setTargetAngkatanId(null);
+    setResultBanner(null);
+    toast.info("Draft notifikasi dibuang.");
+  }
+
   React.useEffect(() => {
     const id = window.setInterval(() => setClock(getWibClock()), 15_000);
     return () => window.clearInterval(id);
@@ -294,6 +382,7 @@ export function SuperAdminNotifikasiPage() {
         `${judul.trim().slice(0, 60)} [${targetSummaryLabel}]`,
         user,
       );
+      clearNotifDraft();
       setConfirmOpen(false);
       void statusQuery.refetch();
     },
@@ -767,6 +856,12 @@ export function SuperAdminNotifikasiPage() {
             iconTone="red"
             contentClassName="space-y-4"
           >
+            <FormDraftBanner
+              visible={notifDraftRestored}
+              savedAt={notifDraftSavedAt}
+              onDiscard={handleDiscardNotifDraft}
+            />
+
             {/* Judul */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">

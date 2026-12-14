@@ -22,7 +22,9 @@ import { fetchSekbidList, tautkanKalenderAgenda } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePreferences } from "@/contexts/PreferencesContext";
 import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
@@ -310,6 +312,101 @@ export function AgendaPage() {
     setPendingFiles((prev) => prev.filter((_, i) => i !== idx));
   }
 
+  const agendaFiles = React.useMemo(
+    () => pendingFiles.map((p) => p.file),
+    [pendingFiles],
+  );
+  const agendaDraftData = React.useMemo(
+    () => ({ form, removedPaths }),
+    [form, removedPaths],
+  );
+  const agendaDraft = useFormDraft<{
+    form: AgendaFormState;
+    removedPaths: string[];
+  }>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "agenda",
+          editingItem
+            ? `edit:${editingItem.id}`
+            : fromKalenderId
+              ? `kalender:${fromKalenderId}`
+              : "create",
+        )
+      : null,
+    active: formOpen,
+    data: agendaDraftData,
+    files: agendaFiles,
+    isDirty: (d, fs) => {
+      if (fs.length > 0 || d.removedPaths.length > 0) return true;
+      if (editingItem) {
+        return (
+          d.form.sekbid_id !== String(editingItem.sekbid_id) ||
+          d.form.judul !== (editingItem.judul || "") ||
+          d.form.tanggal !== (editingItem.tanggal ? editingItem.tanggal.slice(0, 10) : "") ||
+          d.form.lokasi !== (editingItem.lokasi || "") ||
+          d.form.deskripsi !== (editingItem.deskripsi || "")
+        );
+      }
+      return Boolean(
+        d.form.judul.trim() ||
+          d.form.lokasi.trim() ||
+          d.form.deskripsi.trim(),
+      );
+    },
+    onRestoreData: (saved) => {
+      if (saved?.form) setForm(saved.form);
+      if (editingItem && Array.isArray(saved?.removedPaths) && saved.removedPaths.length > 0) {
+        setRemovedPaths(saved.removedPaths);
+        const remSet = new Set(saved.removedPaths);
+        setExistingFotos(
+          normalizeAgendaFotos(editingItem.fotos).filter((f) => !remSet.has(f.path)),
+        );
+      }
+    },
+    onRestoreFiles: (savedFiles) => {
+      const restored = savedFiles.map((f) => ({
+        file: f,
+        previewUrl: URL.createObjectURL(f),
+      }));
+      setPendingFiles((prev) => {
+        prev.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+        return restored;
+      });
+    },
+  });
+
+  function discardAgendaDraft() {
+    agendaDraft.clearDraft();
+    pendingFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
+    setPendingFiles([]);
+    setRemovedPaths([]);
+    if (editingItem) {
+      setExistingFotos(normalizeAgendaFotos(editingItem.fotos));
+      setForm({
+        sekbid_id: String(editingItem.sekbid_id),
+        judul: editingItem.judul || "",
+        tanggal: editingItem.tanggal ? editingItem.tanggal.slice(0, 10) : "",
+        lokasi: editingItem.lokasi || "",
+        deskripsi: editingItem.deskripsi || "",
+      });
+    } else {
+      const defaultSb = bisaGlobal
+        ? filterSekbid || sekbidSaya || sekbidList[0]?.id || ""
+        : sekbidSaya || "";
+      setExistingFotos([]);
+      setForm({
+        sekbid_id: defaultSb ? String(defaultSb) : "",
+        judul: "",
+        tanggal: localTodayYmd(),
+        lokasi: "",
+        deskripsi: "",
+      });
+    }
+    toast.info("Draft agenda dibuang.");
+  }
+
   function closeForm() {
     pendingFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     setPendingFiles([]);
@@ -467,6 +564,7 @@ export function AgendaPage() {
       toast.success(
         editingItem ? "Agenda diperbarui!" : "Agenda dokumentasi ditambahkan!",
       );
+      agendaDraft.clearDraft();
       closeForm();
     },
     onError: (err) => {
@@ -741,6 +839,10 @@ export function AgendaPage() {
         onAddFiles={addFiles}
         onRemoveExistingFoto={handleRemoveExistingFoto}
         onRemovePendingFile={handleRemovePendingFile}
+        draftRestored={agendaDraft.restored}
+        draftSavedAt={agendaDraft.savedAt}
+        draftFileCount={agendaDraft.restoredFileCount}
+        onDiscardDraft={discardAgendaDraft}
       />
 
       <ConfirmDialog

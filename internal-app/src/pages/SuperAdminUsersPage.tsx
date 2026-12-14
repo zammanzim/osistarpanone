@@ -23,8 +23,11 @@ import {
   type SuperAdminUserRow,
 } from "@/api/superadmin";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { DEFAULT_JABATAN_AKSES_MAP, getJabatanAkses } from "@/types/auth";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisFab } from "@/components/osis/OsisFab";
 import {
@@ -312,6 +315,148 @@ export function SuperAdminUsersPage() {
     setAngSheetOpen(true);
   }
 
+  // Form persistence: UserFormSheet (JANGAN simpan password!)
+  const userDraftKey = React.useMemo(
+    () =>
+      makeDraftKey(
+        user?.id,
+        "superadmin-user",
+        editingUser ? `edit:${editingUser.id}` : "create",
+      ),
+    [user?.id, editingUser],
+  );
+
+  const userDraftData = React.useMemo(
+    () => ({
+      username: userForm.username,
+      nama: userForm.nama,
+      jabatan: userForm.jabatan,
+      angkatan_id: userForm.angkatan_id,
+    }),
+    [userForm.username, userForm.nama, userForm.jabatan, userForm.angkatan_id],
+  );
+
+  const {
+    restored: userDraftRestored,
+    savedAt: userDraftSavedAt,
+    clearDraft: clearUserDraft,
+  } = useFormDraft({
+    draftKey: userDraftKey,
+    active: userSheetOpen,
+    data: userDraftData,
+    isDirty: (d) =>
+      Boolean(
+        editingUser ||
+          d.username.trim() ||
+          d.nama.trim() ||
+          d.jabatan.trim(),
+      ),
+    onRestoreData: (saved) => {
+      setUserForm((prev) => ({
+        ...prev,
+        username: typeof saved.username === "string" ? saved.username : prev.username,
+        nama: typeof saved.nama === "string" ? saved.nama : prev.nama,
+        jabatan: typeof saved.jabatan === "string" ? saved.jabatan : prev.jabatan,
+        angkatan_id:
+          typeof saved.angkatan_id === "string"
+            ? saved.angkatan_id
+            : prev.angkatan_id,
+        password: "",
+      }));
+    },
+  });
+
+  function handleDiscardUserDraft() {
+    clearUserDraft();
+    setShowPw(false);
+    if (editingUser) {
+      let defAng = "-1";
+      if (editingUser.angkatan_id) {
+        defAng = String(editingUser.angkatan_id);
+      } else if (
+        editingUser.angkatan &&
+        editingUser.angkatan.toUpperCase() !== "PEMBINA"
+      ) {
+        const hit = angkatanList.find(
+          (a) =>
+            a.nama.trim().toUpperCase() ===
+            editingUser.angkatan.trim().toUpperCase(),
+        );
+        if (hit) defAng = String(hit.id);
+      }
+      setUserForm({
+        username: editingUser.username || "",
+        nama: editingUser.nama || "",
+        jabatan: editingUser.jabatan || "",
+        angkatan_id: defAng,
+        password: "",
+      });
+    } else {
+      const defaultAng =
+        Number(filterAng) > 0
+          ? filterAng
+          : angkatanAktif
+            ? String(angkatanAktif)
+            : "-1";
+      setUserForm({
+        username: "",
+        nama: "",
+        jabatan: "",
+        angkatan_id: defaultAng,
+        password: "",
+      });
+    }
+    toast.info("Draft form akun dibuang.");
+  }
+
+  // Form persistence: MasterAngkatanSheet
+  const angDraftKey = React.useMemo(
+    () =>
+      makeDraftKey(
+        user?.id,
+        "superadmin-angkatan",
+        editingAng ? `edit:${editingAng.id}` : "create",
+      ),
+    [user?.id, editingAng],
+  );
+
+  const {
+    restored: angDraftRestored,
+    savedAt: angDraftSavedAt,
+    clearDraft: clearAngDraft,
+  } = useFormDraft({
+    draftKey: angDraftKey,
+    active: angSheetOpen,
+    data: angForm,
+    isDirty: (d) =>
+      Boolean(editingAng || d.kode.trim() || d.nama.trim() || d.tahun.trim()),
+    onRestoreData: (saved) => {
+      setAngForm((prev) => ({ ...prev, ...saved }));
+    },
+  });
+
+  function handleDiscardAngDraft() {
+    clearAngDraft();
+    if (editingAng) {
+      setAngForm({
+        kode: editingAng.kode || "",
+        nama: editingAng.nama || "",
+        urutan: String(editingAng.urutan ?? 0),
+        tahun: editingAng.tahun ? String(editingAng.tahun) : "",
+        aktif: editingAng.aktif === false ? "0" : "1",
+      });
+    } else {
+      setAngForm({
+        kode: "",
+        nama: "",
+        urutan: String(angkatanList.length + 1),
+        tahun: "",
+        aktif: "1",
+      });
+    }
+    toast.info("Draft master angkatan dibuang.");
+  }
+
   // Mutations
   const saveUserMut = useMutation({
     mutationFn: async () => {
@@ -373,6 +518,7 @@ export function SuperAdminUsersPage() {
           ? "Data akun diperbarui."
           : "Akun pengurus dibuat! Berikan username & password awal ke ybs.",
       );
+      clearUserDraft();
       setUserSheetOpen(false);
     },
     onError: (err) => {
@@ -460,6 +606,7 @@ export function SuperAdminUsersPage() {
       toast.success(
         editingAng ? "Angkatan diperbarui." : "Master angkatan ditambahkan.",
       );
+      clearAngDraft();
       setAngSheetOpen(false);
     },
     onError: (err) => {
@@ -779,6 +926,13 @@ export function SuperAdminUsersPage() {
         isPending={saveUserMut.isPending}
         onClose={() => setUserSheetOpen(false)}
         onSave={() => saveUserMut.mutate()}
+        draftBanner={
+          <FormDraftBanner
+            visible={userDraftRestored}
+            savedAt={userDraftSavedAt}
+            onDiscard={handleDiscardUserDraft}
+          />
+        }
       />
 
       {/* SHEET 3: TAMBAH / EDIT MASTER ANGKATAN */}
@@ -791,6 +945,13 @@ export function SuperAdminUsersPage() {
         isPending={saveAngMut.isPending}
         onClose={() => setAngSheetOpen(false)}
         onSave={() => saveAngMut.mutate()}
+        draftBanner={
+          <FormDraftBanner
+            visible={angDraftRestored}
+            savedAt={angDraftSavedAt}
+            onDiscard={handleDiscardAngDraft}
+          />
+        }
       />
 
       {/* Confirm Delete User */}

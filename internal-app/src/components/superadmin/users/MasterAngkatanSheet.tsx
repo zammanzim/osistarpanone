@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { GraduationCap, Layers, Loader2, Save } from "lucide-react";
 import type { MasterAngkatanRow, PeriodeOption } from "@/api/superadmin";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
@@ -17,6 +17,7 @@ export interface MasterAngkatanSheetProps {
   isPending: boolean;
   onClose: () => void;
   onSave: () => void;
+  draftBanner?: ReactNode;
 }
 
 export function MasterAngkatanSheet({
@@ -28,6 +29,7 @@ export function MasterAngkatanSheet({
   isPending,
   onClose,
   onSave,
+  draftBanner,
 }: MasterAngkatanSheetProps) {
   return (
     <OsisSheet
@@ -62,6 +64,7 @@ export function MasterAngkatanSheet({
         </>
       }
     >
+      {draftBanner && <div className="mb-3">{draftBanner}</div>}
       <div className="osis-fcols">
         <div className="osis-fsec">
           <div className="osis-fsec-head">

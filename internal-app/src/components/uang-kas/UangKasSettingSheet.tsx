@@ -9,6 +9,7 @@ import {
   type UangKasConfig,
 } from "@/api/uang-kas";
 import { cn, formatRupiah } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,9 @@ export interface UangKasSettingSheetProps {
   onChangeCustomLiburDate: (v: string) => void;
   isSaving: boolean;
   onSubmit: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  onDiscardDraft?: () => void;
 }
 
 export function UangKasSettingSheet({
@@ -59,6 +63,9 @@ export function UangKasSettingSheet({
   onChangeCustomLiburDate,
   isSaving,
   onSubmit,
+  draftRestored = false,
+  draftSavedAt = null,
+  onDiscardDraft,
 }: UangKasSettingSheetProps) {
   const mulaiTerkunci = setoranCount > 0;
 
@@ -122,6 +129,13 @@ export function UangKasSettingSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            onDiscard={onDiscardDraft}
+          />
+        )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="ukCfgNominal">Tarif Mingguan (Rp) *</Label>

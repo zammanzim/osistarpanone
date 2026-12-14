@@ -20,7 +20,9 @@ import {
   type ProgramTipe,
 } from "@/api/program";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import {
   OsisGoPill,
   OsisHero,
@@ -286,6 +288,87 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
     setSortBy(defaultSort);
   }
 
+  const programDraft = useFormDraft<ProgramFormState>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          `program-${tipe}`,
+          editingItem ? `edit:${editingItem.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: form,
+    isDirty: (d) => {
+      if (editingItem) {
+        return (
+          d.sekbid_id !== (editingItem.sekbid_id ? String(editingItem.sekbid_id) : "") ||
+          d.nama !== (editingItem.nama || "") ||
+          d.deskripsi !== (editingItem.deskripsi || "") ||
+          d.pj !== (editingItem.pj || "") ||
+          d.tgl_mulai !== (editingItem.tgl_mulai ? String(editingItem.tgl_mulai).slice(0, 10) : "") ||
+          d.tgl_selesai !== (editingItem.tgl_selesai ? String(editingItem.tgl_selesai).slice(0, 10) : "") ||
+          d.lokasi !== (editingItem.lokasi || "") ||
+          d.target_peserta !== (editingItem.target_peserta || "") ||
+          d.status !== normalizeStatus(editingItem.status) ||
+          d.progress !== clampProg(editingItem.progress) ||
+          d.catatan !== (editingItem.catatan || "")
+        );
+      }
+      return Boolean(
+        d.nama.trim() ||
+          d.deskripsi.trim() ||
+          d.pj.trim() ||
+          d.lokasi.trim() ||
+          d.target_peserta.trim() ||
+          d.catatan.trim() ||
+          d.tgl_selesai ||
+          d.progress > 0,
+      );
+    },
+    onRestoreData: (saved) => setForm(saved),
+  });
+
+  function discardProgramDraft() {
+    programDraft.clearDraft();
+    if (editingItem) {
+      setForm({
+        sekbid_id: editingItem.sekbid_id ? String(editingItem.sekbid_id) : "",
+        nama: editingItem.nama || "",
+        deskripsi: editingItem.deskripsi || "",
+        pj: editingItem.pj || "",
+        tgl_mulai: editingItem.tgl_mulai
+          ? String(editingItem.tgl_mulai).slice(0, 10)
+          : "",
+        tgl_selesai: editingItem.tgl_selesai
+          ? String(editingItem.tgl_selesai).slice(0, 10)
+          : "",
+        lokasi: editingItem.lokasi || "",
+        target_peserta: editingItem.target_peserta || "",
+        status: normalizeStatus(editingItem.status),
+        progress: clampProg(editingItem.progress),
+        catatan: editingItem.catatan || "",
+      });
+    } else {
+      const defaultSb = bisaGlobal
+        ? filterSekbid || sekbidSaya || sekbidList[0]?.id || ""
+        : sekbidSaya || "";
+      setForm({
+        sekbid_id: defaultSb ? String(defaultSb) : "",
+        nama: "",
+        deskripsi: "",
+        pj: "",
+        tgl_mulai: todayYmd(),
+        tgl_selesai: "",
+        lokasi: "",
+        target_peserta: "",
+        status: "rencana",
+        progress: 0,
+        catatan: "",
+      });
+    }
+    toast.info("Draft program dibuang.");
+  }
+
   function closeForm() {
     setEditingItem(null);
     setFormOpen(false);
@@ -412,6 +495,7 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
       toast.success(
         isEdit ? "Program berhasil diperbarui!" : "Program berhasil ditambahkan!",
       );
+      programDraft.clearDraft();
       closeForm();
     },
     onError: (err) => {
@@ -627,6 +711,9 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         setForm={setForm}
         onClose={closeForm}
         onSubmit={() => saveMutation.mutate()}
+        draftRestored={programDraft.restored}
+        draftSavedAt={programDraft.savedAt}
+        onDiscardDraft={discardProgramDraft}
       />
 
       {/* Delete Confirmation */}

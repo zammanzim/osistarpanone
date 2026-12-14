@@ -23,6 +23,7 @@ import type {
 } from "@/api/notulensi";
 import { getFoto, getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
 import { OsisSheet } from "@/components/osis/OsisSheet";
@@ -48,6 +49,8 @@ export interface NotulensiFormSheetProps {
   dragOver: boolean;
   setDragOver: React.Dispatch<React.SetStateAction<boolean>>;
   draftRestored: boolean;
+  draftSavedAt?: number | null;
+  draftFileCount?: number;
   isSaving: boolean;
   onClose: () => void;
   onSubmit: (e?: React.FormEvent) => void;
@@ -68,6 +71,8 @@ export function NotulensiFormSheet({
   dragOver,
   setDragOver,
   draftRestored,
+  draftSavedAt = null,
+  draftFileCount = 0,
   isSaving,
   onClose,
   onSubmit,
@@ -148,18 +153,12 @@ export function NotulensiFormSheet({
       }
     >
       <form onSubmit={onSubmit} className="space-y-5">
-        {draftRestored && !editingItem && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)] px-3.5 py-2 text-xs font-bold text-[var(--tone-amber-fg)]">
-            <span>Draft notulensi sebelumnya dipulihkan otomatis.</span>
-            <button
-              type="button"
-              onClick={onClearDraft}
-              className="font-black underline cursor-pointer"
-            >
-              Mulai Kosong
-            </button>
-          </div>
-        )}
+        <FormDraftBanner
+          visible={draftRestored}
+          savedAt={draftSavedAt}
+          fileCount={draftFileCount}
+          onDiscard={onClearDraft}
+        />
 
         <div className="osis-fcols">
           {/* KOLOM KIRI: Info Rapat + Pimpinan & Peserta + Lampiran Foto */}

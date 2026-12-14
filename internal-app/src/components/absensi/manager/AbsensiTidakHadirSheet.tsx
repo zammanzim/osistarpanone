@@ -54,6 +54,7 @@ export interface AbsensiTidakHadirSheetProps {
   setFormRows: React.Dispatch<React.SetStateAction<DraftTidakHadirRow[]>>;
   onAddPerson: (nama: string) => void;
   onSave: () => void;
+  draftBanner?: React.ReactNode;
 }
 
 export function AbsensiTidakHadirSheet({
@@ -75,6 +76,7 @@ export function AbsensiTidakHadirSheet({
   setFormRows,
   onAddPerson,
   onSave,
+  draftBanner,
 }: AbsensiTidakHadirSheetProps) {
   const isEditKegiatan = formMode === "kegiatan";
   const isEditPengurus = formMode === "pengurus";
@@ -120,6 +122,7 @@ export function AbsensiTidakHadirSheet({
         </>
       }
     >
+      {draftBanner && <div className="mb-3">{draftBanner}</div>}
       {isEditKegiatan ? (
         <div className="space-y-3.5">
           <div className="space-y-1.5">

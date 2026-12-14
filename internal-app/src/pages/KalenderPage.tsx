@@ -16,7 +16,9 @@ import {
   type KalenderRow,
 } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { kirimPushManual } from "@/lib/push-api";
 import { KalenderDetailDialog } from "@/components/kalender/KalenderDetailDialog";
 import { KalenderFormSheet } from "@/components/kalender/KalenderFormSheet";
@@ -362,6 +364,90 @@ export function KalenderPage() {
     [allEntries, detailUid],
   );
 
+  const kalenderDraft = useFormDraft<KalenderFormPayload>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "kalender",
+          editingKal ? `edit:${editingKal.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: form,
+    isDirty: (d) => {
+      if (editingKal) {
+        return (
+          d.judul !== (editingKal.judul || "") ||
+          d.deskripsi !== (editingKal.deskripsi || "") ||
+          d.lokasi !== (editingKal.lokasi || "") ||
+          d.kategori !== (editingKal.kategori || "rapat") ||
+          d.tanggal !== String(editingKal.tanggal || today).slice(0, 10) ||
+          (d.tgl_selesai || null) !==
+            (editingKal.tgl_selesai
+              ? String(editingKal.tgl_selesai).slice(0, 10)
+              : null) ||
+          d.jam_mulai !== (editingKal.jam_mulai || "") ||
+          d.jam_selesai !== (editingKal.jam_selesai || "") ||
+          d.pengingat !== (editingKal.pengingat || "hari_h") ||
+          d.sekbid_id !== editingKal.sekbid_id ||
+          d.program_id !== editingKal.program_id
+        );
+      }
+      return Boolean(
+        d.judul.trim() ||
+          d.deskripsi.trim() ||
+          d.lokasi.trim() ||
+          d.jam_mulai ||
+          d.jam_selesai ||
+          d.tgl_selesai ||
+          d.program_id,
+      );
+    },
+    onRestoreData: (saved) => setForm(saved),
+  });
+
+  function discardKalenderDraft() {
+    kalenderDraft.clearDraft();
+    if (editingKal) {
+      setForm({
+        sekbid_id: editingKal.sekbid_id,
+        program_id: editingKal.program_id,
+        judul: editingKal.judul || "",
+        kategori: editingKal.kategori || "rapat",
+        deskripsi: editingKal.deskripsi || "",
+        tanggal: String(editingKal.tanggal || today).slice(0, 10),
+        tgl_selesai: editingKal.tgl_selesai
+          ? String(editingKal.tgl_selesai).slice(0, 10)
+          : null,
+        jam_mulai: editingKal.jam_mulai || "",
+        jam_selesai: editingKal.jam_selesai || "",
+        lokasi: editingKal.lokasi || "",
+        pengingat: editingKal.pengingat || "hari_h",
+      });
+    } else {
+      const defaultSekbid =
+        !bisaGlobal && sekbidSaya
+          ? sekbidSaya
+          : modeLingkup === "sekbid"
+            ? activeSekbidTarget
+            : null;
+      setForm({
+        sekbid_id: defaultSekbid,
+        program_id: null,
+        judul: "",
+        kategori: "rapat",
+        deskripsi: "",
+        tanggal: tglPilih || today,
+        tgl_selesai: null,
+        jam_mulai: "",
+        jam_selesai: "",
+        lokasi: "",
+        pengingat: "hari_h",
+      });
+    }
+    toast.info("Draft jadwal dibuang.");
+  }
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (!user) throw new Error("Sesi tidak valid.");
@@ -386,6 +472,7 @@ export function KalenderPage() {
       toast.success(
         editingKal ? "Jadwal diperbarui!" : "Jadwal ditambahkan ke kalender!",
       );
+      kalenderDraft.clearDraft();
       setFormOpen(false);
       setEditingKal(null);
     },
@@ -759,6 +846,9 @@ export function KalenderPage() {
         programList={programList}
         isPending={saveMutation.isPending}
         onSubmit={() => saveMutation.mutate()}
+        draftRestored={kalenderDraft.restored}
+        draftSavedAt={kalenderDraft.savedAt}
+        onDiscardDraft={discardKalenderDraft}
       />
 
       <ConfirmDialog

@@ -182,17 +182,22 @@ export function useOsisSplitScroll(routeKey: string) {
       const winY = window.scrollY || docEl.scrollTop || 0;
       const maxWinY = Math.max(
         0,
-        Math.floor(docEl.scrollHeight - window.innerHeight) - 2,
+        Math.ceil(docEl.scrollHeight - window.innerHeight),
       );
       const nav = document.querySelector("header[data-osis-header]");
       const navH = nav ? nav.getBoundingClientRect().height : 76.4;
-      const colsDocTop = winY + cols.getBoundingClientRect().top;
-      const dockY = Math.max(0, Math.min(colsDocTop - (navH + 14), maxWinY));
+      // Dock pas di bawah border header (pakai batas atas pane aktual yang sudah termasuk margin negatif)
+      const paneTop = Math.min(
+        cols.getBoundingClientRect().top,
+        pane.getBoundingClientRect().top,
+      );
+      const paneDocTop = winY + paneTop;
+      const dockY = Math.max(0, Math.min(Math.ceil(paneDocTop - navH), maxWinY));
       const effWinY = rafId ? targetWinY : winY;
       const paneBisaScroll = pane.scrollHeight > pane.clientHeight + 1;
 
       if (dy > 0) {
-        if (effWinY < dockY - 2) {
+        if (effWinY < dockY - 0.5) {
           e.preventDefault();
           const pakaiWin = Math.min(dy, dockY - effWinY);
           const sisaPane = dy - pakaiWin;
@@ -214,11 +219,13 @@ export function useOsisSplitScroll(routeKey: string) {
           }
           return;
         }
-        if (rafId && targetWinY >= dockY - 2) {
+        if (rafId && targetWinY >= dockY - 0.5) {
           hentiAnim();
-          if (Math.abs(winY - dockY) > 1) {
+          if (Math.abs(winY - dockY) > 0.5) {
             window.scrollTo({ top: dockY, behavior: "instant" });
           }
+        } else if (winY < dockY && dockY - winY <= 1.5) {
+          window.scrollTo({ top: dockY, behavior: "instant" });
         }
         if (!paneBisaScroll) e.preventDefault();
         return;

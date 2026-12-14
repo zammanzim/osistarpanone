@@ -23,7 +23,9 @@ import {
   type KasScope,
 } from "@/api/keuangan";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { getFoto } from "@/lib/r2";
 import { cn, formatRupiah } from "@/lib/utils";
 import {
@@ -338,6 +340,97 @@ export function KeuanganPage() {
     setRemoveBukti(false);
   }
 
+  const kasFiles = React.useMemo(
+    () => (stagedFile ? [stagedFile] : []),
+    [stagedFile],
+  );
+  const kasDraftData = React.useMemo(
+    () => ({ form, removeBukti }),
+    [form, removeBukti],
+  );
+  const kasDraft = useFormDraft<{
+    form: KasFormState;
+    removeBukti: boolean;
+  }>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "keuangan",
+          editingItem ? `edit:${editingItem.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: kasDraftData,
+    files: kasFiles,
+    isDirty: (d, fs) => {
+      if (fs.length > 0 || d.removeBukti) return true;
+      if (editingItem) {
+        const origJenis: KasJenis = editingItem.jenis === "masuk" ? "masuk" : "keluar";
+        return (
+          d.form.jenis !== origJenis ||
+          d.form.tanggal !== (editingItem.tanggal ? editingItem.tanggal.slice(0, 10) : hariIni()) ||
+          d.form.nominalRaw !== formatRupiahInput(editingItem.nominal) ||
+          d.form.keterangan !== (editingItem.keterangan || "") ||
+          d.form.kategori !== (editingItem.kategori || "Lainnya") ||
+          d.form.divisi !== (editingItem.divisi || "") ||
+          d.form.pic !== (editingItem.pic || "") ||
+          d.form.catatan !== (editingItem.catatan || "")
+        );
+      }
+      return Boolean(
+        d.form.nominalRaw.trim() ||
+          d.form.keterangan.trim() ||
+          d.form.divisi.trim() ||
+          d.form.pic.trim() ||
+          d.form.catatan.trim(),
+      );
+    },
+    onRestoreData: (saved) => {
+      if (saved?.form) setForm(saved.form);
+      if (typeof saved?.removeBukti === "boolean") {
+        setRemoveBukti(saved.removeBukti);
+      }
+    },
+    onRestoreFiles: (savedFiles) => {
+      if (savedFiles[0]) handleSelectFile(savedFiles[0]);
+    },
+  });
+
+  function discardKasDraft() {
+    kasDraft.clearDraft();
+    if (stagedPreview) URL.revokeObjectURL(stagedPreview);
+    setStagedFile(null);
+    setStagedPreview(null);
+    setRemoveBukti(false);
+    if (editingItem) {
+      const jenis: KasJenis = editingItem.jenis === "masuk" ? "masuk" : "keluar";
+      setExistingBukti(editingItem.bukti_path || "");
+      setForm({
+        jenis,
+        tanggal: editingItem.tanggal ? editingItem.tanggal.slice(0, 10) : hariIni(),
+        nominalRaw: formatRupiahInput(editingItem.nominal),
+        keterangan: editingItem.keterangan || "",
+        kategori: editingItem.kategori || "Lainnya",
+        divisi: editingItem.divisi || "",
+        pic: editingItem.pic || "",
+        catatan: editingItem.catatan || "",
+      });
+    } else {
+      setExistingBukti("");
+      setForm({
+        jenis: "keluar",
+        tanggal: hariIni(),
+        nominalRaw: "",
+        keterangan: "",
+        kategori: KAT_KELUAR[0],
+        divisi: "",
+        pic: "",
+        catatan: "",
+      });
+    }
+    toast.info("Draft transaksi dibuang.");
+  }
+
   function closeForm() {
     if (stagedPreview) URL.revokeObjectURL(stagedPreview);
     setStagedFile(null);
@@ -477,6 +570,7 @@ export function KeuanganPage() {
           ? "Transaksi diperbarui! Saldo otomatis update."
           : "Transaksi tersimpan! Saldo otomatis update.",
       );
+      kasDraft.clearDraft();
       closeForm();
     },
     onError: (err) => {
@@ -828,6 +922,10 @@ export function KeuanganPage() {
           setStagedPreview(null);
           setRemoveBukti(true);
         }}
+        draftRestored={kasDraft.restored}
+        draftSavedAt={kasDraft.savedAt}
+        draftFileCount={kasDraft.restoredFileCount}
+        onDiscardDraft={discardKasDraft}
       />
 
       <ConfirmDialog

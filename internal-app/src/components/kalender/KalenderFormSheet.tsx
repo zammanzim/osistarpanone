@@ -10,6 +10,7 @@ import type {
   ProgramRow,
   SekbidRow,
 } from "@/api/kalender";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,9 @@ export interface KalenderFormSheetProps {
   programList: ProgramRow[];
   isPending: boolean;
   onSubmit: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  onDiscardDraft?: () => void;
 }
 
 export function KalenderFormSheet({
@@ -49,6 +53,9 @@ export function KalenderFormSheet({
   programList,
   isPending,
   onSubmit,
+  draftRestored = false,
+  draftSavedAt = null,
+  onDiscardDraft,
 }: KalenderFormSheetProps) {
   return (
     <OsisSheet
@@ -94,6 +101,13 @@ export function KalenderFormSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            onDiscard={onDiscardDraft}
+          />
+        )}
         <div className="space-y-1.5">
           <Label htmlFor="kal-judul">Judul Jadwal *</Label>
           <Input

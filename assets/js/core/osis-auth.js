@@ -347,7 +347,11 @@ const OsisAuth = {
                 const gagalJaringan =
                     (typeof navigator !== "undefined" && navigator.onLine === false) ||
                     errSession.name === "AuthRetryableFetchError" ||
-                    (!status && /offline|fetch|network|abort|timeout|retryable/i.test(msg));
+                    errSession.name === "AbortError" ||
+                    status >= 500 ||
+                    status === 408 ||
+                    status === 429 ||
+                    (!status && /offline|fetch|network|abort|timeout|retryable|lock|acquire/i.test(msg));
                 if (gagalJaringan) {
                     if (cached && OsisAuth.isGuest(cached)) OsisAuth.buangCacheOsis();
                     return;
@@ -385,8 +389,8 @@ const OsisAuth = {
                 return;
             }
             // Session valid tapi tidak terlink ke akun mana pun (pendaftar liar)
-            // -> keluar paksa.
-            try { await supa.auth.signOut(); } catch {}
+            // -> keluar lokal saja (jangan cabut sesi di perangkat lain).
+            try { await supa.auth.signOut({ scope: "local" }); } catch {}
             OsisAuth.buangCacheOsis();
         } catch {
             // Offline saat fetch baris: pertahankan cache lama apa adanya.
@@ -397,9 +401,9 @@ const OsisAuth = {
         // Catat dulu selagi identitas masih ada (fire-and-forget), baru buang cache.
         try { catatAksi("logout", ""); } catch {}
         // Cache dibuang DULU secara sinkron (pemanggil sync langsung lihat logout),
-        // session Auth dicabut setelahnya.
+        // session Auth dicabut secara lokal saja agar APK / browser lain tidak ikut ter-logout.
         OsisAuth.buangCacheOsis();
-        try { await supa.auth.signOut(); } catch {}
+        try { await supa.auth.signOut({ scope: "local" }); } catch {}
     },
 
     async confirmLogout() {

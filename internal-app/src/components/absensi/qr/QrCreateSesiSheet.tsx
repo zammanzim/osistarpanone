@@ -66,6 +66,7 @@ export interface QrCreateSesiSheetProps {
   onFormPinPublikChange: (val: string) => void;
   onRandomPin: () => void;
   onSubmit: (e: React.FormEvent) => Promise<void>;
+  draftBanner?: React.ReactNode;
 }
 
 export function QrCreateSesiSheet({
@@ -99,6 +100,7 @@ export function QrCreateSesiSheet({
   onFormPinPublikChange,
   onRandomPin,
   onSubmit,
+  draftBanner,
 }: QrCreateSesiSheetProps) {
   const isRosterTarget = target === "rutin" || target === "kegiatan";
   const formId = "qr-create-sesi-form";
@@ -145,6 +147,7 @@ export function QrCreateSesiSheet({
         onSubmit={(e) => void onSubmit(e)}
         className="osis-fstack"
       >
+        {draftBanner}
         {/* Target Picker */}
         <div className="osis-fsec">
           <div className="osis-fsec-head">

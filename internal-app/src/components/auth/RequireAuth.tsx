@@ -10,7 +10,8 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) {
+  // Jika cache lokal sudah ada, langsung render 0ms sambil syncAuth revalidasi di background
+  if (!isAuthenticated && loading) {
     return <ShellBootSkeleton />;
   }
 

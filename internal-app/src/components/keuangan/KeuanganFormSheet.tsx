@@ -2,6 +2,7 @@ import * as React from "react";
 import { ArrowDownLeft, ArrowUpRight, Loader2, Upload, Wallet } from "lucide-react";
 import { formatRupiahInput, type KasJenis } from "@/api/keuangan";
 import { cn } from "@/lib/utils";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisDatePicker } from "@/components/osis/OsisDatePicker";
 import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,10 @@ export interface KeuanganFormSheetProps {
   onJenisChange: (next: KasJenis) => void;
   onSelectFile: (file: File | null | undefined) => void;
   onRemoveBukti: () => void;
+  draftRestored?: boolean;
+  draftSavedAt?: number | null;
+  draftFileCount?: number;
+  onDiscardDraft?: () => void;
 }
 
 export function KeuanganFormSheet({
@@ -53,6 +58,10 @@ export function KeuanganFormSheet({
   onJenisChange,
   onSelectFile,
   onRemoveBukti,
+  draftRestored = false,
+  draftSavedAt = null,
+  draftFileCount = 0,
+  onDiscardDraft,
 }: KeuanganFormSheetProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -97,6 +106,15 @@ export function KeuanganFormSheet({
         }}
         className="space-y-4"
       >
+        {onDiscardDraft && (
+          <FormDraftBanner
+            visible={draftRestored}
+            savedAt={draftSavedAt}
+            fileCount={draftFileCount}
+            onDiscard={onDiscardDraft}
+          />
+        )}
+
         {/* Jenis Toggle */}
         <div className="grid grid-cols-2 gap-2">
           <button

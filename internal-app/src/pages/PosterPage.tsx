@@ -20,7 +20,9 @@ import {
 } from "@/api/poster";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { getFoto } from "@/lib/r2";
 import {
   OsisGoPill,
@@ -71,6 +73,51 @@ export function PosterPage() {
   const [deleteTarget, setDeleteTarget] = React.useState<PosterRow | null>(
     null,
   );
+
+  const posterFiles = React.useMemo(
+    () => (pendingFile ? [pendingFile] : []),
+    [pendingFile],
+  );
+  const posterDraft = useFormDraft<PosterFormState>({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "poster",
+          editingItem ? `edit:${editingItem.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: form,
+    files: posterFiles,
+    isDirty: (d, fs) => {
+      if (fs.length > 0) return true;
+      if (editingItem) {
+        return (
+          d.judul !== (editingItem.judul || "") ||
+          d.caption !== (editingItem.caption || "")
+        );
+      }
+      return Boolean(d.judul.trim() || d.caption.trim());
+    },
+    onRestoreData: (saved) => setForm(saved),
+    onRestoreFiles: (savedFiles) => {
+      if (savedFiles[0]) handlePickedFile(savedFiles[0]);
+    },
+  });
+
+  function discardPosterDraft() {
+    posterDraft.clearDraft();
+    clearPickedFile();
+    if (editingItem) {
+      setForm({
+        judul: editingItem.judul || "",
+        caption: editingItem.caption || "",
+      });
+    } else {
+      setForm({ judul: "", caption: "" });
+    }
+    toast.info("Draft poster dibuang.");
+  }
 
   const posterQuery = useInfiniteQuery({
     queryKey: ["poster", "list", angkatanAktif],
@@ -349,6 +396,7 @@ export function PosterPage() {
       toast.success(
         isEdit ? "Poster diperbarui!" : "Poster berhasil diunggah!",
       );
+      posterDraft.clearDraft();
       closeForm();
     },
     onError: (err) => {
@@ -540,6 +588,10 @@ export function PosterPage() {
         onSubmit={() => saveMutation.mutate()}
         onPickFile={handlePickedFile}
         onClearPickedFile={clearPickedFile}
+        draftRestored={posterDraft.restored}
+        draftSavedAt={posterDraft.savedAt}
+        draftFileCount={posterDraft.restoredFileCount}
+        onDiscardDraft={discardPosterDraft}
       />
 
       {/* Delete Confirmation */}

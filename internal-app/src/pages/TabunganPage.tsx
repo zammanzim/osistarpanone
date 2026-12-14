@@ -20,7 +20,9 @@ import {
 } from "@/api/tabungan";
 import { fetchNamaSayaIdentities, normNama } from "@/api/uang-kas";
 import { useAuth } from "@/contexts/AuthContext";
+import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { makeDraftKey } from "@/lib/form-draft";
 import { cn, formatRupiah } from "@/lib/utils";
 import {
   OsisHero,
@@ -308,6 +310,51 @@ export function TabunganPage() {
     setFormOpen(true);
   }
 
+  const tabunganDraft = useFormDraft({
+    draftKey: user
+      ? makeDraftKey(
+          user.id,
+          "tabungan",
+          editingRow ? `edit:${editingRow.id}` : "create",
+        )
+      : null,
+    active: formOpen,
+    data: form,
+    isDirty: (d) => {
+      if (editingRow) {
+        return (
+          d.jenis !== (editingRow.jenis === "keluar" ? "keluar" : "masuk") ||
+          d.nama !== (editingRow.nama || "") ||
+          d.tanggal !== (editingRow.tanggal ? editingRow.tanggal.slice(0, 10) : hariIni()) ||
+          d.nominalRaw !== formatRupiahInput(editingRow.nominal)
+        );
+      }
+      return Boolean(d.nama.trim() || d.nominalRaw.trim());
+    },
+    onRestoreData: (saved) => setForm(saved),
+  });
+
+  function discardTabunganDraft() {
+    tabunganDraft.clearDraft();
+    if (editingRow) {
+      setForm({
+        jenis: editingRow.jenis === "keluar" ? "keluar" : "masuk",
+        nama: editingRow.nama || "",
+        tanggal: editingRow.tanggal ? editingRow.tanggal.slice(0, 10) : hariIni(),
+        nominalRaw: formatRupiahInput(editingRow.nominal),
+      });
+    } else {
+      setNamaLocked(false);
+      setForm({
+        jenis: "masuk",
+        nama: "",
+        tanggal: hariIni(),
+        nominalRaw: "",
+      });
+    }
+    toast.info("Draft tabungan dibuang.");
+  }
+
   const formSaldoInfo = React.useMemo(
     () => computeFormSaldoInfo(rowsAll, form, editingRow),
     [rowsAll, form, editingRow],
@@ -373,6 +420,7 @@ export function TabunganPage() {
             : "Setoran tersimpan!",
       );
       setOpenGrups((prev) => new Set(prev).add(normNama(nama)));
+      tabunganDraft.clearDraft();
       setFormOpen(false);
       setEditingRow(null);
     },
@@ -741,6 +789,9 @@ export function TabunganPage() {
           setEditingRow(null);
         }}
         onSubmit={() => saveMutation.mutate()}
+        draftRestored={tabunganDraft.restored}
+        draftSavedAt={tabunganDraft.savedAt}
+        onDiscardDraft={discardTabunganDraft}
       />
 
       {/* Delete Confirmation */}

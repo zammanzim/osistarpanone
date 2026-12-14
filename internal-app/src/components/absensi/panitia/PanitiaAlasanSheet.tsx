@@ -22,6 +22,7 @@ export interface PanitiaAlasanSheetProps {
   saving: boolean;
   onClose: () => void;
   onSubmit: (e: React.FormEvent) => void;
+  draftBanner?: React.ReactNode;
 }
 
 export function PanitiaAlasanSheet({
@@ -33,6 +34,7 @@ export function PanitiaAlasanSheet({
   saving,
   onClose,
   onSubmit,
+  draftBanner,
 }: PanitiaAlasanSheetProps) {
   return (
     <OsisSheet
@@ -65,6 +67,7 @@ export function PanitiaAlasanSheet({
       }
     >
       <form id="ap-alasan-form" onSubmit={onSubmit} className="space-y-3">
+        {draftBanner}
         <div className="space-y-1">
           <Label>Status Kehadiran</Label>
           <Select
