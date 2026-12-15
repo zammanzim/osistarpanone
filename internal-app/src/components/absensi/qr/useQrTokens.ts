@@ -1,252 +1,222 @@
 import * as React from "react";
-import { toast } from "sonner";
 import {
   pesanQr,
+  qrAbsenKartuReset,
   qrAbsenKartuToken,
-  qrAbsenSesiToken,
-  type QrSesiItem,
 } from "@/api/absensi";
 import type { OsisUser } from "@/types/auth";
 import type { QrTabId } from "../AbsensiQrShared";
-import {
-  generateQrDataUrl,
-  type KartuQrState,
-  type SesiQrState,
-} from "./qr-runtime";
+import { generateQrDataUrl, type KartuQrState } from "./qr-runtime";
+
+const KARTU_CACHE_PREFIX = "osis_qr_kartu_v3_";
+
+function readCachedKartu(userId: number): KartuQrState | null {
+  try {
+    const raw = localStorage.getItem(`${KARTU_CACHE_PREFIX}${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<KartuQrState>;
+    if (!parsed.token || !parsed.dataUrl) return null;
+    return {
+      token: String(parsed.token),
+      ver: Number(parsed.ver || 1),
+      dataUrl: String(parsed.dataUrl),
+      nama: String(parsed.nama || ""),
+      kelas: String(parsed.kelas || ""),
+      tahun: parsed.tahun != null ? Number(parsed.tahun) : null,
+      jabatan: String(parsed.jabatan || ""),
+      angkatanNama: String(parsed.angkatanNama || ""),
+      error: "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedKartu(userId: number, state: KartuQrState): void {
+  try {
+    localStorage.setItem(`${KARTU_CACHE_PREFIX}${userId}`, JSON.stringify(state));
+  } catch {
+    // Abaikan error storage
+  }
+}
 
 export interface UseQrTokensOptions {
   open: boolean;
   tab: QrTabId;
-  opMode: "tampil" | "scan";
-  sesiAktif: QrSesiItem | null;
+  hasActiveDrafts: boolean;
   user: OsisUser | null;
   isSimulasiUser?: boolean;
-  bigQr: boolean;
   belumMigrasi: boolean;
   clockOffsetRef: React.MutableRefObject<number>;
-  onPublished: () => void;
-  refetchSesi: () => Promise<unknown>;
 }
 
+/**
+ * Hook state QR v3 (TANPA refresh 20 detik):
+ * - Ticker 1 detik hanya untuk countdown Auto-Publish saat ada draft aktif.
+ * - Kartu ID diambil sekali + di-cache lokal agar instan & tahan sinyal lemot.
+ */
 export function useQrTokens({
   open,
   tab,
-  opMode,
-  sesiAktif,
+  hasActiveDrafts,
   user,
   isSimulasiUser = false,
-  bigQr,
   belumMigrasi,
   clockOffsetRef,
-  onPublished,
-  refetchSesi,
 }: UseQrTokensOptions) {
   const [nowMs, setNowMs] = React.useState(() => Date.now());
-
-  const [sesiQrState, setSesiQrState] = React.useState<SesiQrState | null>(
-    null,
-  );
   const [kartuQrState, setKartuQrState] = React.useState<KartuQrState | null>(
-    null,
+    () => (user && !isSimulasiUser ? readCachedKartu(user.id) : null),
   );
-  const sesiTokenFetchRef = React.useRef<string>("");
-  const kartuTokenFetchRef = React.useRef<number>(-1);
+  const [loadingKartu, setLoadingKartu] = React.useState(false);
+  const [resettingKartu, setResettingKartu] = React.useState(false);
+  const fetchedForUserRef = React.useRef<number | null>(null);
 
-  // 1-second timer for countdown + 20s QR rotation
+  // Ticker 1 detik khusus countdown Auto-Publish (hanya jalan kalau ada draft aktif)
   React.useEffect(() => {
-    if (!open) return;
+    if (!open || !hasActiveDrafts) return;
     const tick = () => setNowMs(Date.now() + clockOffsetRef.current);
     tick();
     const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
-  }, [open]);
+  }, [open, hasActiveDrafts, clockOffsetRef]);
 
-  const currentSlot = Math.floor(nowMs / 20_000);
-  const sisaDetik = Math.max(1, 20 - (Math.floor(nowMs / 1000) % 20));
-  const rotPct = Math.round((sisaDetik / 20) * 100);
-
-  // Fetch QR Sesi token setiap 20s slot saat operator di Mode 1 (Tampilkan QR)
-  React.useEffect(() => {
-    if (
-      !open ||
-      tab !== "kelola" ||
-      opMode !== "tampil" ||
-      !sesiAktif ||
-      !user
-    ) {
-      return;
-    }
-    const fetchKey = `${sesiAktif.id}:${currentSlot}:${bigQr ? "big" : "sm"}`;
-    if (sesiTokenFetchRef.current === fetchKey) return;
-    sesiTokenFetchRef.current = fetchKey;
-
-    let cancelled = false;
-    (async () => {
-      try {
-        const r = await qrAbsenSesiToken({
-          userId: user.id,
-          sesiId: sesiAktif.id,
-        });
-        if (cancelled) return;
-        if (r.server_now) {
-          const ms = new Date(r.server_now).getTime();
-          if (Number.isFinite(ms)) clockOffsetRef.current = ms - Date.now();
-        }
-        if (r.status === "ERR_SESI_PUBLISHED") {
-          toast.success("Sesi QR sudah masuk ke list absen.");
-          onPublished();
-          void refetchSesi();
-          return;
-        }
-        if (r.status !== "OK" || !r.token) {
-          setSesiQrState({
-            sesiId: sesiAktif.id,
-            slot: currentSlot,
-            dataUrl: "",
-            error: pesanQr(r.status),
-          });
-          return;
-        }
-        const url = await generateQrDataUrl(r.token, {
-          width: bigQr ? 420 : 280,
-          margin: 2,
-          color: { dark: "#141013", light: "#ffffff" },
-          errorCorrectionLevel: "M",
-        });
-        if (!cancelled) {
-          setSesiQrState({
-            sesiId: sesiAktif.id,
-            slot: Number(r.slot ?? currentSlot),
-            dataUrl: url,
-            error: "",
-          });
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setSesiQrState({
-            sesiId: sesiAktif.id,
-            slot: currentSlot,
-            dataUrl: "",
-            error:
-              err instanceof Error ? err.message : "Gagal memuat token QR.",
-          });
-        }
+  const applyKartuResponse = React.useCallback(
+    async (
+      uid: number,
+      r: Awaited<ReturnType<typeof qrAbsenKartuToken>>,
+      fallbackNama: string,
+      fallbackJabatan: string,
+    ): Promise<KartuQrState> => {
+      if (r.server_now) {
+        const ms = new Date(r.server_now).getTime();
+        if (Number.isFinite(ms)) clockOffsetRef.current = ms - Date.now();
       }
-    })();
+      if (r.status !== "OK" || !r.token) {
+        return {
+          token: "",
+          ver: 1,
+          dataUrl: "",
+          nama: fallbackNama,
+          kelas: "",
+          tahun: null,
+          jabatan: fallbackJabatan,
+          angkatanNama: "",
+          error: pesanQr(r.status),
+        };
+      }
+      const url = await generateQrDataUrl(r.token, {
+        width: 300,
+        margin: 2,
+        color: { dark: "#141013", light: "#ffffff" },
+        errorCorrectionLevel: "M",
+      });
+      const next: KartuQrState = {
+        token: r.token,
+        ver: Number(r.ver || 1),
+        dataUrl: url,
+        nama: r.nama || fallbackNama,
+        kelas: r.kelas || "",
+        tahun: r.tahun ?? null,
+        jabatan: r.jabatan || fallbackJabatan,
+        angkatanNama: r.angkatan_nama || "",
+        error: "",
+      };
+      writeCachedKartu(uid, next);
+      return next;
+    },
+    [clockOffsetRef],
+  );
 
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    open,
-    tab,
-    opMode,
-    sesiAktif,
-    user,
-    currentSlot,
-    bigQr,
-    onPublished,
-    refetchSesi,
-  ]);
-
-  // Fetch Kartu QR token setiap 20s slot saat user di Tab 3 (Kartu Saya)
+  // Fetch Kartu ID permanen sekali saat tab "kartu" dibuka (tanpa interval 20 dtk!)
   React.useEffect(() => {
-    if (!open || tab !== "kartu" || belumMigrasi) return;
+    if (!open || tab !== "kartu" || belumMigrasi || !user) return;
 
-    // Saat Mode Uji sebagai user lain, jangan tampilkan Kartu QR milik Super Admin
     if (isSimulasiUser) {
       setKartuQrState({
-        slot: currentSlot,
+        token: "",
+        ver: 1,
         dataUrl: "",
-        nama: user?.nama || user?.username || "Pengurus",
+        nama: user.nama || user.username || "Pengurus",
         kelas: "",
         tahun: null,
+        jabatan: user.jabatan || "",
+        angkatanNama: "",
         error:
-          "Kartu QR Pribadi hanya aktif saat login langsung ke akun ini (dinonaktifkan di Mode Uji).",
+          "Kartu ID Pribadi hanya aktif saat login langsung ke akun ini (dinonaktifkan di Mode Uji).",
       });
       return;
     }
 
-    if (kartuTokenFetchRef.current === currentSlot && kartuQrState?.dataUrl) {
-      return;
+    const cached = readCachedKartu(user.id);
+    if (cached) {
+      setKartuQrState((cur) => (cur?.token === cached.token ? cur : cached));
     }
-    kartuTokenFetchRef.current = currentSlot;
+
+    if (fetchedForUserRef.current === user.id) return;
+    fetchedForUserRef.current = user.id;
 
     let cancelled = false;
-    (async () => {
+    setLoadingKartu(!cached);
+    void (async () => {
       try {
         const r = await qrAbsenKartuToken();
         if (cancelled) return;
-        if (r.server_now) {
-          const ms = new Date(r.server_now).getTime();
-          if (Number.isFinite(ms)) clockOffsetRef.current = ms - Date.now();
-        }
-        if (r.status !== "OK" || !r.token) {
-          setKartuQrState({
-            slot: currentSlot,
-            dataUrl: "",
-            nama: user?.nama || user?.username || "Pengurus",
-            kelas: "",
-            tahun: null,
-            error: pesanQr(r.status),
-          });
-          return;
-        }
-        const url = await generateQrDataUrl(r.token, {
-          width: 260,
-          margin: 2,
-          color: { dark: "#141013", light: "#ffffff" },
-          errorCorrectionLevel: "M",
-        });
-        if (!cancelled) {
-          setKartuQrState({
-            slot: currentSlot,
-            dataUrl: url,
-            nama: r.nama || user?.nama || "Pengurus",
-            kelas: r.kelas || "",
-            tahun: r.tahun ?? null,
-            error: "",
-          });
-        }
+        const next = await applyKartuResponse(
+          user.id,
+          r,
+          user.nama || user.username || "Pengurus",
+          user.jabatan || "",
+        );
+        if (!cancelled) setKartuQrState(next);
       } catch (err) {
-        if (!cancelled) {
+        if (!cancelled && !cached) {
           setKartuQrState({
-            slot: currentSlot,
+            token: "",
+            ver: 1,
             dataUrl: "",
-            nama: user?.nama || "Pengurus",
+            nama: user.nama || user.username || "Pengurus",
             kelas: "",
             tahun: null,
+            jabatan: user.jabatan || "",
+            angkatanNama: "",
             error:
-              err instanceof Error ? err.message : "Gagal memuat Kartu QR.",
+              err instanceof Error ? err.message : "Gagal memuat Kartu ID.",
           });
         }
+      } finally {
+        if (!cancelled) setLoadingKartu(false);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [
-    open,
-    tab,
-    belumMigrasi,
-    isSimulasiUser,
-    currentSlot,
-    user,
-    kartuQrState?.dataUrl,
-  ]);
+  }, [open, tab, belumMigrasi, isSimulasiUser, user, applyKartuResponse]);
 
-  const resetSesiQr = React.useCallback(() => {
-    sesiTokenFetchRef.current = "";
-    setSesiQrState(null);
-  }, []);
+  const resetKartu = React.useCallback(async (): Promise<boolean> => {
+    if (!user || isSimulasiUser || resettingKartu) return false;
+    setResettingKartu(true);
+    try {
+      const r = await qrAbsenKartuReset();
+      const next = await applyKartuResponse(
+        user.id,
+        r,
+        user.nama || user.username || "Pengurus",
+        user.jabatan || "",
+      );
+      setKartuQrState(next);
+      return !next.error;
+    } finally {
+      setResettingKartu(false);
+    }
+  }, [user, isSimulasiUser, resettingKartu, applyKartuResponse]);
 
   return {
     nowMs,
-    sisaDetik,
-    rotPct,
-    sesiQrState,
     kartuQrState,
-    resetSesiQr,
+    loadingKartu,
+    resettingKartu,
+    resetKartu,
   };
 }

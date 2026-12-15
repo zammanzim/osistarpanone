@@ -8,22 +8,18 @@ import {
   loginOsisWithUsername,
 } from "@/lib/auth-api";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { clearAllFormDrafts } from "@/lib/form-draft";
 import { clearQueryCacheStorage } from "@/lib/query-cache";
 import {
-  dropRememberedToken,
   forgetRememberedAccount,
   isRememberEnabled,
-  readRememberedAccount,
   saveRememberedProfile,
-  saveRememberedWithToken,
   setRememberEnabled,
 } from "@/lib/remembered-account";
 import {
-  clearStoredSupabaseSession,
   hasStoredSupabaseSession,
   isDefinitiveAuthError,
   isNetworkError,
-  readStoredRefreshToken,
   supabase,
 } from "@/lib/supabase";
 import {
@@ -82,8 +78,6 @@ export interface AuthContextValue {
     password: string,
     remember?: boolean,
   ) => Promise<void>;
-  /** Masuk lagi sebagai akun yang diingat (tanpa password) lewat token tersimpan. */
-  resumeRemembered: () => Promise<void>;
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   setAngkatanAktif: (id: number | null) => void;
@@ -423,6 +417,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         writeJson(localStorage, KEYS.ANGKATAN_AKTIF, null);
         writeJson(sessionStorage, KEYS.SIMULASI, null);
         setSimulasiState(null);
+        clearAllFormDrafts();
         queryClient.clear();
       }
 
@@ -448,74 +443,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient],
   );
 
-  const resumeRemembered = React.useCallback(async () => {
-    const acc = readRememberedAccount();
-    if (!acc?.refreshToken) {
-      throw new Error("Sesi tersimpan tidak ada. Masukkan password untuk lanjut.");
-    }
-    const { data, error } = await supabase.auth.refreshSession({
-      refresh_token: acc.refreshToken,
-    });
-    if (error || !data.session) {
-      if (error && isDefinitiveAuthError(error)) {
-        dropRememberedToken();
-        throw new Error(
-          "Sesi tersimpan sudah kedaluwarsa. Masukkan password untuk lanjut.",
-        );
-      }
-      throw new Error("Gagal masuk. Cek koneksi internet lalu coba lagi.");
-    }
-
-    await syncAuth();
-    let u = readJson<OsisUser>(localStorage, KEYS.USER);
-    if (!u) {
-      await syncAuth();
-      u = readJson<OsisUser>(localStorage, KEYS.USER);
-    }
-    if (!u || u.id !== acc.userId) {
-      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
-      dropRememberedToken();
-      throw new Error("Akun tidak valid. Masukkan password untuk lanjut.");
-    }
-
-    setRememberEnabled(true);
-    void Promise.race([
-      aktivitasCatat("login", "Login Internal", "", u),
-      new Promise((r) => setTimeout(r, 1500)),
-    ]);
-  }, [syncAuth]);
-
   const logout = React.useCallback(async () => {
     const currentUser = userAsli;
 
-    // "Ingat saya": simpan token supaya layar login menawarkan "Masuk sebagai ...".
-    // Sesi TIDAK dicabut di server (signOut meng-invalidate token), jadi hapus lokal lalu reload bersih.
+    // "Ingat saya" hanya menyimpan profil ringan untuk prefill username; sesi server tetap dicabut saat logout.
     if (currentUser && isRememberEnabled()) {
-      const token = readStoredRefreshToken();
-      if (token) {
-        await Promise.race([
-          aktivitasCatat("logout", "Internal OSIS", "", currentUser),
-          new Promise((r) => setTimeout(r, 800)),
-        ]);
-        void supabase.auth.stopAutoRefresh();
-        saveRememberedWithToken(currentUser, token);
-        clearStoredSupabaseSession();
-        clearLocal();
-        queryClient.clear();
-        window.location.replace("/login");
-        return;
-      }
       saveRememberedProfile(currentUser);
     } else {
       forgetRememberedAccount();
     }
 
-    if (currentUser) {
-      void aktivitasCatat("logout", "Internal OSIS", "", currentUser);
+    if (
+      currentUser &&
+      (typeof navigator === "undefined" || navigator.onLine !== false)
+    ) {
+      await Promise.race([
+        aktivitasCatat("logout", "Internal OSIS", "", currentUser),
+        new Promise((r) => setTimeout(r, 800)),
+      ]);
     }
+
+    clearAllFormDrafts();
     clearLocal();
     queryClient.clear();
-    // scope: "local" agar logout di 1 perangkat tidak ikut mengeluarkan HP / browser lain
+    // scope: "local" agar sesi perangkat ini dicabut di server tanpa mengeluarkan HP / browser lain
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
   }, [userAsli, clearLocal, queryClient]);
 
@@ -595,7 +546,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bisa,
       butuh,
       login,
-      resumeRemembered,
       logout,
       refreshAuth: syncAuth,
       setAngkatanAktif,
@@ -618,7 +568,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bisa,
       butuh,
       login,
-      resumeRemembered,
       logout,
       syncAuth,
       setAngkatanAktif,

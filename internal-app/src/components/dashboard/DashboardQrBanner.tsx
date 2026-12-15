@@ -5,13 +5,17 @@ import {
   Camera,
   Check,
   Clock,
+  Copy,
   CreditCard,
+  Globe,
+  KeyRound,
+  Lock,
   QrCode,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import { fmtJam } from "@/api/absensi";
+import { buildAbsenPublikUrl, fmtJam } from "@/api/absensi";
 import {
   buildAbsensiQrUrl,
   fetchQrSesiOverview,
@@ -127,6 +131,25 @@ export function DashboardQrBanner() {
                       Absen QR Aktif
                     </Badge>
                     <Badge variant="outline">{targetLabel(s.target)}</Badge>
+                    <Badge
+                      variant={s.allow_publik ? "outline" : "dark"}
+                      className="gap-1"
+                    >
+                      {s.allow_publik ? (
+                        <>
+                          <Globe className="h-3 w-3" /> Terbuka
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-3 w-3" /> Wajib Login
+                        </>
+                      )}
+                    </Badge>
+                    {s.butuh_pin && (
+                      <Badge variant="default" className="gap-1">
+                        <KeyRound className="h-3 w-3" /> PIN
+                      </Badge>
+                    )}
                     {sudahSaya ? (
                       <Badge variant="green">
                         <Check className="h-3 w-3" /> Kamu di draft (
@@ -184,15 +207,35 @@ export function DashboardQrBanner() {
                   </>
                 )}
                 {canManage && (
-                  <Button asChild variant="dark" size="sm">
-                    <Link
-                      to={kelolaUrl}
-                      onMouseEnter={() => preloadRoute("/absensi-qr")}
-                    >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
-                      <span>Kelola Sesi</span>
-                    </Link>
-                  </Button>
+                  <>
+                    {s.kode_publik && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(buildAbsenPublikUrl(s.kode_publik!))
+                            .then(() => toast.success("Link absensi disalin!"))
+                            .catch(() =>
+                              toast.error("Gagal menyalin link absensi."),
+                            );
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Salin Link</span>
+                      </Button>
+                    )}
+                    <Button asChild variant="dark" size="sm">
+                      <Link
+                        to={kelolaUrl}
+                        onMouseEnter={() => preloadRoute("/absensi-qr")}
+                      >
+                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                        <span>Kelola Sesi</span>
+                      </Link>
+                    </Button>
+                  </>
                 )}
               </div>
             </div>

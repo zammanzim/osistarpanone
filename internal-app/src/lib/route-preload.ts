@@ -49,6 +49,14 @@ const loaders = {
     import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
   "/notulensi": () =>
     import("@/pages/NotulensiPage").then((m) => ({ default: m.NotulensiPage })),
+  "/wawancara": () =>
+    import("@/pages/WawancaraPage").then((m) => ({ default: m.WawancaraPage })),
+  "/hasil-wawancara": () =>
+    import("@/pages/WawancaraPage").then((m) => ({
+      default: m.HasilWawancaraPage,
+    })),
+  "/quiz": () =>
+    import("@/pages/QuizPage").then((m) => ({ default: m.QuizPage })),
   "/users": () =>
     import("@/pages/SuperAdminUsersPage").then((m) => ({
       default: m.SuperAdminUsersPage,
@@ -84,6 +92,9 @@ export const LazyPages = {
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
   NotulensiPage: React.lazy(loaders["/notulensi"]),
+  WawancaraPage: React.lazy(loaders["/wawancara"]),
+  HasilWawancaraPage: React.lazy(loaders["/hasil-wawancara"]),
+  QuizPage: React.lazy(loaders["/quiz"]),
   SuperAdminUsersPage: React.lazy(loaders["/users"]),
   SuperAdminLogsPage: React.lazy(loaders["/logs"]),
   SuperAdminNotifikasiPage: React.lazy(loaders["/notifikasi"]),
@@ -133,6 +144,9 @@ export function preloadAllActiveRoutesIdle(): void {
     "/absensi-qr",
     "/notulensi",
     "/poster",
+    "/wawancara",
+    "/hasil-wawancara",
+    "/quiz",
     "/profil",
     "/tema",
   ];

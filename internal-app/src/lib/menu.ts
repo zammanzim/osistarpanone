@@ -244,9 +244,10 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
   },
   {
     id: "tes",
-    path: "/tes",
-    label: "Tes & Kuis",
-    description: "Manajemen soal, sesi tes, dan penilaian calon OSIS.",
+    path: "/quiz",
+    label: "Quiz",
+    description:
+      "Buat, bagikan (internal & link publik), kerjakan, dan analisis hasil quiz OSIS.",
     icon: ClipboardPen,
     group: "Rekrutmen & Tes",
     permission: "tes",
@@ -293,7 +294,7 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     path: "/absensi-qr",
     label: "Absen QR",
     description:
-      "Scan QR dinamis, Kartu QR pribadi, dan control room sesi absensi.",
+      "Satu QR & link absensi terpadu (offline & Meet), Kartu ID permanen, dan control room sesi.",
     icon: QrCode,
     group: "Sekretaris",
     permission: "absensi",

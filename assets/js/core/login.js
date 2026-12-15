@@ -201,7 +201,7 @@ const Login = {
             // Baris sudah tertaut ke akun Auth: berarti password salah — JANGAN
             // lanjut ke signUp (bakal bikin akun yatim osis-<id>@ yang mengacaukan
             // login berikutnya). Langsung tolak di sini.
-            if (row.auth_id) return Login.tampilError("Password salah, coba lagi!");
+            if (row.auth_id || row.sudah_tertaut) return Login.tampilError("Password salah, coba lagi!");
             // 2) Belum termigrasi: daftar + klaim akun via RPC (verifikasi
             //    password lama di server, lalu password plaintext dihapus).
             //    Butuh dashboard: Auth "Confirm email" = OFF.
@@ -262,6 +262,18 @@ const Login = {
         if (row.auth_id && uid && row.auth_id === uid) {
             await Login.lanjutMasukOsis(row.id);
             return;
+        }
+        // cari_osis_login ringkas tidak mengirim auth_id ke anon; verifikasi via sesi authenticated
+        if (!row.auth_id && uid && typeof getOsisUserByAuthId === "function") {
+            try {
+                const authed = await getOsisUserByAuthId(uid);
+                if (authed && Number(authed.id) === Number(row.id)) {
+                    await Login.lanjutMasukOsis(row.id);
+                    return;
+                }
+            } catch (err) {
+                console.warn("cek tautan OSIS pasca signIn gagal:", err);
+            }
         }
         // Heal hanya kalau sesi berasal dari email klaim pola osis-<id>@...
         // (sesi email lain yang tidak tertaut = urusan admin, jangan diutak-atik

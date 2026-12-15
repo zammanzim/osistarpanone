@@ -4,7 +4,11 @@ import {
   Camera,
   Check,
   Clock,
+  Copy,
   CreditCard,
+  Globe,
+  KeyRound,
+  Lock,
   QrCode,
   Send,
   SlidersHorizontal,
@@ -12,6 +16,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  buildAbsenPublikUrl,
   fmtJam,
   pesanQr,
   qrAbsenSesiList,
@@ -199,6 +204,25 @@ export function AbsensiQrBanner({
                     <Badge variant={s.auto_alpha ? "default" : "secondary"}>
                       {s.auto_alpha ? "Auto-Alpha ON" : "Hadir saja"}
                     </Badge>
+                    <Badge
+                      variant={s.allow_publik ? "outline" : "dark"}
+                      className="gap-1"
+                    >
+                      {s.allow_publik ? (
+                        <>
+                          <Globe className="h-3 w-3" /> Terbuka
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="h-3 w-3" /> Wajib Login
+                        </>
+                      )}
+                    </Badge>
+                    {s.butuh_pin && (
+                      <Badge variant="default" className="gap-1">
+                        <KeyRound className="h-3 w-3" /> PIN
+                      </Badge>
+                    )}
                     {sudahSaya ? (
                       <Badge variant="green">
                         <Check className="h-3 w-3" /> Kamu di draft (
@@ -254,6 +278,24 @@ export function AbsensiQrBanner({
                 )}
                 {canManage && (
                   <>
+                    {s.kode_publik && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          void navigator.clipboard
+                            .writeText(buildAbsenPublikUrl(s.kode_publik!))
+                            .then(() => toast.success("Link absensi disalin!"))
+                            .catch(() =>
+                              toast.error("Gagal menyalin link absensi."),
+                            );
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>Salin Link</span>
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"

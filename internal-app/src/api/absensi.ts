@@ -116,6 +116,7 @@ export interface QrSesiItem {
   allow_publik?: boolean;
   kode_publik?: string | null;
   pin_publik?: string | null;
+  butuh_pin?: boolean;
   jumlah: number;
   jumlah_hadir: number;
   panitia_total: number;
@@ -125,10 +126,17 @@ export interface QrSesiItem {
 
 export interface QrSesiListResult {
   status: string;
+  v3?: boolean;
   server_now?: string;
   is_operator?: boolean;
   auto_published?: number;
   sesi: QrSesiItem[];
+}
+
+export interface QrSesiResetKodeResult {
+  status: string;
+  kode_publik?: string | null;
+  server_now?: string;
 }
 
 export interface QrSesiBuatResult {
@@ -194,19 +202,24 @@ export interface QrPublikInfoResult {
     kode_publik: string;
     target: QrTarget;
     angkatan_id?: number;
+    tahun_roster?: number | null;
     kegiatan: string;
     nama_acara: string;
     tanggal: string;
     publish_at?: string;
     published_at?: string | null;
+    allow_publik?: boolean;
     butuh_pin?: boolean;
     jumlah: number;
     jumlah_hadir: number;
+    panitia_total?: number;
   };
   angkatan?: QrPublikAngkatanItem[];
   roster?: QrPublikRosterItem[];
   me?: QrPublikMe | null;
   my_draft?: QrPublikMyDraft | null;
+  eligible?: boolean;
+  ineligible_reason?: string | null;
 }
 
 export interface QrPublikSubmitResult {
@@ -219,6 +232,7 @@ export interface QrPublikSubmitResult {
   alasan?: string;
   scanned_at?: string;
   kegiatan?: string;
+  tahun_sesi?: number;
 }
 
 export interface QrSesiTokenResult {
@@ -233,9 +247,12 @@ export interface QrSesiTokenResult {
 export interface QrKartuTokenResult {
   status: string;
   token?: string;
+  ver?: number;
   nama?: string;
   kelas?: string;
   tahun?: number | null;
+  jabatan?: string;
+  angkatan_nama?: string;
   di_roster?: boolean;
   sisa_detik?: number;
   server_now?: string;
@@ -416,19 +433,22 @@ export function pesanQr(
     ERR_BUKAN_OSIS: "Absen QR khusus pengurus OSIS.",
     ERR_TOKEN: "QR tidak dikenali atau tidak valid.",
     ERR_KEDALUWARSA:
-      "QR sudah kedaluwarsa (>20 dtk). Scan QR terbaru yang sedang tampil.",
+      "QR format lama sudah kedaluwarsa. Minta pengurus buka Kartu ID terbaru.",
+    ERR_KARTU_RESET: extra?.nama
+      ? `Kartu QR milik ${extra.nama} sudah direset. Minta tunjukkan Kartu ID terbaru.`
+      : "Kartu QR ini sudah direset. Minta pengurus buka Kartu ID terbaru.",
     ERR_SESI: "Sesi QR tidak ditemukan.",
-    ERR_SESI_TUTUP: "Sesi QR ini sudah ditutup atau sudah dipublish.",
-    ERR_SESI_PUBLISHED: "Sesi QR sudah masuk ke list absen hari itu.",
-    ERR_BUKAN_QR_SESI: "Itu Kartu QR pribadi, bukan QR sesi operator.",
-    ERR_BUKAN_KARTU: "Itu QR sesi operator, bukan Kartu QR pribadi pengurus.",
+    ERR_SESI_TUTUP: "Sesi absensi ini sudah ditutup atau sudah dipublish.",
+    ERR_SESI_PUBLISHED: "Sesi absensi sudah selesai dan masuk ke rekap absen.",
+    ERR_BUKAN_QR_SESI: "Itu Kartu ID pribadi pengurus, bukan QR sesi absensi.",
+    ERR_BUKAN_KARTU: "Itu QR sesi absensi, bukan Kartu ID pribadi pengurus.",
     ERR_BUKAN_PANITIA: extra?.nama
       ? `${extra.nama} tidak terdaftar sebagai panitia di acara ini.`
       : "Kamu tidak terdaftar sebagai panitia di acara ini.",
-    ERR_BEDA_ANGKATAN: "Akun berbeda angkatan dengan sesi absen QR ini.",
+    ERR_BEDA_ANGKATAN: "Akun berbeda angkatan dengan sesi absensi ini.",
     ERR_BEDA_PERIODE: extra?.tahun_sesi
       ? `Sesi ini khusus roster periode ${extra.tahun_sesi}.`
-      : "Berbeda periode roster dengan sesi QR ini.",
+      : "Berbeda periode roster dengan sesi absensi ini.",
     ERR_BENTROK_DRAFT: `Sudah tercatat ${extra?.draft_status || "izin/sakit"} di draft sesi ini.`,
     ERR_WAKTU_LEWAT: "Waktu publish minimal 1 menit dari sekarang.",
     ERR_WAKTU_LAMA: "Waktu publish maksimal 48 jam dari sekarang.",
@@ -436,11 +456,12 @@ export function pesanQr(
     ERR_NO_ACARA: "Pilih acara kepanitiaan dulu sebelum membuat sesi QR.",
     ERR_ACARA_NOT_FOUND: "Acara panitia tidak ditemukan.",
     ERR_NO_NAMA: "Nama lengkap wajib diisi (minimal 2 huruf).",
-    ERR_NOT_FOUND: "Link absensi tidak ditemukan atau kodenya salah.",
-    ERR_NOT_PUBLIC: "Sesi ini tidak membuka mode absen publik/Meet.",
-    ERR_PIN_SALAH: "PIN rapat tidak cocok — cek PIN terbaru di layar Meet.",
+    ERR_NOT_FOUND: "Link absensi tidak ditemukan atau kodenya sudah diganti.",
+    ERR_NOT_PUBLIC: "Sesi ini mewajibkan login akun pengurus OSIS.",
+    ERR_PIN_SALAH: "PIN sesi tidak cocok — cek PIN yang tampil di layar operator.",
+    LOGIN_REQUIRED: "Sesi ini khusus pengurus OSIS. Login dulu untuk absen.",
     ERR_BELUM_MIGRASI:
-      "Migrasi SQL Absen QR v2 belum dijalankan di Supabase.",
+      "Migrasi SQL Absen QR belum dijalankan di Supabase.",
   };
   return m[String(kode || "")] || String(kode || "Gagal memproses.");
 }
@@ -906,11 +927,11 @@ export async function setSemuaAbsensiPanitia(params: {
   cekOk(data);
 }
 
-// ================= ABSENSI QR V2 =================
+// ================= ABSENSI QR V3 (TERPADU, TANPA REFRESH 20 DTK) =================
 
 export async function qrAbsenSesiList(params: {
   userId: number;
-  target: QrTarget;
+  target: QrTarget | "all";
   angkatanId?: number | null;
   acaraId?: number | null;
 }): Promise<QrSesiListResult> {
@@ -931,6 +952,7 @@ export async function qrAbsenSesiList(params: {
   const res = (data || {}) as Partial<QrSesiListResult>;
   return {
     status: String(res.status || "ERR_UNKNOWN"),
+    v3: Boolean(res.v3),
     server_now: res.server_now,
     is_operator: Boolean(res.is_operator),
     auto_published: Number(res.auto_published || 0),
@@ -951,6 +973,7 @@ export async function qrAbsenSesiBuat(params: {
   allowPublik?: boolean;
   pinPublik?: string | null;
 }): Promise<QrSesiBuatResult> {
+  const cleanPin = (params.pinPublik || "").trim() || null;
   const { data, error } = await supabase.rpc("qr_absen_sesi_buat", {
     p_user_id: params.userId,
     p_target: params.target,
@@ -963,7 +986,7 @@ export async function qrAbsenSesiBuat(params: {
     p_acara_id: params.acaraId ? Number(params.acaraId) : null,
     p_angkatan_id: params.angkatanId ?? null,
     p_allow_publik: Boolean(params.allowPublik),
-    p_pin_publik: params.allowPublik ? (params.pinPublik || "").trim() || null : null,
+    p_pin_publik: cleanPin,
   });
   if (error) throw error;
   return (data || { status: "ERR_UNKNOWN" }) as QrSesiBuatResult;
@@ -975,14 +998,27 @@ export async function qrAbsenSesiPublikAtur(params: {
   allowPublik: boolean;
   pinPublik?: string | null;
 }): Promise<QrPublikAturResult> {
+  const cleanPin = (params.pinPublik || "").trim() || null;
   const { data, error } = await supabase.rpc("qr_absen_sesi_publik_atur", {
     p_user_id: params.userId,
     p_sesi_id: Number(params.sesiId),
     p_allow_publik: Boolean(params.allowPublik),
-    p_pin_publik: params.allowPublik ? (params.pinPublik || "").trim() || null : null,
+    p_pin_publik: cleanPin,
   });
   if (error) throw error;
   return (data || { status: "ERR_UNKNOWN" }) as QrPublikAturResult;
+}
+
+export async function qrAbsenSesiResetKode(params: {
+  userId: number;
+  sesiId: number;
+}): Promise<QrSesiResetKodeResult> {
+  const { data, error } = await supabase.rpc("qr_absen_sesi_reset_kode", {
+    p_user_id: params.userId,
+    p_sesi_id: Number(params.sesiId),
+  });
+  if (error) throw error;
+  return (data || { status: "ERR_UNKNOWN" }) as QrSesiResetKodeResult;
 }
 
 export async function qrAbsenPublikInfo(
@@ -1003,7 +1039,7 @@ export async function qrAbsenPublikSubmit(params: {
   kelas?: string;
   tahun?: number | null;
   angkatanLabel?: string;
-  status?: "hadir" | "izin";
+  status?: "hadir" | "izin" | "sakit";
   alasan?: string;
   pin?: string;
   deviceId?: string;
@@ -1127,6 +1163,12 @@ export async function qrAbsenDraftHapus(params: {
 
 export async function qrAbsenKartuToken(): Promise<QrKartuTokenResult> {
   const { data, error } = await supabase.rpc("qr_absen_kartu_token");
+  if (error) throw error;
+  return (data || { status: "ERR_UNKNOWN" }) as QrKartuTokenResult;
+}
+
+export async function qrAbsenKartuReset(): Promise<QrKartuTokenResult> {
+  const { data, error } = await supabase.rpc("qr_absen_kartu_reset");
   if (error) throw error;
   return (data || { status: "ERR_UNKNOWN" }) as QrKartuTokenResult;
 }

@@ -88,40 +88,12 @@ function supabaseAuthStorageKey(): string | null {
   }
 }
 
-/** Ambil refresh_token yang sedang tersimpan di localStorage (tanpa menyentuh server). */
-export function readStoredRefreshToken(): string | null {
-  try {
-    const key = supabaseAuthStorageKey();
-    const raw = key ? localStorage.getItem(key) : null;
-    if (!raw) return null;
-    const p = JSON.parse(raw) as {
-      refresh_token?: string;
-      currentSession?: { refresh_token?: string };
-    } | null;
-    return p?.refresh_token || p?.currentSession?.refresh_token || null;
-  } catch {
-    return null;
-  }
-}
-
-/** Hapus sesi Supabase dari localStorage TANPA mencabut sesi di server. */
-export function clearStoredSupabaseSession(): void {
-  try {
-    const key = supabaseAuthStorageKey();
-    if (key) localStorage.removeItem(key);
-  } catch {
-    // Abaikan error storage
-  }
-}
-
 /** Cek apakah localStorage masih menyimpan refresh_token Supabase. */
 export function hasStoredSupabaseSession(): boolean {
   if (typeof localStorage === "undefined") return false;
   try {
-    const host = new URL(APP_CONFIG.SUPABASE_URL).hostname;
-    const projectRef = host.split(".")[0];
-    if (!projectRef) return false;
-    const raw = localStorage.getItem(`sb-${projectRef}-auth-token`);
+    const key = supabaseAuthStorageKey();
+    const raw = key ? localStorage.getItem(key) : null;
     if (!raw) return false;
     const parsed = JSON.parse(raw) as {
       refresh_token?: string;

@@ -4,6 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
   Camera,
+  Check,
+  ChevronRight,
   ClipboardCheck,
   CreditCard,
   Database,
@@ -15,9 +17,11 @@ import {
   Plus,
   QrCode,
   Send,
+  Share2,
   ShieldCheck,
   UserCheck,
   UserPlus,
+  Users,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,34 +40,43 @@ import {
   qrAbsenDraftHapus,
   qrAbsenDraftSet,
   qrAbsenScanKartu,
-  qrAbsenScanSesi,
   qrAbsenSesiBatal,
   qrAbsenSesiBuat,
   qrAbsenSesiPublikAtur,
   qrAbsenSesiPublish,
+  qrAbsenSesiResetKode,
   qrAbsenSesiUbah,
   type AbsensiStatus,
-  type QrDraftItem,
   type QrSesiItem,
   type QrTarget,
 } from "@/api/absensi";
 import {
+  extractAbsenKodeFromScan,
   fetchQrSesiOverview,
+  formatRekapWaDraft,
   generateRandomPin,
+  metodeLabel,
   sesiTitle,
+  statusBadgeVariant,
   targetLabel,
   toLocalDateTimeVal,
   type QrAcaraInfo,
   type QrRosterCandidate,
   type QrTabId,
 } from "@/components/absensi/AbsensiQrShared";
-import { playBeep, type ScanFeedback } from "@/components/absensi/qr/qr-runtime";
+import {
+  playBeep,
+  type ScanFeedback,
+} from "@/components/absensi/qr/qr-runtime";
 import { QrActiveSessionView } from "@/components/absensi/qr/QrActiveSessionView";
 import { QrCreateSesiSheet } from "@/components/absensi/qr/QrCreateSesiSheet";
+import type { QrParticipantTab } from "@/components/absensi/qr/QrDraftListCard";
 import { QrEditJadwalSheet } from "@/components/absensi/qr/QrEditJadwalSheet";
 import { QrKartuTab } from "@/components/absensi/qr/QrKartuTab";
 import { QrScanTab } from "@/components/absensi/qr/QrScanTab";
 import { useQrTokens } from "@/components/absensi/qr/useQrTokens";
+import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
+import { OsisDetailDialog } from "@/components/osis/OsisDetailDialog";
 import { OsisFab, type OsisFabAction } from "@/components/osis/OsisFab";
 import {
   OsisGoPill,
@@ -81,7 +94,6 @@ import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
-import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 
 function parseTarget(raw: string | null): QrTarget {
   if (raw === "kegiatan" || raw === "panitia" || raw === "rutin") return raw;
@@ -127,8 +139,10 @@ export function AbsensiQrPage() {
   );
   const [opMode, setOpMode] = React.useState<"tampil" | "scan">("tampil");
   const [bigQr, setBigQr] = React.useState(false);
+  const [participantTab, setParticipantTab] =
+    React.useState<QrParticipantTab>("masuk");
 
-  // Create session sheet state
+  // Create session sheet state (default Wajib Login OSIS -> formAllowPublik = false)
   const [createOpen, setCreateOpen] = React.useState(false);
   const [formTarget, setFormTarget] = React.useState<QrTarget>(initTarget);
   const [selectedAcaraId, setSelectedAcaraId] = React.useState<number | null>(
@@ -153,21 +167,23 @@ export function AbsensiQrPage() {
   const [formUsePin, setFormUsePin] = React.useState(false);
   const [formPinPublik, setFormPinPublik] = React.useState("");
   const [creatingSesi, setCreatingSesi] = React.useState(false);
-  const [savingPublik, setSavingPublik] = React.useState(false);
 
-  // Manual draft picker
-  const [manualOpen, setManualOpen] = React.useState(false);
-  const [manualStatus, setManualStatus] =
-    React.useState<AbsensiStatus>("hadir");
-  const [manualAlasan, setManualAlasan] = React.useState("");
-  const [manualQ, setManualQ] = React.useState("");
-  const [manualBusy, setManualBusy] = React.useState(false);
+  // Operator controls busy states
+  const [draftBusy, setDraftBusy] = React.useState(false);
+  const [savingAkses, setSavingAkses] = React.useState(false);
+  const [resettingKode, setResettingKode] = React.useState(false);
 
   // Edit jadwal sheet
   const [editJadwalOpen, setEditJadwalOpen] = React.useState(false);
   const [editPublish, setEditPublish] = React.useState("");
   const [editAutoAlpha, setEditAutoAlpha] = React.useState(false);
   const [savingJadwal, setSavingJadwal] = React.useState(false);
+
+  // Riwayat published detail dialog
+  const [historyDetail, setHistoryDetail] = React.useState<QrSesiItem | null>(
+    null,
+  );
+  const [copiedHistoryWa, setCopiedHistoryWa] = React.useState(false);
 
   // Confirm dialogs
   const [confirmPublish, setConfirmPublish] = React.useState(false);
@@ -183,7 +199,7 @@ export function AbsensiQrPage() {
   const clockOffsetRef = React.useRef(0);
   const autoPubLockRef = React.useRef(false);
 
-  // Sync bila URL query berubah dari link eksternal (mis. klik banner/FAB)
+  // Sync bila URL query berubah dari link eksternal
   const spString = searchParams.toString();
   React.useEffect(() => {
     const sp = new URLSearchParams(spString);
@@ -197,7 +213,6 @@ export function AbsensiQrPage() {
     if (ac > 0) setSelectedAcaraId(ac);
   }, [spString, canManage]);
 
-  // Pastikan non-operator tidak nyangkut di tab kelola
   React.useEffect(() => {
     if (!canManage && tab === "kelola") {
       setTab("scan");
@@ -205,7 +220,7 @@ export function AbsensiQrPage() {
     }
   }, [canManage, tab]);
 
-  // ================= UNIFIED QR OVERVIEW QUERY =================
+  // ================= UNIFIED QR OVERVIEW QUERY (1 RPC di v3) =================
   const {
     data: overviewData,
     isLoading: loadingOverview,
@@ -215,7 +230,7 @@ export function AbsensiQrPage() {
     queryKey: ["qr-sesi-overview", user?.id ?? 0, angkatanAktif ?? 0],
     enabled: Boolean(user?.id),
     queryFn: () => fetchQrSesiOverview(user!.id, angkatanAktif),
-    refetchInterval: tab === "kelola" ? 5000 : 10000,
+    refetchInterval: tab === "kelola" ? 6000 : 15000,
   });
 
   const handlePublished = React.useCallback(() => {
@@ -239,7 +254,6 @@ export function AbsensiQrPage() {
     [overviewData?.published],
   );
 
-  // Sesi aktif: pilih yang cocok ID, atau otomatis buka sesi aktif pertama
   const sesiAktif = React.useMemo(() => {
     if (allActiveDrafts.length === 0) return null;
     if (sesiAktifId != null) {
@@ -273,7 +287,10 @@ export function AbsensiQrPage() {
   const { data: acaraRes } = useQuery({
     queryKey: ["absensi-acara", angkatanAktif ?? 0],
     enabled:
-      canManage && (createOpen || sesiAktif?.target === "panitia" || formTarget === "panitia"),
+      canManage &&
+      (createOpen ||
+        sesiAktif?.target === "panitia" ||
+        formTarget === "panitia"),
     queryFn: () => fetchAbsensiAcara(angkatanAktif),
   });
 
@@ -303,7 +320,6 @@ export function AbsensiQrPage() {
     [activeAcara],
   );
 
-  // Tahun aktif & default periode
   const globalAktifYears = React.useMemo(
     () =>
       periodeSemua
@@ -365,7 +381,6 @@ export function AbsensiQrPage() {
     }
   }, [defaultTahun, formTahunTouched]);
 
-  // Panitia roster untuk sesi aktif atau sheet buat sesi
   const panitiaAcaraId =
     sesiAktif?.target === "panitia"
       ? (sesiAktif.acara_id ?? null)
@@ -379,7 +394,7 @@ export function AbsensiQrPage() {
     queryFn: () => fetchAbsensiPanitia(angkatanAktif, panitiaAcaraId),
   });
 
-  // Roster kandidat untuk Tambah Manual di Control Room
+  // Roster kandidat untuk tab "Belum Absen" & progress di Control Room
   const qrRoster = React.useMemo<QrRosterCandidate[]>(() => {
     if (sesiAktif?.target === "panitia") {
       return (panitiaRes?.rows || []).map((p) => ({
@@ -420,7 +435,13 @@ export function AbsensiQrPage() {
     }
     out.sort((x, y) => x.nama.localeCompare(y.nama, "id"));
     return out;
-  }, [sesiAktif?.target, sesiAktif?.tahun_roster, panitiaRes?.rows, anggotaAll, tahunAktifList]);
+  }, [
+    sesiAktif?.target,
+    sesiAktif?.tahun_roster,
+    panitiaRes?.rows,
+    anggotaAll,
+    tahunAktifList,
+  ]);
 
   // Sync clock offset & auto-published toast
   React.useEffect(() => {
@@ -434,30 +455,24 @@ export function AbsensiQrPage() {
     }
   }, [overviewData?.serverNow, overviewData?.autoPublished, handlePublished]);
 
+  // Static QR + Countdown hook (TANPA refresh 20 detik!)
   const {
     nowMs,
-    sisaDetik,
-    rotPct,
-    sesiQrState,
     kartuQrState,
-    resetSesiQr,
+    loadingKartu,
+    resettingKartu,
+    resetKartu,
   } = useQrTokens({
     open: true,
     tab,
-    opMode,
-    sesiAktif,
+    hasActiveDrafts: allActiveDrafts.length > 0,
     user,
     isSimulasiUser,
-    bigQr,
     belumMigrasi,
     clockOffsetRef,
-    onPublished: handlePublished,
-    refetchSesi: async () => {
-      await refetchOverview();
-    },
   });
 
-  // Trigger instan saat countdown menyentuh 00:00
+  // Trigger instan saat countdown Auto-Publish menyentuh 00:00
   React.useEffect(() => {
     if (allActiveDrafts.length === 0) return;
     const due = allActiveDrafts.some(
@@ -499,9 +514,8 @@ export function AbsensiQrPage() {
     setSesiAktifId(s.id);
     setOpMode("tampil");
     setBigQr(false);
-    setManualOpen(false);
+    setParticipantTab("masuk");
     setOpFeedback(null);
-    resetSesiQr();
     syncUrl({ tab: "kelola", sesiId: s.id });
   }
 
@@ -523,8 +537,9 @@ export function AbsensiQrPage() {
     setEditJadwalOpen(true);
   }
 
+  // ============ FORM DRAFTS ============
   const createQrDraftKey = React.useMemo(
-    () => makeDraftKey(user?.id, "absensi-qr-create", "create"),
+    () => makeDraftKey(user?.id, "absensi-qr-create-v3", "create"),
     [user?.id],
   );
 
@@ -705,8 +720,8 @@ export function AbsensiQrPage() {
     }
 
     const cleanPin = formPinPublik.trim().toUpperCase();
-    if (formAllowPublik && formUsePin && cleanPin.length < 4) {
-      toast.error("PIN rapat minimal 4 huruf/angka ya.");
+    if (formUsePin && cleanPin.length < 4) {
+      toast.error("PIN sesi minimal 4 huruf/angka ya.");
       return;
     }
 
@@ -739,7 +754,7 @@ export function AbsensiQrPage() {
         acaraId: formTarget === "panitia" ? (acaraInfo?.id ?? null) : null,
         angkatanId: targetAngkatanId,
         allowPublik: formAllowPublik,
-        pinPublik: formAllowPublik && formUsePin ? cleanPin : null,
+        pinPublik: formUsePin ? cleanPin : null,
       });
 
       if (r.status !== "OK" || !r.sesi_id) {
@@ -750,7 +765,11 @@ export function AbsensiQrPage() {
         const ms = new Date(r.server_now).getTime();
         if (Number.isFinite(ms)) clockOffsetRef.current = ms - Date.now();
       }
-      toast.success("Sesi Draft QR dimulai!");
+      toast.success(
+        r.kode_publik
+          ? `Sesi QR dimulai! Kode: ${r.kode_publik}`
+          : "Sesi QR dimulai!",
+      );
       void aktivitasCatat(
         "mulai_sesi_qr",
         "Absensi QR",
@@ -758,13 +777,13 @@ export function AbsensiQrPage() {
         user,
       );
       clearCreateQrDraft();
-      resetSesiQr();
       const newId = Number(r.sesi_id);
       setCreateOpen(false);
       setTab("kelola");
       setMobileTab("main");
       setSesiAktifId(newId);
       setOpMode("tampil");
+      setParticipantTab("masuk");
       syncUrl({ tab: "kelola", sesiId: newId });
       await refetchOverview();
     } catch (err) {
@@ -777,44 +796,70 @@ export function AbsensiQrPage() {
     }
   }
 
-  async function handleAturPublik(params: {
+  async function handleAturAkses(params: {
     allowPublik: boolean;
     pinPublik: string | null;
   }) {
-    if (!user || !sesiAktif || !butuh("absensi") || savingPublik) return;
+    if (!user || !sesiAktif || !butuh("absensi") || savingAkses) return;
     const cleanPin = (params.pinPublik || "").trim().toUpperCase();
-    if (params.allowPublik && cleanPin && cleanPin.length < 4) {
-      toast.error("PIN rapat minimal 4 huruf/angka ya.");
+    if (cleanPin && cleanPin.length < 4) {
+      toast.error("PIN sesi minimal 4 huruf/angka ya.");
       return;
     }
 
-    setSavingPublik(true);
+    setSavingAkses(true);
     try {
       const r = await qrAbsenSesiPublikAtur({
         userId: user.id,
         sesiId: sesiAktif.id,
         allowPublik: params.allowPublik,
-        pinPublik: params.allowPublik ? cleanPin || null : null,
+        pinPublik: cleanPin || null,
       });
       if (r.status !== "OK") {
         toast.error(pesanQr(r.status));
         return;
       }
-      toast.success(
-        params.allowPublik
-          ? cleanPin
-            ? `Mode Google Meet aktif (PIN: ${cleanPin}).`
-            : "Mode Google Meet aktif (tanpa PIN)."
-          : "Mode Google Meet dimatikan.",
-      );
+      const modeTxt = params.allowPublik
+        ? "Terbuka (tanpa login)"
+        : "Wajib Login OSIS";
+      const pinTxt = cleanPin ? ` · PIN: ${cleanPin}` : " · Tanpa PIN";
+      toast.success(`Pengaturan disimpan (${modeTxt}${pinTxt}).`);
       await refetchOverview();
     } catch (err) {
       toast.error(
-        "Gagal ubah pengaturan Meet: " +
+        "Gagal ubah akses sesi: " +
           (err instanceof Error ? err.message : "cek koneksi"),
       );
     } finally {
-      setSavingPublik(false);
+      setSavingAkses(false);
+    }
+  }
+
+  async function handleResetKode(): Promise<boolean> {
+    if (!user || !sesiAktif || !butuh("absensi") || resettingKode) return false;
+    setResettingKode(true);
+    try {
+      const r = await qrAbsenSesiResetKode({
+        userId: user.id,
+        sesiId: sesiAktif.id,
+      });
+      if (r.status !== "OK") {
+        toast.error(pesanQr(r.status));
+        return false;
+      }
+      toast.success(
+        `Kode QR diganti ke ${r.kode_publik || "kode baru"}! QR lama otomatis hangus.`,
+      );
+      await refetchOverview();
+      return true;
+    } catch (err) {
+      toast.error(
+        "Gagal mengganti kode QR: " +
+          (err instanceof Error ? err.message : "cek koneksi"),
+      );
+      return false;
+    } finally {
+      setResettingKode(false);
     }
   }
 
@@ -852,65 +897,48 @@ export function AbsensiQrPage() {
     }
   }
 
-  async function handleTambahManual(item: QrRosterCandidate) {
-    if (!user || !sesiAktif || !butuh("absensi") || manualBusy) return;
-    setManualBusy(true);
+  async function handleSetDraftItem(params: {
+    nama: string;
+    status: AbsensiStatus;
+    alasan: string;
+    panitiaId?: number | null;
+    tahun?: number | null;
+  }): Promise<boolean> {
+    if (!user || !sesiAktif || !butuh("absensi") || draftBusy) return false;
+    setDraftBusy(true);
     try {
       const r = await qrAbsenDraftSet({
         userId: user.id,
         sesiId: sesiAktif.id,
-        nama: item.nama,
-        status: manualStatus,
-        alasan: manualAlasan.slice(0, 200),
-        panitiaId: item.panitiaId,
-        tahun: item.tahun,
+        nama: params.nama,
+        status: params.status,
+        alasan: params.alasan.slice(0, 200),
+        panitiaId: params.panitiaId,
+        tahun: params.tahun,
       });
       if (r.status !== "OK") {
         toast.error(pesanQr(r.status));
-        return;
+        return false;
       }
-      toast.success(`${item.nama} masuk draft (${manualStatus}).`);
+      toast.success(
+        `${params.nama} disimpan (${labelAbsensiStatus(params.status)}).`,
+      );
       await refetchOverview();
+      return true;
     } catch (err) {
       toast.error(
-        "Gagal tambah ke draft: " +
+        "Gagal menyimpan draft: " +
           (err instanceof Error ? err.message : "cek koneksi"),
       );
+      return false;
     } finally {
-      setManualBusy(false);
-    }
-  }
-
-  async function handleCycleDraftStatus(row: QrDraftItem) {
-    if (!user || !sesiAktif || !butuh("absensi")) return;
-    const order: AbsensiStatus[] = ["hadir", "izin", "sakit", "alpha"];
-    const next = order[(order.indexOf(row.status) + 1) % order.length];
-    try {
-      const r = await qrAbsenDraftSet({
-        userId: user.id,
-        sesiId: sesiAktif.id,
-        nama: row.nama,
-        status: next,
-        alasan: next === "hadir" ? "" : row.alasan || "",
-        panitiaId: row.panitia_id,
-        tahun: row.tahun,
-      });
-      if (r.status !== "OK") {
-        toast.error(pesanQr(r.status));
-        return;
-      }
-      toast.info(`${row.nama} diubah ke ${labelAbsensiStatus(next)}.`);
-      await refetchOverview();
-    } catch (err) {
-      toast.error(
-        "Gagal ubah status: " +
-          (err instanceof Error ? err.message : "cek koneksi"),
-      );
+      setDraftBusy(false);
     }
   }
 
   async function handleHapusDraft(draftId: number) {
-    if (!user || !butuh("absensi")) return;
+    if (!user || !butuh("absensi") || draftBusy) return;
+    setDraftBusy(true);
     try {
       const r = await qrAbsenDraftHapus({ userId: user.id, draftId });
       if (r.status !== "OK") {
@@ -924,6 +952,8 @@ export function AbsensiQrPage() {
         "Gagal hapus draft: " +
           (err instanceof Error ? err.message : "cek koneksi"),
       );
+    } finally {
+      setDraftBusy(false);
     }
   }
 
@@ -996,84 +1026,45 @@ export function AbsensiQrPage() {
     }
   }
 
+  // Scanner user: SELALU arahkan ke halaman konfirmasi /absen/:kode
   async function handleScanSesiUser(raw: string): Promise<boolean> {
-    const meetMatch = raw
-      .trim()
-      .match(/(?:^|\/)absen\/([A-Za-z0-9-]{4,24})(?:[/?#]|$)/i);
-    if (meetMatch?.[1]) {
+    const clean = raw.trim();
+    const kode = extractAbsenKodeFromScan(clean);
+    if (kode) {
       playBeep(true);
       try {
         navigator.vibrate?.(70);
       } catch {
         // ignore
       }
-      const kode = meetMatch[1].toUpperCase();
-      toast.success(`Membuka absen rapat (${kode})...`);
+      toast.success(`Membuka halaman absen (${kode})...`);
       navigate(`/absen/${encodeURIComponent(kode)}`);
       return true;
     }
 
-    if (!raw.startsWith("QR1|S|")) {
-      const msg = raw.startsWith("QR1|U|")
-        ? pesanQr("ERR_BUKAN_QR_SESI")
+    playBeep(false);
+    const isKartu = clean.startsWith("QR2|U|") || clean.startsWith("QR1|U|");
+    const msg = isKartu
+      ? pesanQr("ERR_BUKAN_QR_SESI")
+      : clean.startsWith("QR1|S|")
+        ? "QR format lama (dinamis) sudah tidak dipakai. Minta operator tampilkan QR versi terbaru."
         : pesanQr("ERR_TOKEN");
-      playBeep(false);
-      setUserFeedback({ kind: "err", title: "QR tidak sesuai", desc: msg });
-      return false;
-    }
-
-    try {
-      const r = await qrAbsenScanSesi(raw);
-      if (r.status === "OK" || r.status === "OK_SUDAH") {
-        playBeep(true);
-        try {
-          navigator.vibrate?.(70);
-        } catch {
-          // ignore
-        }
-        const keg = r.kegiatan || "Sesi Absen";
-        const pubJam = fmtJam(r.publish_at);
-        const title =
-          r.status === "OK"
-            ? `Masuk draft! (${r.nama || "-"})`
-            : `Kamu sudah di draft (${r.nama || "-"})`;
-        setUserFeedback({
-          kind: r.status === "OK" ? "ok" : "info",
-          title,
-          desc: `${keg} · Masuk ke list absen otomatis jam ${pubJam}.`,
-        });
-        if (r.status === "OK") toast.success(title);
-        else toast.info(title);
-        void aktivitasCatat(
-          "absen_qr_scan_sesi",
-          "Absensi QR",
-          String(r.nama || ""),
-          user,
-        );
-        void refetchOverview();
-        return true;
-      }
-
-      playBeep(false);
-      const msg = pesanQr(r.status, r);
-      setUserFeedback({ kind: "err", title: "Gagal absen", desc: msg });
-      toast.error(msg);
-      return false;
-    } catch (err) {
-      toast.error(
-        "Gagal memproses QR: " +
-          (err instanceof Error ? err.message : "cek koneksi"),
-      );
-      return false;
-    }
+    setUserFeedback({ kind: "err", title: "QR tidak sesuai", desc: msg });
+    return false;
   }
 
+  function handleOpenKodeManual(kode: string) {
+    navigate(`/absen/${encodeURIComponent(kode.trim().toUpperCase())}`);
+  }
+
+  // Scanner operator: terima Kartu ID permanen QR2|U|... (dan fallback QR1|U|...)
   async function handleScanKartuOp(raw: string): Promise<boolean> {
     if (!user || !sesiAktif) return false;
-    if (!raw.startsWith("QR1|U|")) {
-      const msg = raw.startsWith("QR1|S|")
-        ? pesanQr("ERR_BUKAN_KARTU")
-        : pesanQr("ERR_TOKEN");
+    const clean = raw.trim();
+    if (!clean.startsWith("QR2|U|") && !clean.startsWith("QR1|U|")) {
+      const isSesi =
+        Boolean(extractAbsenKodeFromScan(clean)) || clean.startsWith("QR1|S|");
+      const msg = isSesi ? pesanQr("ERR_BUKAN_KARTU") : pesanQr("ERR_TOKEN");
       playBeep(false);
       setOpFeedback({ kind: "err", title: "QR tidak sesuai", desc: msg });
       return false;
@@ -1083,7 +1074,7 @@ export function AbsensiQrPage() {
       const r = await qrAbsenScanKartu({
         userId: user.id,
         sesiId: sesiAktif.id,
-        token: raw,
+        token: clean,
       });
       if (r.status === "OK" || r.status === "OK_SUDAH") {
         playBeep(true);
@@ -1130,6 +1121,17 @@ export function AbsensiQrPage() {
     }
   }
 
+  async function handleCopyHistoryRekapWa(sesi: QrSesiItem) {
+    try {
+      await navigator.clipboard.writeText(formatRekapWaDraft(sesi));
+      setCopiedHistoryWa(true);
+      toast.success(`Rekap WA disalin (${sesi.draft.length} orang)!`);
+      window.setTimeout(() => setCopiedHistoryWa(false), 1800);
+    } catch {
+      toast.error("Gagal menyalin ke clipboard.");
+    }
+  }
+
   const sudahDraftSaya = React.useMemo(
     () =>
       isSimulasiUser
@@ -1138,7 +1140,7 @@ export function AbsensiQrPage() {
     [allActiveDrafts, isSimulasiUser],
   );
 
-  // Smart FAB khusus Operator (Ctrl+Enter + angka 1-4 di Speed-Dial)
+  // Smart FAB khusus Operator
   const fabActions = React.useMemo<OsisFabAction[]>(() => {
     if (!canManage || belumMigrasi) return [];
     if (tab === "kelola" && sesiAktif) {
@@ -1151,17 +1153,17 @@ export function AbsensiQrPage() {
           onClick: () => setConfirmPublish(true),
         },
         {
-          id: "qr-manual",
-          label: "Tambah Manual",
+          id: "qr-belum",
+          label: "Cek Belum Absen",
           icon: UserPlus,
           onClick: () => {
-            setManualOpen(true);
+            setParticipantTab("belum");
             setMobileTab("side");
           },
         },
         {
           id: "qr-proyektor",
-          label: "Mode Proyektor",
+          label: "Layar Proyektor / Meet",
           icon: Maximize2,
           hidden: opMode !== "tampil",
           onClick: () => setBigQr(true),
@@ -1190,11 +1192,10 @@ export function AbsensiQrPage() {
       <OsisHero
         icon={QrCode}
         iconTone="yellow"
-        kicker="SEKRETARIS OSIS · QR DINAMIS"
+        kicker="SEKRETARIS OSIS · ABSENSI QR TERPADU"
         title="Absensi QR"
-        subtitle="Scan QR sesi, tunjukkan Kartu ID dinamis, atau kelola sesi absensi anti-screenshot."
+        subtitle="Satu QR & satu link tetap untuk rapat tatap muka maupun Google Meet, plus Kartu ID permanen pengurus."
         rightSlot={
-          /* 1 Sleek Segmented Mode Switcher menyatu di Hero (nol kotak bertumpuk) */
           <div
             role="tablist"
             aria-label="Mode Absensi QR"
@@ -1287,12 +1288,12 @@ export function AbsensiQrPage() {
           contentClassName="p-6 text-center space-y-2"
         >
           <div className="text-sm font-black">
-            Tabel Absen QR v2 belum dipasang di Supabase
+            Tabel Absen QR belum dipasang di Supabase
           </div>
           <p className="text-xs font-semibold text-[var(--gray)]">
             Jalankan file{" "}
             <code className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)]">
-              database/migrations/migrasi-absensi-qr-v2.sql
+              database/migrations/migrasi-absensi-qr-v3.sql
             </code>{" "}
             di Supabase SQL Editor dulu agar fitur Absen QR aktif.
           </p>
@@ -1303,19 +1304,15 @@ export function AbsensiQrPage() {
             sesiAktif={sesiAktif}
             allActiveDrafts={allActiveDrafts}
             nowMs={nowMs}
-            sisaDetik={sisaDetik}
-            rotPct={rotPct}
             opMode={opMode}
             bigQr={bigQr}
-            sesiQrState={sesiQrState}
             opFeedback={opFeedback}
             roster={qrRoster}
-            manualOpen={manualOpen}
-            manualStatus={manualStatus}
-            manualAlasan={manualAlasan}
-            manualQ={manualQ}
-            manualBusy={manualBusy}
-            savingPublik={savingPublik}
+            participantTab={participantTab}
+            onParticipantTabChange={setParticipantTab}
+            draftBusy={draftBusy}
+            savingAkses={savingAkses}
+            resettingKode={resettingKode}
             refreshingDraft={fetchingOverview}
             mobileTab={mobileTab}
             onMobileTabChange={setMobileTab}
@@ -1333,23 +1330,16 @@ export function AbsensiQrPage() {
             onToggleBigQr={() => setBigQr((v) => !v)}
             onCloseBigQr={() => setBigQr(false)}
             onScanKartuOp={handleScanKartuOp}
-            onToggleManual={() => {
-              setManualOpen((v) => !v);
-              setManualQ("");
-            }}
-            onManualStatusChange={setManualStatus}
-            onManualAlasanChange={setManualAlasan}
-            onManualQChange={setManualQ}
-            onTambahManual={handleTambahManual}
-            onCycleDraftStatus={handleCycleDraftStatus}
+            onSetDraftItem={handleSetDraftItem}
             onHapusDraft={handleHapusDraft}
-            onAturPublik={handleAturPublik}
+            onAturAkses={handleAturAkses}
+            onResetKode={handleResetKode}
             onOpenEditJadwal={openEditJadwalSheet}
             onOpenConfirmBatal={() => setConfirmBatal(true)}
             onOpenConfirmPublish={() => setConfirmPublish(true)}
           />
         ) : (
-          /* Operator Idle Workspace (70/30 — bersih tanpa form panjang di halaman) */
+          /* Operator Idle Workspace */
           <OsisWorkspace
             mainLabel="Sesi QR"
             sideLabel="Ringkasan"
@@ -1390,8 +1380,9 @@ export function AbsensiQrPage() {
                   </span>
                   <span>
                     Klik <b className="text-[var(--ink)]">Mulai Sesi QR</b>{" "}
-                    (atau tekan <kbd className="font-mono font-black">Ctrl+Enter</kbd>),
-                    pilih Rutin / Kegiatan / Panitia.
+                    (atau tekan{" "}
+                    <kbd className="font-mono font-black">Ctrl+Enter</kbd>),
+                    pilih Rutin / Kegiatan / Panitia, atur akses &amp; PIN.
                   </span>
                 </div>
                 <div className="flex gap-2.5">
@@ -1399,8 +1390,8 @@ export function AbsensiQrPage() {
                     2
                   </span>
                   <span>
-                    Tampilkan QR dinamis 20 dtk di layar/proyektor, atau scan
-                    Kartu ID pengurus.
+                    Tampilkan 1 QR tetap di layar/proyektor, bagikan link di
+                    chat Meet, atau scan Kartu ID permanen pengurus.
                   </span>
                 </div>
                 <div className="flex gap-2.5">
@@ -1408,8 +1399,8 @@ export function AbsensiQrPage() {
                     3
                   </span>
                   <span>
-                    Hasil scan masuk draft dulu lalu otomatis publish saat
-                    waktunya tiba (atau klik Publish Sekarang).
+                    Pantau siapa yang sudah &amp; belum masuk secara live, lalu
+                    otomatis publish saat waktunya tiba (atau Publish Sekarang).
                   </span>
                 </div>
               </OsisPanel>
@@ -1418,7 +1409,7 @@ export function AbsensiQrPage() {
             <section className="osis-main">
               <OsisPanel
                 title="Control Room Absen QR"
-                subtitle="Kelola sesi presensi QR Rutin, Kegiatan, maupun Panitia dari satu tempat"
+                subtitle="Satu QR & link tetap untuk tatap muka maupun Google Meet"
                 icon={QrCode}
                 iconTone="yellow"
                 contentClassName="p-6 sm:p-8"
@@ -1438,9 +1429,9 @@ export function AbsensiQrPage() {
                         Belum ada sesi QR berjalan
                       </h3>
                       <p className="text-xs sm:text-[13px] font-semibold leading-relaxed text-[var(--gray)]">
-                        Buka sesi baru buat nampilin QR dinamis 20 detik, pantau
-                        pengurus yang masuk secara live, lalu auto-publish ke
-                        daftar absensi.
+                        Mulai sesi baru untuk membuat 1 QR &amp; link absensi
+                        yang langsung bisa discan pakai kamera HP biasa, scanner
+                        app, maupun dishare di Google Meet.
                       </p>
                     </div>
                     <Button type="button" onClick={openCreateSheet}>
@@ -1454,7 +1445,7 @@ export function AbsensiQrPage() {
               {publishedList.length > 0 && (
                 <OsisPanel
                   title="Riwayat Sesi Terakhir"
-                  subtitle="Sesi QR yang baru dipublish dalam 14 hari terakhir"
+                  subtitle="Klik sesi untuk melihat daftar peserta & salin Rekap WA (14 hari terakhir)"
                   icon={History}
                   iconTone="blue"
                   contentClassName="p-4 space-y-2"
@@ -1463,11 +1454,16 @@ export function AbsensiQrPage() {
                     const rk = s.ringkasan || {};
                     const ring = `${rk.hadir || 0}H · ${rk.izin || 0}I · ${rk.sakit || 0}S · ${rk.alpha || 0}A`;
                     return (
-                      <div
+                      <button
                         key={`${s.target}-${s.id}`}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5"
+                        type="button"
+                        onClick={() => {
+                          setCopiedHistoryWa(false);
+                          setHistoryDetail(s);
+                        }}
+                        className="flex w-full flex-wrap items-center justify-between gap-2 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper)] px-3.5 py-2.5 text-left transition-all hover:border-[var(--bd)] hover:bg-[var(--paper-2)] cursor-pointer"
                       >
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="truncate text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                               {sesiTitle(s)}
@@ -1477,15 +1473,18 @@ export function AbsensiQrPage() {
                             </Badge>
                           </div>
                           <div className="mt-0.5 text-[11px] font-semibold text-[var(--gray)]">
-                            {fmtTanggalPendek(s.tanggal)} · Masuk list jam{" "}
+                            {fmtTanggalPendek(s.tanggal)} · Dipublish jam{" "}
                             {fmtJam(s.published_at)}
                             {s.pengunggah ? ` · ${s.pengunggah}` : ""}
                           </div>
                         </div>
-                        <Badge variant="green" className="shrink-0 font-mono">
-                          {ring}
-                        </Badge>
-                      </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Badge variant="green" className="font-mono">
+                            {ring}
+                          </Badge>
+                          <ChevronRight className="h-4 w-4 text-[var(--gray)]" />
+                        </div>
+                      </button>
                     );
                   })}
                 </OsisPanel>
@@ -1496,16 +1495,18 @@ export function AbsensiQrPage() {
       ) : tab === "kartu" ? (
         <QrKartuTab
           kartuQrState={kartuQrState}
+          loadingKartu={loadingKartu}
+          resettingKartu={resettingKartu}
+          isSimulasiUser={isSimulasiUser}
           fallbackNama={user?.nama}
           jabatan={user?.jabatan}
           activeDrafts={allActiveDrafts}
           sudahDraftSaya={sudahDraftSaya}
           nowMs={nowMs}
-          sisaDetik={sisaDetik}
-          rotPct={rotPct}
           mobileTab={mobileTab}
           onMobileTabChange={setMobileTab}
           onSwitchToScan={() => handleSelectTab("scan")}
+          onResetKartu={resetKartu}
         />
       ) : (
         <QrScanTab
@@ -1515,6 +1516,7 @@ export function AbsensiQrPage() {
           mobileTab={mobileTab}
           onMobileTabChange={setMobileTab}
           onScanSesiUser={handleScanSesiUser}
+          onOpenKodeManual={handleOpenKodeManual}
           onSwitchToKartu={() => handleSelectTab("kartu")}
           feedback={userFeedback}
         />
@@ -1553,15 +1555,7 @@ export function AbsensiQrPage() {
         }}
         onApplyFormPreset={(minutes) => applyPreset(minutes, false)}
         onFormAutoAlphaChange={setFormAutoAlpha}
-        onFormAllowPublikChange={(checked) => {
-          setFormAllowPublik(checked);
-          if (checked) {
-            setFormTahun("__all__");
-            setFormTahunTouched(true);
-          } else if (defaultTahun != null) {
-            setFormTahun(String(defaultTahun));
-          }
-        }}
+        onFormAllowPublikChange={setFormAllowPublik}
         onFormUsePinChange={(checked) => {
           setFormUsePin(checked);
           if (checked && !formPinPublik.trim()) {
@@ -1599,6 +1593,131 @@ export function AbsensiQrPage() {
           />
         }
       />
+
+      {/* OsisDetailDialog: Detail Riwayat Sesi Published + Salin Rekap WA */}
+      <OsisDetailDialog
+        open={Boolean(historyDetail)}
+        onOpenChange={(open) => {
+          if (!open) setHistoryDetail(null);
+        }}
+        title={historyDetail ? sesiTitle(historyDetail) : "Riwayat Sesi"}
+        subtitle={
+          historyDetail
+            ? `${targetLabel(historyDetail.target)} · ${fmtTanggalPendek(historyDetail.tanggal)} · Dipublish jam ${fmtJam(historyDetail.published_at)}`
+            : ""
+        }
+        icon={History}
+        iconTone="blue"
+        size="lg"
+        footer={
+          historyDetail && historyDetail.draft.length > 0 ? (
+            <Button
+              type="button"
+              variant="yellow"
+              size="sm"
+              onClick={() => void handleCopyHistoryRekapWa(historyDetail)}
+            >
+              {copiedHistoryWa ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Share2 className="h-3.5 w-3.5" />
+              )}
+              <span>Salin Rekap WA</span>
+            </Button>
+          ) : undefined
+        }
+      >
+        {historyDetail && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-4 gap-2">
+              {(
+                [
+                  {
+                    lbl: "Hadir",
+                    val: historyDetail.ringkasan?.hadir || 0,
+                    cls: "bg-[var(--green-bg)] text-[var(--green)]",
+                  },
+                  {
+                    lbl: "Izin",
+                    val: historyDetail.ringkasan?.izin || 0,
+                    cls: "bg-[var(--yellow)]/25 text-[var(--tone-amber-fg)]",
+                  },
+                  {
+                    lbl: "Sakit",
+                    val: historyDetail.ringkasan?.sakit || 0,
+                    cls: "bg-[var(--paper-2)] text-[var(--tone-blue-fg)]",
+                  },
+                  {
+                    lbl: "Alpha",
+                    val: historyDetail.ringkasan?.alpha || 0,
+                    cls: "bg-[var(--tone-rose-bg)] text-[var(--red)]",
+                  },
+                ] as const
+              ).map((st) => (
+                <div
+                  key={st.lbl}
+                  className={cn(
+                    "rounded-[12px] border-2 border-[var(--bd)] px-2.5 py-2 text-center",
+                    st.cls,
+                  )}
+                >
+                  <div className="text-lg font-black tabular">{st.val}</div>
+                  <div className="text-[10px] font-black uppercase tracking-wider opacity-85">
+                    {st.lbl}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--gray)]">
+                <span className="inline-flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Peserta Tercatat ({historyDetail.draft.length})</span>
+                </span>
+                {historyDetail.pengunggah && (
+                  <span className="normal-case font-semibold">
+                    Operator: {historyDetail.pengunggah}
+                  </span>
+                )}
+              </div>
+
+              {historyDetail.draft.length === 0 ? (
+                <div className="rounded-[12px] border-2 border-dashed border-[var(--line)] p-5 text-center text-xs font-semibold text-[var(--gray)]">
+                  Tidak ada catatan draft pada sesi ini.
+                </div>
+              ) : (
+                <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                  {historyDetail.draft.map((d, idx) => (
+                    <div
+                      key={d.id}
+                      className="flex items-center justify-between gap-2 rounded-[11px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-extrabold text-[var(--ink)]">
+                          {idx + 1}. {d.nama}
+                        </div>
+                        <div className="truncate text-[11px] font-semibold text-[var(--gray)]">
+                          {fmtJam(d.scanned_at)} · {metodeLabel(d.metode)}
+                          {d.angkatan_label ? ` · ${d.angkatan_label}` : ""}
+                          {d.kelas ? ` · ${d.kelas}` : ""}
+                          {d.alasan ? ` · "${d.alasan}"` : ""}
+                        </div>
+                      </div>
+                      <Badge
+                        variant={statusBadgeVariant(d.status)}
+                        className="shrink-0 text-[10px]"
+                      >
+                        {labelAbsensiStatus(d.status)}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </OsisDetailDialog>
 
       {/* Confirm Publish */}
       <ConfirmDialog

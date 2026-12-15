@@ -227,6 +227,34 @@ export function clearFormDraft(key: string): void {
   void deleteFilesDraft(key);
 }
 
+/** Hapus seluruh draft form (teks di localStorage & file di IndexedDB) saat logout atau ganti akun. */
+export function clearAllFormDrafts(): void {
+  if (typeof localStorage !== "undefined") {
+    try {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(LOCAL_PREFIX)) keys.push(k);
+      }
+      for (const k of keys) {
+        localStorage.removeItem(k);
+      }
+    } catch {
+      // Abaikan
+    }
+  }
+
+  void openDraftDb().then((db) => {
+    if (!db) return;
+    try {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      tx.objectStore(IDB_STORE).clear();
+    } catch {
+      // Abaikan
+    }
+  });
+}
+
 /** Bersihkan semua draft yang melewati masa berlaku 24 jam di localStorage & IndexedDB. */
 export function purgeExpiredFormDrafts(): void {
   const now = Date.now();

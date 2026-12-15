@@ -9,8 +9,10 @@ import {
   Globe,
   KeyRound,
   Loader2,
+  Lock,
   Play,
   QrCode,
+  ShieldCheck,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
@@ -109,8 +111,8 @@ export function QrCreateSesiSheet({
     <OsisSheet
       open={open}
       onOpenChange={onOpenChange}
-      title="Mulai Sesi Draft QR"
-      subtitle="Token QR berganti otomatis tiap 20 detik · hasil scan ditampung di draft dulu."
+      title="Mulai Sesi Absen QR"
+      subtitle="1 QR & 1 link tetap selama sesi berjalan — cocok untuk rapat tatap muka maupun Google Meet."
       icon={QrCode}
       iconTone="yellow"
       badge="Baru"
@@ -148,6 +150,7 @@ export function QrCreateSesiSheet({
         className="osis-fstack"
       >
         {draftBanner}
+
         {/* Target Picker */}
         <div className="osis-fsec">
           <div className="osis-fsec-head">
@@ -221,7 +224,7 @@ export function QrCreateSesiSheet({
                     placeholder={
                       target === "kegiatan"
                         ? "cth: LDKS / Classmeeting"
-                        : "cth: Kumpulan rutin"
+                        : "cth: Rapat rutin mingguan"
                     }
                     maxLength={120}
                   />
@@ -245,12 +248,6 @@ export function QrCreateSesiSheet({
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                {formAllowPublik && formTahun === "__all__" && (
-                  <p className="text-[11px] font-semibold text-[var(--gray)]">
-                    Otomatis ke semua angkatan aktif karena Mode Google Meet
-                    menyala.
-                  </p>
-                )}
               </div>
             </>
           ) : acaraList.length === 0 ? (
@@ -305,6 +302,102 @@ export function QrCreateSesiSheet({
           )}
         </div>
 
+        {/* Akses & Keamanan Sesi (Unified — berlaku untuk Offline & Online/Meet) */}
+        <div className="osis-fsec space-y-3">
+          <div className="osis-fsec-head">
+            <span className="osis-fsec-lbl">
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--red)]" />
+              <span>Akses &amp; Keamanan</span>
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-2 gap-1.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper-2)] p-1">
+              <button
+                type="button"
+                onClick={() => onFormAllowPublikChange(false)}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-[10px] border-2 px-2.5 py-2 text-xs font-black transition-all cursor-pointer",
+                  !formAllowPublik
+                    ? "border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--yellow)] shadow-[2px_2px_0_var(--sh)]"
+                    : "border-transparent text-[var(--gray)] hover:bg-[var(--surface)] hover:text-[var(--ink)]",
+                )}
+              >
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>Wajib Login OSIS</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onFormAllowPublikChange(true)}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-[10px] border-2 px-2.5 py-2 text-xs font-black transition-all cursor-pointer",
+                  formAllowPublik
+                    ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
+                    : "border-transparent text-[var(--gray)] hover:bg-[var(--surface)] hover:text-[var(--ink)]",
+                )}
+              >
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span>Terbuka (Tanpa Login)</span>
+              </button>
+            </div>
+            <p className="text-[11px] font-semibold text-[var(--gray)]">
+              {formAllowPublik
+                ? "Siapa saja bisa absen lewat QR/link (pilih nama dari daftar atau ketik manual; yang login OSIS tetap 1-klik)."
+                : "Hanya pengurus yang login akun OSIS yang bisa absen. Identitas otomatis terverifikasi server."}
+            </p>
+          </div>
+
+          <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] p-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs">
+                <KeyRound className="h-4 w-4 shrink-0 text-[var(--red)]" />
+                <div>
+                  <div className="font-extrabold text-[var(--ink)]">
+                    Wajib PIN Sesi (Opsional)
+                  </div>
+                  <div className="text-[11px] font-medium text-[var(--gray)]">
+                    Anti titip absen — peserta harus masukkan PIN yang tampil di
+                    layar.
+                  </div>
+                </div>
+              </div>
+              <Switch
+                checked={formUsePin}
+                onCheckedChange={onFormUsePinChange}
+              />
+            </div>
+
+            {formUsePin && (
+              <div className="flex items-center gap-2 pt-0.5">
+                <Input
+                  value={formPinPublik}
+                  onChange={(e) =>
+                    onFormPinPublikChange(
+                      e.target.value
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, "")
+                        .slice(0, 8),
+                    )
+                  }
+                  placeholder="cth: 4821"
+                  maxLength={8}
+                  className="h-9 bg-[var(--surface)] font-mono text-sm font-black tracking-[0.2em]"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRandomPin}
+                  className="shrink-0 bg-[var(--surface)]"
+                >
+                  <Dices className="h-3.5 w-3.5" />
+                  <span>Acak</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Jadwal & Auto-Alpha */}
         <div className="osis-fsec">
           <div className="osis-fsec-head">
@@ -346,7 +439,7 @@ export function QrCreateSesiSheet({
           <div className="flex items-center justify-between gap-3 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] px-3.5 py-3">
             <div className="text-xs">
               <div className="font-extrabold text-[var(--ink)]">
-                Otomatis Alpha yang Belum Scan
+                Otomatis Alpha yang Belum Absen
               </div>
               <div className="font-medium text-[var(--gray)]">
                 Yang belum masuk draft otomatis dicatat <b>Alpha</b> saat
@@ -358,84 +451,6 @@ export function QrCreateSesiSheet({
               onCheckedChange={onFormAutoAlphaChange}
             />
           </div>
-        </div>
-
-        {/* Mode Google Meet / Link Publik Tanpa Login */}
-        <div className="osis-fsec space-y-3">
-          <div className="osis-fsec-head">
-            <span className="osis-fsec-lbl">
-              <Globe className="h-3.5 w-3.5 text-[var(--red)]" />
-              <span>Mode Google Meet / Tanpa Login</span>
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 rounded-[14px] border-2 border-[var(--line)] bg-[var(--paper-2)] px-3.5 py-3">
-            <div className="text-xs">
-              <div className="font-extrabold text-[var(--ink)]">
-                Buka Link Publik (Jilid 3 / 4 / 5)
-              </div>
-              <div className="font-medium text-[var(--gray)]">
-                Menghasilkan QR URL &amp; link untuk chat Meet. Yang belum login
-                tinggal pilih nama dari daftar atau ketik manual.
-              </div>
-            </div>
-            <Switch
-              checked={formAllowPublik}
-              onCheckedChange={onFormAllowPublikChange}
-            />
-          </div>
-
-          {formAllowPublik && (
-            <div className="space-y-2.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)]/60 p-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2 text-xs">
-                  <KeyRound className="h-4 w-4 shrink-0 text-[var(--red)]" />
-                  <div>
-                    <div className="font-black text-[var(--ink)]">
-                      Wajib PIN Rapat (Opsional)
-                    </div>
-                    <div className="text-[11px] font-semibold text-[var(--gray)]">
-                      Anti titip absen — peserta harus lihat PIN di share screen
-                      Meet.
-                    </div>
-                  </div>
-                </div>
-                <Switch
-                  checked={formUsePin}
-                  onCheckedChange={onFormUsePinChange}
-                />
-              </div>
-
-              {formUsePin && (
-                <div className="flex items-center gap-2 pt-0.5">
-                  <Input
-                    value={formPinPublik}
-                    onChange={(e) =>
-                      onFormPinPublikChange(
-                        e.target.value
-                          .toUpperCase()
-                          .replace(/[^A-Z0-9]/g, "")
-                          .slice(0, 8),
-                      )
-                    }
-                    placeholder="cth: 4821"
-                    maxLength={8}
-                    className="h-9 bg-[var(--surface)] font-mono text-sm font-black tracking-[0.2em]"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={onRandomPin}
-                    className="shrink-0 bg-[var(--surface)]"
-                  >
-                    <Dices className="h-3.5 w-3.5" />
-                    <span>Acak</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </form>
     </OsisSheet>

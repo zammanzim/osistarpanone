@@ -74,7 +74,7 @@ export const PERMISSION_DEFS: PermissionDef[] = [
   { key: "program", label: "Program Kerja", desc: "Kelola proker semua sekbid (global)", group: "inti" },
   { key: "poster", label: "Poster", desc: "Galeri poster & publikasi", group: "inti" },
   { key: "wawancara", label: "Wawancara Calon", desc: "Seleksi & catatan calon", group: "inti" },
-  { key: "tes", label: "Tes & Kuis", desc: "Bank soal & evaluasi", group: "inti" },
+  { key: "tes", label: "Quiz", desc: "Bank soal, quiz publik, & analitik", group: "inti" },
   { key: "changelog", label: "Changelog", desc: "Catatan rilis aplikasi", group: "inti" },
   // Sekretaris
   { key: "absensi", label: "Absensi", desc: "Absen rutin, kegiatan, panitia & operator QR", group: "sekretaris" },

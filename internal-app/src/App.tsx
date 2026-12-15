@@ -32,6 +32,11 @@ const LazyAbsenPublikPage = React.lazy(() =>
     default: m.AbsenPublikPage,
   })),
 );
+const LazyQuizPublikPage = React.lazy(() =>
+  import("@/pages/QuizPublikPage").then((m) => ({
+    default: m.QuizPublikPage,
+  })),
+);
 
 const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   anggota: <LazyPages.AnggotaPage />,
@@ -49,6 +54,9 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   "program-bulanan": <LazyPages.ProgramBulananPage />,
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
   poster: <LazyPages.PosterPage />,
+  wawancara: <LazyPages.WawancaraPage />,
+  "hasil-wawancara": <LazyPages.HasilWawancaraPage />,
+  tes: <LazyPages.QuizPage />,
   users: <LazyPages.SuperAdminUsersPage />,
   logs: <LazyPages.SuperAdminLogsPage />,
   notifikasi: <LazyPages.SuperAdminNotifikasiPage />,
@@ -110,6 +118,14 @@ export function App() {
                       </React.Suspense>
                     }
                   />
+                  <Route
+                    path="/quiz/:kode"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyQuizPublikPage />
+                      </React.Suspense>
+                    }
+                  />
 
                   <Route
                     element={
@@ -129,6 +145,7 @@ export function App() {
                         </RequireSuper>
                       }
                     />
+                    <Route path="tes" element={<Navigate to="/quiz" replace />} />
 
                     {SIDEBAR_MODULES.map((mod) => {
                       const page = LIVE_PAGE_MAP[mod.id] || (

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Globe,
   GraduationCap,
   KeyRound,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
   Search,
   Send,
   ShieldCheck,
+  Stethoscope,
   Sun,
   UserCheck,
   Users,
@@ -92,12 +94,19 @@ function initialsOf(nama: string): string {
 
 export function AbsenPublikPage() {
   const { kode = "" } = useParams<{ kode: string }>();
+  const location = useLocation();
   const kodeClean = React.useMemo(
     () => decodeURIComponent(kode || "").trim().toUpperCase(),
     [kode],
   );
   const deviceId = React.useMemo(() => getDeviceId(), []);
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const {
+    isAuthenticated,
+    loading: authLoading,
+    isSimulasi,
+    simulasi,
+  } = useAuth();
+  const isSimulasiUser = Boolean(isSimulasi && simulasi?.mode === "user");
   const { isDark, toggleTheme } = useTheme();
 
   // State interaksi form
@@ -108,7 +117,7 @@ export function AbsenPublikPage() {
   const [selectedRoster, setSelectedRoster] =
     React.useState<QrPublikRosterItem | null>(null);
 
-  // Input manual (fallback jika nama tidak ada di DB)
+  // Input manual (hanya untuk mode Terbuka jika nama tidak ada di DB)
   const [manualNama, setManualNama] = React.useState("");
   const [manualKelas, setManualKelas] = React.useState(
     () => loadPublikPref().manualKelas || "",
@@ -117,9 +126,9 @@ export function AbsenPublikPage() {
     React.useState<string>("tamu");
 
   // Status kehadiran & PIN
-  const [statusAbsen, setStatusAbsen] = React.useState<"hadir" | "izin">(
-    "hadir",
-  );
+  const [statusAbsen, setStatusAbsen] = React.useState<
+    "hadir" | "izin" | "sakit"
+  >("hadir");
   const [alasan, setAlasan] = React.useState("");
   const [pinInput, setPinInput] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -132,7 +141,7 @@ export function AbsenPublikPage() {
   const [nowMs, setNowMs] = React.useState(() => Date.now());
   const prefAppliedRef = React.useRef(false);
 
-  // Query info sesi publik (tunggu auth hydration selesai agar akun OSIS langsung terdeteksi)
+  // Query info sesi (tunggu auth hydration selesai agar akun OSIS langsung terdeteksi)
   const {
     data: info,
     isLoading,
@@ -161,7 +170,6 @@ export function AbsenPublikPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Pre-pilih preferensi angkatan terakhir dari localStorage saat daftar angkatan siap
   const angkatanList = React.useMemo<QrPublikAngkatanItem[]>(
     () => info?.angkatan || [],
     [info?.angkatan],
@@ -195,18 +203,22 @@ export function AbsenPublikPage() {
     setOverrideMe(false);
     setManualMode(false);
     setSearchQ("");
+    setStatusAbsen("hadir");
+    setAlasan("");
   }, [kodeClean]);
 
   const sesi = info?.sesi || null;
   const me = info?.me || null;
+  const isTerbuka = Boolean(sesi?.allow_publik);
+  const isEligible = info?.eligible !== false;
   const activeDraft = submittedDraft || info?.my_draft || null;
-  const useLoggedInMe = Boolean(me && !overrideMe);
+  // Di mode Wajib Login, identitas selalu terkunci ke akun login (tidak bisa override)
+  const useLoggedInMe = Boolean(me && (!isTerbuka || !overrideMe));
   const sesiJudul =
     sesi?.kegiatan ||
     sesi?.nama_acara ||
-    (sesi ? targetLabel(sesi.target) : "Absensi Rapat OSIS");
+    (sesi ? targetLabel(sesi.target) : "Absensi OSIS");
 
-  // Hitung jumlah anggota per angkatan untuk badge chip
   const countByAngkatan = React.useMemo(() => {
     const m = new Map<number, number>();
     for (const r of roster) {
@@ -217,7 +229,6 @@ export function AbsenPublikPage() {
     return m;
   }, [roster]);
 
-  // Filter roster berdasarkan angkatan chip & pencarian
   const filteredRoster = React.useMemo(() => {
     const q = normText(searchQ);
     return roster.filter((r) => {
@@ -243,7 +254,6 @@ export function AbsenPublikPage() {
     return angkatanList.find((a) => a.id === id) || null;
   }, [manualAngkatanKey, angkatanList]);
 
-  // Validasi siap submit
   const needsPin = Boolean(sesi?.butuh_pin);
   const targetNamaReady = useLoggedInMe
     ? Boolean(me?.nama)
@@ -252,6 +262,7 @@ export function AbsenPublikPage() {
       : Boolean(selectedRoster);
   const canSubmit =
     !submitting &&
+    isEligible &&
     targetNamaReady &&
     (!needsPin || pinInput.trim().length >= 4);
 
@@ -296,12 +307,14 @@ export function AbsenPublikPage() {
       panitiaId = selectedRoster.panitia_id ?? null;
       saveAngkatanId = selectedRoster.angkatan_id ?? null;
     } else {
-      setErrorMsg("Pilih namamu dari daftar dulu, atau klik mode ketik manual.");
+      setErrorMsg(
+        "Pilih namamu dari daftar dulu, atau klik mode ketik manual.",
+      );
       return;
     }
 
     if (needsPin && pinInput.trim().length < 4) {
-      setErrorMsg("Masukkan PIN rapat yang tampil di share screen Meet.");
+      setErrorMsg("Masukkan PIN sesi yang tampil di layar operator.");
       pinInputRef.current?.focus();
       return;
     }
@@ -315,7 +328,8 @@ export function AbsenPublikPage() {
         tahun,
         angkatanLabel,
         status: statusAbsen,
-        alasan: statusAbsen === "izin" ? alasan.trim().slice(0, 200) : "",
+        alasan:
+          statusAbsen === "hadir" ? "" : alasan.trim().slice(0, 200),
         pin: needsPin ? pinInput.trim().toUpperCase() : "",
         deviceId,
         panitiaId,
@@ -336,7 +350,8 @@ export function AbsenPublikPage() {
           tahun: r.tahun ?? tahun,
           angkatan_label: r.angkatan_label || angkatanLabel,
           status: r.status_absen || statusAbsen,
-          alasan: r.alasan ?? (statusAbsen === "izin" ? alasan.trim() : ""),
+          alasan:
+            r.alasan ?? (statusAbsen === "hadir" ? "" : alasan.trim()),
           scanned_at: r.scanned_at || new Date().toISOString(),
         });
         if (r.status === "OK") {
@@ -359,15 +374,21 @@ export function AbsenPublikPage() {
         return;
       }
 
-      if (r.status === "ERR_CLOSED") {
-        const msg = pesanQr("ERR_CLOSED");
+      if (
+        r.status === "ERR_SESI_PUBLISHED" ||
+        r.status === "ERR_SESI_TUTUP"
+      ) {
+        const msg = pesanQr(r.status);
         setErrorMsg(msg);
         toast.error(msg);
         void refetch();
         return;
       }
 
-      const msg = pesanQr(r.status);
+      const msg = pesanQr(r.status, {
+        nama: r.nama,
+        tahun_sesi: r.tahun_sesi ?? sesi.tahun_roster ?? undefined,
+      });
       setErrorMsg(msg);
       toast.error(msg);
     } catch (err) {
@@ -380,6 +401,77 @@ export function AbsenPublikPage() {
       setSubmitting(false);
     }
   }
+
+  const sesiInfoCard = sesi ? (
+    <div className="rounded-[16px] border-2 border-[var(--bd)] bg-[var(--paper-2)] p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant="yellow" className="font-mono text-[10px]">
+            {sesi.kode_publik || kodeClean}
+          </Badge>
+          <Badge
+            variant={isTerbuka ? "outline" : "dark"}
+            className="gap-1 text-[10px]"
+          >
+            {isTerbuka ? (
+              <>
+                <Globe className="h-2.5 w-2.5" />
+                <span>Terbuka</span>
+              </>
+            ) : (
+              <>
+                <Lock className="h-2.5 w-2.5" />
+                <span>Wajib Login OSIS</span>
+              </>
+            )}
+          </Badge>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-extrabold text-[var(--gray)]">
+          <span className="inline-flex items-center gap-1">
+            <Users className="h-3.5 w-3.5 text-[var(--green)]" />
+            <b className="text-[var(--ink)]">
+              {sesi.target === "panitia" && sesi.panitia_total
+                ? `${sesi.jumlah}/${sesi.panitia_total}`
+                : sesi.jumlah}
+            </b>{" "}
+            masuk
+          </span>
+          {sesi.publish_at && (
+            <span className="inline-flex items-center gap-1 font-mono text-[var(--red)]">
+              <Clock className="h-3.5 w-3.5" />
+              {fmtCountdown(sesi.publish_at, nowMs)}
+            </span>
+          )}
+        </div>
+      </div>
+      <h2 className="mt-1.5 text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
+        {sesiJudul}
+      </h2>
+      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--gray)]">
+        <span className="inline-flex items-center gap-1">
+          <Calendar className="h-3.5 w-3.5" />
+          {fmtTanggalPendek(sesi.tanggal)}
+        </span>
+        <span>·</span>
+        <span>{targetLabel(sesi.target)}</span>
+        {sesi.tahun_roster && (
+          <>
+            <span>·</span>
+            <span>Periode {sesi.tahun_roster}</span>
+          </>
+        )}
+        {needsPin && (
+          <>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1 font-extrabold text-[var(--red)]">
+              <KeyRound className="h-3 w-3" />
+              Wajib PIN
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="osis-login-bg flex min-h-dvh flex-col items-center justify-center px-3 py-5 sm:p-6">
@@ -398,7 +490,7 @@ export function AbsenPublikPage() {
             <div className="min-w-0">
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--yellow)] px-2 py-0.5 text-[9.5px] font-black uppercase tracking-[0.08em] text-[var(--on-yellow)]">
                 <GraduationCap className="h-2.5 w-2.5" strokeWidth={2.8} />
-                <span>Absensi Rapat OSIS</span>
+                <span>Absensi QR OSIS</span>
               </span>
               <h1 className="mt-0.5 truncate text-base font-black leading-tight tracking-tight text-white sm:text-lg">
                 OSIS TARPAN ONE
@@ -432,8 +524,8 @@ export function AbsenPublikPage() {
                 Kode Absensi Kosong
               </h2>
               <p className="max-w-xs text-xs font-semibold text-[var(--gray)]">
-                Buka link absensi lengkap yang dibagikan operator di chat Google
-                Meet atau scan QR di layar.
+                Scan QR absensi dari layar operator atau buka link lengkap yang
+                dibagikan.
               </p>
             </div>
           ) : authLoading || isLoading ? (
@@ -464,9 +556,33 @@ export function AbsenPublikPage() {
                 <span>Coba Lagi</span>
               </Button>
             </div>
-          ) : info.status === "ERR_NOT_FOUND" ||
-            info.status === "ERR_NOT_PUBLIC" ||
-            (info.status !== "OK" && info.status !== "CLOSED") ? (
+          ) : info.status === "LOGIN_REQUIRED" ? (
+            /* ===== WAJIB LOGIN PENGURUS OSIS ===== */
+            <div className="space-y-4">
+              {sesiInfoCard}
+
+              <div className="flex flex-col items-center gap-3 rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--tone-amber-bg)] p-5 text-center shadow-[4px_4px_0_var(--sh)]">
+                <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--yellow)] shadow-[3px_3px_0_var(--sh)]">
+                  <Lock className="h-7 w-7" />
+                </div>
+                <div className="space-y-1">
+                  <h2 className="text-base font-black text-[var(--ink)]">
+                    Login Pengurus OSIS untuk Absen
+                  </h2>
+                  <p className="max-w-sm text-xs font-semibold leading-relaxed text-[var(--gray)]">
+                    Sesi ini hanya untuk pengurus yang sudah login. Setelah
+                    login, kamu akan otomatis kembali ke halaman absen ini.
+                  </p>
+                </div>
+                <Button asChild size="lg" className="mt-1 w-full sm:w-auto">
+                  <Link to="/login" state={{ from: location }}>
+                    <LogIn className="h-4 w-4" />
+                    <span>Login Pengurus OSIS</span>
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          ) : info.status !== "OK" && info.status !== "CLOSED" ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-[18px] border-[2.5px] border-[var(--bd)] bg-[var(--tone-amber-bg)] text-[var(--red)] shadow-[3px_3px_0_var(--sh)]">
                 <Lock className="h-7 w-7" />
@@ -474,7 +590,7 @@ export function AbsenPublikPage() {
               <div className="space-y-1">
                 <h2 className="text-base font-black text-[var(--ink)]">
                   {info.status === "ERR_NOT_PUBLIC"
-                    ? "Link Publik Belum Dibuka"
+                    ? "Sesi Membutuhkan Login"
                     : "Sesi Absensi Tidak Ditemukan"}
                 </h2>
                 <p className="max-w-sm text-xs font-semibold leading-relaxed text-[var(--gray)]">
@@ -500,7 +616,7 @@ export function AbsenPublikPage() {
                   </Button>
                 ) : (
                   <Button asChild size="sm" variant="yellow">
-                    <Link to="/login">
+                    <Link to="/login" state={{ from: location }}>
                       <LogIn className="h-3.5 w-3.5" />
                       <span>Login Pengurus</span>
                     </Link>
@@ -535,9 +651,17 @@ export function AbsenPublikPage() {
 
               {activeDraft && (
                 <div className="rounded-[16px] border-2 border-[var(--bd)] bg-[var(--tone-mint-bg)] p-4">
-                  <div className="flex items-center gap-2 text-xs font-black text-[var(--green)]">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>Tenang, kehadiranmu sudah tercatat!</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-black text-[var(--green)]">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      <span>Tenang, kehadiranmu sudah tercatat!</span>
+                    </div>
+                    <Badge
+                      variant={statusBadgeVariant(activeDraft.status)}
+                      className="uppercase"
+                    >
+                      {labelAbsensiStatus(activeDraft.status)}
+                    </Badge>
                   </div>
                   <div className="mt-2 text-sm font-black text-[var(--ink)]">
                     {activeDraft.nama}
@@ -584,7 +708,7 @@ export function AbsenPublikPage() {
                     Absensi Berhasil Tercatat!
                   </h2>
                   <p className="text-xs font-semibold text-[var(--gray)]">
-                    Data kehadiranmu sudah masuk ke draft sesi rapat ini.
+                    Data kehadiranmu sudah masuk ke draft sesi ini.
                   </p>
                 </div>
 
@@ -653,7 +777,7 @@ export function AbsenPublikPage() {
                       </a>
                     </Button>
                     <Button asChild variant="outline" size="sm">
-                      <Link to="/login">
+                      <Link to="/login" state={{ from: location }}>
                         <LogIn className="h-3.5 w-3.5" />
                         <span>Login Pengurus</span>
                       </Link>
@@ -662,50 +786,48 @@ export function AbsenPublikPage() {
                 )}
               </div>
             </div>
+          ) : !isEligible ? (
+            /* ===== LOGIN OSIS TAPI TIDAK TERDAFTAR DI TARGET SESI ===== */
+            <div className="space-y-4">
+              {sesiInfoCard}
+              <div className="flex flex-col items-center gap-3 rounded-[18px] border-[2.5px] border-[var(--red)] bg-[var(--tone-rose-bg)] p-5 text-center">
+                <AlertCircle className="h-8 w-8 text-[var(--red)]" />
+                <div className="space-y-1">
+                  <h2 className="text-base font-black text-[var(--ink)]">
+                    Akun Tidak Masuk Daftar Sesi Ini
+                  </h2>
+                  <p className="max-w-sm text-xs font-semibold leading-relaxed text-[var(--gray)]">
+                    {pesanQr(info.ineligible_reason, {
+                      nama: me?.nama,
+                      tahun_sesi: sesi?.tahun_roster ?? undefined,
+                    })}
+                  </p>
+                </div>
+                {me && (
+                  <div className="rounded-[10px] border border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-xs font-bold text-[var(--ink)]">
+                    Login sebagai: {me.nama}
+                    {me.angkatan_nama ? ` (${me.angkatan_nama})` : ""}
+                  </div>
+                )}
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/absensi-qr">
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Kembali ke Absensi QR</span>
+                  </Link>
+                </Button>
+              </div>
+            </div>
           ) : (
             /* ===== FORM ABSENSI AKTIF ===== */
             <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-              {/* Info Sesi Rapat */}
-              <div className="rounded-[16px] border-2 border-[var(--bd)] bg-[var(--paper-2)] p-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <Badge variant="yellow" className="font-mono text-[10px]">
-                    {sesi?.kode_publik || kodeClean}
-                  </Badge>
-                  <div className="flex items-center gap-2 text-[11px] font-extrabold text-[var(--gray)]">
-                    <span className="inline-flex items-center gap-1">
-                      <Users className="h-3.5 w-3.5 text-[var(--green)]" />
-                      <b className="text-[var(--ink)]">{sesi?.jumlah || 0}</b>{" "}
-                      masuk
-                    </span>
-                    {sesi?.publish_at && (
-                      <span className="inline-flex items-center gap-1 font-mono text-[var(--red)]">
-                        <Clock className="h-3.5 w-3.5" />
-                        {fmtCountdown(sesi.publish_at, nowMs)}
-                      </span>
-                    )}
-                  </div>
+              {sesiInfoCard}
+
+              {isSimulasiUser && (
+                <div className="rounded-[12px] border-2 border-[var(--bd)] bg-[var(--yellow)]/25 px-3 py-2 text-xs font-bold text-[var(--ink)]">
+                  Mode Uji aktif: absensi tetap memakai akun login asli di
+                  server, bukan akun yang sedang disimulasikan.
                 </div>
-                <h2 className="mt-1.5 text-base font-black leading-snug text-[var(--ink)] sm:text-lg">
-                  {sesiJudul}
-                </h2>
-                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs font-semibold text-[var(--gray)]">
-                  <span className="inline-flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5" />
-                    {sesi ? fmtTanggalPendek(sesi.tanggal) : "-"}
-                  </span>
-                  <span>·</span>
-                  <span>{sesi ? targetLabel(sesi.target) : "Absensi"}</span>
-                  {needsPin && (
-                    <>
-                      <span>·</span>
-                      <span className="inline-flex items-center gap-1 font-extrabold text-[var(--red)]">
-                        <KeyRound className="h-3 w-3" />
-                        Wajib PIN
-                      </span>
-                    </>
-                  )}
-                </div>
-              </div>
+              )}
 
               {/* IDENTITAS PESERTA */}
               {useLoggedInMe && me ? (
@@ -713,15 +835,17 @@ export function AbsenPublikPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--green)]">
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      <span>Akun OSIS Terdeteksi · 1-Klik</span>
+                      <span>Akun OSIS Terverifikasi · 1-Klik</span>
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setOverrideMe(true)}
-                      className="text-[11px] font-extrabold text-[var(--gray)] underline hover:text-[var(--ink)] cursor-pointer"
-                    >
-                      Bukan kamu?
-                    </button>
+                    {isTerbuka && (
+                      <button
+                        type="button"
+                        onClick={() => setOverrideMe(true)}
+                        className="text-[11px] font-extrabold text-[var(--gray)] underline hover:text-[var(--ink)] cursor-pointer"
+                      >
+                        Bukan kamu?
+                      </button>
+                    )}
                   </div>
                   <div className="flex items-center gap-3">
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border-2 border-[var(--bd)] bg-[var(--red)] text-sm font-black text-white shadow-[2px_2px_0_var(--sh)]">
@@ -764,7 +888,6 @@ export function AbsenPublikPage() {
 
                   {!manualMode ? (
                     <>
-                      {/* Filter Chip per Angkatan (Jilid 5, Jilid 4, Jilid 3) */}
                       {angkatanList.length > 0 && sesi?.target !== "panitia" && (
                         <div className="flex flex-wrap gap-1.5">
                           <button
@@ -804,7 +927,6 @@ export function AbsenPublikPage() {
                         </div>
                       )}
 
-                      {/* Nama Terpilih vs Pencarian Daftar */}
                       {selectedRoster ? (
                         <div className="flex items-center justify-between gap-2.5 rounded-[13px] border-[2.5px] border-[var(--bd)] bg-[var(--yellow)] px-3.5 py-2.5 text-[var(--on-yellow)] shadow-[3px_3px_0_var(--sh)]">
                           <div className="min-w-0">
@@ -946,7 +1068,6 @@ export function AbsenPublikPage() {
                       </button>
                     </>
                   ) : (
-                    /* Mode Input Manual */
                     <div className="space-y-3">
                       <button
                         type="button"
@@ -1026,51 +1147,68 @@ export function AbsenPublikPage() {
                 </div>
               )}
 
-              {/* STATUS KEHADIRAN */}
+              {/* STATUS KEHADIRAN (Hadir / Izin / Sakit) */}
               <div className="space-y-2">
                 <Label className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
                   Status Kehadiran
                 </Label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => setStatusAbsen("hadir")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-[13px] border-[2.5px] px-3 py-2.5 text-sm font-black transition-all cursor-pointer",
+                      "flex items-center justify-center gap-1.5 rounded-[13px] border-[2.5px] px-2.5 py-2.5 text-xs sm:text-sm font-black transition-all cursor-pointer",
                       statusAbsen === "hadir"
                         ? "border-[var(--bd)] bg-[var(--green)] text-white shadow-[3px_3px_0_var(--sh)]"
                         : "border-[var(--line)] bg-[var(--paper-2)] text-[var(--gray)] hover:border-[var(--bd)] hover:text-[var(--ink)]",
                     )}
                   >
-                    <CheckCircle2 className="h-4 w-4" />
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>Hadir</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setStatusAbsen("izin")}
                     className={cn(
-                      "flex items-center justify-center gap-2 rounded-[13px] border-[2.5px] px-3 py-2.5 text-sm font-black transition-all cursor-pointer",
+                      "flex items-center justify-center gap-1.5 rounded-[13px] border-[2.5px] px-2.5 py-2.5 text-xs sm:text-sm font-black transition-all cursor-pointer",
                       statusAbsen === "izin"
                         ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[3px_3px_0_var(--sh)]"
                         : "border-[var(--line)] bg-[var(--paper-2)] text-[var(--gray)] hover:border-[var(--bd)] hover:text-[var(--ink)]",
                     )}
                   >
-                    <Clock className="h-4 w-4" />
+                    <Clock className="h-4 w-4 shrink-0" />
                     <span>Izin</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStatusAbsen("sakit")}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 rounded-[13px] border-[2.5px] px-2.5 py-2.5 text-xs sm:text-sm font-black transition-all cursor-pointer",
+                      statusAbsen === "sakit"
+                        ? "border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--inv-fg)] shadow-[3px_3px_0_var(--sh)]"
+                        : "border-[var(--line)] bg-[var(--paper-2)] text-[var(--gray)] hover:border-[var(--bd)] hover:text-[var(--ink)]",
+                    )}
+                  >
+                    <Stethoscope className="h-4 w-4 shrink-0" />
+                    <span>Sakit</span>
                   </button>
                 </div>
 
-                {statusAbsen === "izin" && (
+                {(statusAbsen === "izin" || statusAbsen === "sakit") && (
                   <Input
                     value={alasan}
                     onChange={(e) => setAlasan(e.target.value)}
-                    placeholder="Alasan izin (opsional, cth: kendala jaringan / acara keluarga)"
+                    placeholder={
+                      statusAbsen === "sakit"
+                        ? "Keterangan sakit (opsional, cth: demam / istirahat di rumah)"
+                        : "Alasan izin (opsional, cth: kendala jaringan / acara keluarga)"
+                    }
                     maxLength={200}
                   />
                 )}
               </div>
 
-              {/* INPUT PIN RAPAT (OPSIONAL — HANYA TAMPIL JIKA OPERATOR AKTIFKAN) */}
+              {/* INPUT PIN SESI (OPSIONAL — BERLAKU DI WAJIB LOGIN MAUPUN TERBUKA) */}
               {needsPin && (
                 <div className="space-y-2 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--tone-amber-bg)] p-3.5">
                   <Label
@@ -1078,7 +1216,7 @@ export function AbsenPublikPage() {
                     className="flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-[var(--ink)]"
                   >
                     <KeyRound className="h-3.5 w-3.5 text-[var(--red)]" />
-                    <span>PIN Rapat (Lihat di Share Screen Meet)</span>
+                    <span>PIN Sesi (Lihat di Layar Operator)</span>
                   </Label>
                   <Input
                     ref={pinInputRef}
@@ -1131,13 +1269,17 @@ export function AbsenPublikPage() {
                     : useLoggedInMe
                       ? statusAbsen === "hadir"
                         ? "Konfirmasi Hadir Sekarang"
-                        : "Kirim Izin Sekarang"
+                        : statusAbsen === "izin"
+                          ? "Kirim Izin Sekarang"
+                          : "Kirim Keterangan Sakit"
                       : "Kirim Absensi Sekarang"}
                 </span>
               </Button>
 
               <p className="text-center text-[11px] font-semibold text-[var(--gray)]">
-                1 perangkat hanya bisa mengirim 1 absensi per sesi rapat.
+                {isTerbuka
+                  ? "1 perangkat hanya bisa mengirim 1 absensi per sesi."
+                  : "Kehadiran tercatat otomatis atas akun pengurus OSIS yang sedang login."}
               </p>
             </form>
           )}
@@ -1153,7 +1295,11 @@ export function AbsenPublikPage() {
             Dashboard Pengurus
           </Link>
         ) : (
-          <Link to="/login" className="text-[var(--ink)] hover:underline">
+          <Link
+            to="/login"
+            state={{ from: location }}
+            className="text-[var(--ink)] hover:underline"
+          >
             Login Pengurus
           </Link>
         )}

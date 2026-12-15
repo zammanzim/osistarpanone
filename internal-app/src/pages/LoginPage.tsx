@@ -35,7 +35,7 @@ import "@/styles/login.css";
  * Panel Form Masuk di kanan dengan input berikon, hint dashed, dan footer.
  */
 export function LoginPage() {
-  const { isAuthenticated, loading, login, resumeRemembered } = useAuth();
+  const { isAuthenticated, loading, login } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -47,24 +47,6 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = React.useState("");
   const [remember, setRemember] = React.useState(isRememberEnabled);
   const [account, setAccount] = React.useState(readRememberedAccount);
-
-  async function handleResume() {
-    if (submitting) return;
-    setErrorMsg("");
-    setSubmitting(true);
-    try {
-      await resumeRemembered();
-      toast.success("Berhasil masuk! Selamat bertugas.");
-      navigate(from, { replace: true });
-    } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Gagal masuk. Cek koneksi.",
-      );
-      setAccount(readRememberedAccount());
-    } finally {
-      setSubmitting(false);
-    }
-  }
 
   function handleOtherAccount() {
     forgetRememberedAccount();
@@ -236,9 +218,7 @@ export function LoginPage() {
                 </h1>
                 <p className="mt-1 text-[0.8rem] font-semibold text-[var(--gray)]">
                   {account
-                    ? account.refreshToken
-                      ? "Lanjut pakai akun yang terakhir dipakai di perangkat ini."
-                      : "Sesi kamu habis. Masukkan password untuk lanjut."
+                    ? "Masukkan password untuk masuk kembali ke akun ini."
                     : "Masuk pakai username & password akun pengurus OSIS kamu."}
                 </p>
               </div>
@@ -261,52 +241,18 @@ export function LoginPage() {
                 </div>
               )}
 
-              {account && account.refreshToken && (
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    size="lg"
-                    className="min-h-[44px] w-full text-[0.9rem] font-black"
-                    disabled={submitting}
-                    onClick={() => void handleResume()}
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>Memproses...</span>
-                      </>
-                    ) : (
-                      <>
-                        <LogIn className="h-4 w-4" strokeWidth={2.5} />
-                        <span>
-                          Masuk sebagai{" "}
-                          {account.nama.trim().split(/\s+/)[0] || account.username}
-                        </span>
-                      </>
-                    )}
-                  </Button>
-                  {errorMsg && (
-                    <div
-                      role="alert"
-                      className="osis-view-enter flex items-start gap-2 rounded-[12px] border-2 border-[var(--bd)] bg-[var(--tone-red-bg)] px-3 py-[9px] text-[0.78rem] font-extrabold leading-[1.4] text-[var(--tone-red-fg)] shadow-[2px_2px_0_var(--sh)]"
-                    >
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{errorMsg}</span>
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleOtherAccount}
-                    disabled={submitting}
-                    className="w-full cursor-pointer text-center text-[0.78rem] font-extrabold text-[var(--gray)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
-                  >
-                    Pakai akun lain
-                  </button>
-                </div>
-              )}
-
-              {!(account && account.refreshToken) && (
               <form onSubmit={handleSubmit} className="space-y-3">
+                {account && (
+                  <input
+                    type="text"
+                    name="username"
+                    autoComplete="username"
+                    value={account.username}
+                    readOnly
+                    hidden
+                    aria-hidden="true"
+                  />
+                )}
                 {!account && (
                 <div>
                   <label
@@ -352,6 +298,7 @@ export function LoginPage() {
                       id="login-password"
                       type={showPw ? "text" : "password"}
                       autoComplete="current-password"
+                      autoFocus={Boolean(account)}
                       placeholder="Masukkan password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -387,7 +334,7 @@ export function LoginPage() {
                       disabled={submitting}
                       className="h-4 w-4 cursor-pointer accent-[var(--red)]"
                     />
-                    <span>Ingat saya</span>
+                    <span>Ingat username di perangkat ini</span>
                   </label>
                 )}
 
@@ -431,7 +378,6 @@ export function LoginPage() {
                   </button>
                 )}
               </form>
-              )}
             </div>
 
             {/* Footer (.login-foot) */}

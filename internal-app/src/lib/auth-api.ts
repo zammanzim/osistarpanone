@@ -32,13 +32,28 @@ function normalizeOsisRow(row: Record<string, unknown> | null): OsisUser | null 
   };
 }
 
-export async function getOsisUser(username: string): Promise<OsisUser | null> {
+export interface OsisLoginLookup extends OsisUser {
+  sudah_tertaut?: boolean;
+}
+
+export async function getOsisUser(
+  username: string,
+): Promise<OsisLoginLookup | null> {
   const { data: rpcData, error: rpcErr } = await supabase.rpc(
     "cari_osis_login",
     { p_username: username.trim() },
   );
   if (!rpcErr) {
-    return normalizeOsisRow((rpcData as Record<string, unknown>) || null);
+    const raw = (rpcData as Record<string, unknown> | null) || null;
+    const base = normalizeOsisRow(raw);
+    if (!base) return null;
+    return {
+      ...base,
+      sudah_tertaut:
+        typeof raw?.sudah_tertaut === "boolean"
+          ? raw.sudah_tertaut
+          : Boolean(base.auth_id),
+    };
   }
   if (
     !/cari_osis_login|PGRST202|42883|not found|does not exist/i.test(
@@ -54,7 +69,8 @@ export async function getOsisUser(username: string): Promise<OsisUser | null> {
     .eq("username", username.trim())
     .maybeSingle();
   if (error) throw error;
-  return normalizeOsisRow((data as Record<string, unknown>) || null);
+  const base = normalizeOsisRow((data as Record<string, unknown>) || null);
+  return base ? { ...base, sudah_tertaut: Boolean(base.auth_id) } : null;
 }
 
 export async function getOsisUserById(id: number): Promise<OsisUser | null> {
@@ -141,6 +157,8 @@ export async function loginOsisWithUsername(
 
   const email = emailUntukOsis(row);
   const emailKlaim = emailKlaimOsis(row.id);
+  const sudahTertaut = Boolean(row.auth_id || row.sudah_tertaut);
+  let verifiedUser: OsisUser | null = null;
 
   // 1) Coba signIn normal
   let signInRes = await supabase.auth.signInWithPassword({ email, password });
@@ -159,7 +177,17 @@ export async function loginOsisWithUsername(
     const uid = sesi.user.id;
     const mailSesi = String(sesi.user.email || "").toLowerCase();
 
-    if (!(row.auth_id && row.auth_id === uid)) {
+    let tertautKeSesi = Boolean(row.auth_id && row.auth_id === uid);
+    if (!tertautKeSesi && !row.auth_id) {
+      // cari_osis_login ringkas tidak mengirim auth_id ke anon; verifikasi via sesi authenticated
+      const authedRow = await getOsisUserByAuthId(uid);
+      if (authedRow && authedRow.id === row.id) {
+        tertautKeSesi = true;
+        verifiedUser = authedRow;
+      }
+    }
+
+    if (!tertautKeSesi) {
       if (mailSesi === emailKlaim.toLowerCase()) {
         const { data: hasil, error: eLink } = await supabase.rpc(
           "migrasi_link_auth",
@@ -189,7 +217,7 @@ export async function loginOsisWithUsername(
     }
   } else {
     // Baris sudah tertaut auth_id => password salah
-    if (row.auth_id) {
+    if (sudahTertaut) {
       throw new Error("Password salah, coba lagi!");
     }
 
@@ -238,7 +266,7 @@ export async function loginOsisWithUsername(
     }
   }
 
-  const fresh = await getOsisUserById(row.id);
+  const fresh = verifiedUser || (await getOsisUserById(row.id));
   if (!fresh) {
     await supabase.auth.signOut({ scope: "local" }).catch(() => {});
     throw new Error("Akun tidak terdaftar sebagai OSIS.");

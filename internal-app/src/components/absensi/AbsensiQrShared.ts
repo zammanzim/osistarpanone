@@ -18,24 +18,38 @@ export async function fetchQrSesiOverview(
   userId: number,
   angkatanId: number | null,
 ): Promise<QrSesiOverviewResult> {
-  const [rRutin, rKeg, rPan] = await Promise.all([
-    qrAbsenSesiList({ userId, target: "rutin", angkatanId }),
-    qrAbsenSesiList({ userId, target: "kegiatan", angkatanId }),
-    qrAbsenSesiList({ userId, target: "panitia", angkatanId }),
-  ]);
-  const belumMigrasi =
-    rRutin.status === "ERR_BELUM_MIGRASI" &&
-    rKeg.status === "ERR_BELUM_MIGRASI" &&
-    rPan.status === "ERR_BELUM_MIGRASI";
-  const autoPublished =
-    Number(rRutin.auto_published || 0) +
-    Number(rKeg.auto_published || 0) +
-    Number(rPan.auto_published || 0);
-  const all = [
-    ...(rRutin.sesi || []),
-    ...(rKeg.sesi || []),
-    ...(rPan.sesi || []),
-  ];
+  // v3: 1 RPC untuk semua target sekaligus; fallback ke 3 RPC bila migrasi v3 belum diterapkan
+  const first = await qrAbsenSesiList({
+    userId,
+    target: "all",
+    angkatanId,
+  });
+
+  if (first.status === "ERR_BELUM_MIGRASI") {
+    return {
+      belumMigrasi: true,
+      autoPublished: 0,
+      serverNow: "",
+      drafts: [],
+      published: [],
+    };
+  }
+
+  let all: QrSesiItem[] = first.sesi || [];
+  let autoPublished = Number(first.auto_published || 0);
+  let serverNow = first.server_now || "";
+
+  if (!first.v3) {
+    const [rKeg, rPan] = await Promise.all([
+      qrAbsenSesiList({ userId, target: "kegiatan", angkatanId }),
+      qrAbsenSesiList({ userId, target: "panitia", angkatanId }),
+    ]);
+    all = [...all, ...(rKeg.sesi || []), ...(rPan.sesi || [])];
+    autoPublished +=
+      Number(rKeg.auto_published || 0) + Number(rPan.auto_published || 0);
+    serverNow = serverNow || rKeg.server_now || rPan.server_now || "";
+  }
+
   const drafts = all
     .filter((s) => s.status === "draft")
     .sort(
@@ -49,12 +63,12 @@ export async function fetchQrSesiOverview(
         new Date(b.published_at || b.created_at).getTime() -
         new Date(a.published_at || a.created_at).getTime(),
     )
-    .slice(0, 8);
+    .slice(0, 10);
 
   return {
-    belumMigrasi,
+    belumMigrasi: false,
     autoPublished,
-    serverNow: rRutin.server_now || rKeg.server_now || rPan.server_now || "",
+    serverNow,
     drafts,
     published,
   };
@@ -102,6 +116,18 @@ export function buildAbsensiQrUrl(opts?: {
   return qs ? `/absensi-qr?${qs}` : "/absensi-qr";
 }
 
+export function extractAbsenKodeFromScan(raw: string): string | null {
+  const clean = String(raw || "").trim();
+  if (!clean) return null;
+  const urlMatch = clean.match(
+    /(?:^|\/)absen\/([A-Za-z0-9-]{4,24})(?:[/?#]|$)/i,
+  );
+  if (urlMatch?.[1]) return urlMatch[1].toUpperCase();
+  const bareMatch = clean.match(/^(?:ABS|RPT)-[A-Z0-9]{4,10}$/i);
+  if (bareMatch?.[0]) return bareMatch[0].toUpperCase();
+  return null;
+}
+
 export function toLocalDateTimeVal(dateObj: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}T${pad(dateObj.getHours())}:${pad(dateObj.getMinutes())}`;
@@ -136,9 +162,9 @@ export function sesiTitle(s: QrSesiItem): string {
 }
 
 export function metodeLabel(m: QrDraftItem["metode"]): string {
-  if (m === "scan_sesi") return "Scan QR";
-  if (m === "scan_kartu") return "Scan Kartu";
-  if (m === "link_publik") return "Link Meet";
+  if (m === "scan_sesi") return "QR / Link";
+  if (m === "scan_kartu") return "Kartu ID";
+  if (m === "link_publik") return "Tanpa Login";
   return "Manual";
 }
 
@@ -162,10 +188,11 @@ export function formatRekapWaDraft(sesi: QrSesiItem): string {
     arr.push(r);
     groups.set(key, arr);
   }
+  const hadirCount = rows.filter((r) => r.status === "hadir").length;
   const lines: string[] = [
     `*REKAP ABSENSI — ${judul}*`,
     `Tanggal: ${sesi.tanggal}`,
-    `Total tercatat: ${rows.length} orang (${sesi.jumlah_hadir} hadir)`,
+    `Total tercatat: ${rows.length} orang (${hadirCount} hadir)`,
     "",
   ];
   for (const [grp, items] of groups.entries()) {
