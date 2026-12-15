@@ -20,6 +20,11 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
+import {
+  forgetRememberedAccount,
+  isRememberEnabled,
+  readRememberedAccount,
+} from "@/lib/remembered-account";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import "@/styles/login.css";
@@ -30,7 +35,7 @@ import "@/styles/login.css";
  * Panel Form Masuk di kanan dengan input berikon, hint dashed, dan footer.
  */
 export function LoginPage() {
-  const { isAuthenticated, loading, login } = useAuth();
+  const { isAuthenticated, loading, login, resumeRemembered } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -40,6 +45,33 @@ export function LoginPage() {
   const [showPw, setShowPw] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState("");
+  const [remember, setRemember] = React.useState(isRememberEnabled);
+  const [account, setAccount] = React.useState(readRememberedAccount);
+
+  async function handleResume() {
+    if (submitting) return;
+    setErrorMsg("");
+    setSubmitting(true);
+    try {
+      await resumeRemembered();
+      toast.success("Berhasil masuk! Selamat bertugas.");
+      navigate(from, { replace: true });
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Gagal masuk. Cek koneksi.",
+      );
+      setAccount(readRememberedAccount());
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function handleOtherAccount() {
+    forgetRememberedAccount();
+    setAccount(null);
+    setPassword("");
+    setErrorMsg("");
+  }
 
   const fromLoc = (
     location.state as {
@@ -59,7 +91,7 @@ export function LoginPage() {
     if (submitting) return;
     setErrorMsg("");
 
-    if (!username.trim()) {
+    if (!username.trim() && !account) {
       setErrorMsg("Username diisi dulu yaa.");
       return;
     }
@@ -70,7 +102,7 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      await login(username, password);
+      await login(account ? account.username : username, password, remember);
       toast.success("Berhasil masuk! Selamat bertugas.");
       navigate(from, { replace: true });
     } catch (err) {
@@ -200,15 +232,82 @@ export function LoginPage() {
               {/* Heading */}
               <div className="mb-4">
                 <h1 className="m-0 text-[1.42rem] font-black leading-[1.15] tracking-[-0.01em] text-[var(--ink)]">
-                  Selamat Datang!
+                  {account ? "Selamat Datang Kembali!" : "Selamat Datang!"}
                 </h1>
                 <p className="mt-1 text-[0.8rem] font-semibold text-[var(--gray)]">
-                  Masuk pakai username &amp; password akun pengurus OSIS kamu.
+                  {account
+                    ? account.refreshToken
+                      ? "Lanjut pakai akun yang terakhir dipakai di perangkat ini."
+                      : "Sesi kamu habis. Masukkan password untuk lanjut."
+                    : "Masuk pakai username & password akun pengurus OSIS kamu."}
                 </p>
               </div>
 
               {/* Form */}
+              {account && (
+                <div className="mb-3 flex items-center gap-3 rounded-[14px] border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-3 shadow-[3px_3px_0_var(--sh)]">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[var(--bd)] bg-[var(--yellow)] text-base font-black text-[var(--on-yellow)]">
+                    {(account.nama || account.username).trim().charAt(0).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-black text-[var(--ink)]">
+                      {account.nama}
+                    </div>
+                    <div className="truncate text-[0.72rem] font-bold text-[var(--gray)]">
+                      @{account.username}
+                      {account.jabatan ? ` · ${account.jabatan}` : ""}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {account && account.refreshToken && (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="min-h-[44px] w-full text-[0.9rem] font-black"
+                    disabled={submitting}
+                    onClick={() => void handleResume()}
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span>Memproses...</span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="h-4 w-4" strokeWidth={2.5} />
+                        <span>
+                          Masuk sebagai{" "}
+                          {account.nama.trim().split(/\s+/)[0] || account.username}
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                  {errorMsg && (
+                    <div
+                      role="alert"
+                      className="osis-view-enter flex items-start gap-2 rounded-[12px] border-2 border-[var(--bd)] bg-[var(--tone-red-bg)] px-3 py-[9px] text-[0.78rem] font-extrabold leading-[1.4] text-[var(--tone-red-fg)] shadow-[2px_2px_0_var(--sh)]"
+                    >
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                      <span>{errorMsg}</span>
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleOtherAccount}
+                    disabled={submitting}
+                    className="w-full cursor-pointer text-center text-[0.78rem] font-extrabold text-[var(--gray)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
+                  >
+                    Pakai akun lain
+                  </button>
+                </div>
+              )}
+
+              {!(account && account.refreshToken) && (
               <form onSubmit={handleSubmit} className="space-y-3">
+                {!account && (
                 <div>
                   <label
                     htmlFor="login-username"
@@ -235,6 +334,7 @@ export function LoginPage() {
                     />
                   </div>
                 </div>
+                )}
 
                 <div>
                   <label
@@ -278,6 +378,19 @@ export function LoginPage() {
                   </div>
                 </div>
 
+                {!account && (
+                  <label className="flex cursor-pointer select-none items-center gap-2 text-[0.8rem] font-extrabold text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(e) => setRemember(e.target.checked)}
+                      disabled={submitting}
+                      className="h-4 w-4 cursor-pointer accent-[var(--red)]"
+                    />
+                    <span>Ingat saya</span>
+                  </label>
+                )}
+
                 <Button
                   type="submit"
                   size="lg"
@@ -307,7 +420,18 @@ export function LoginPage() {
                     <span>{errorMsg}</span>
                   </div>
                 )}
+                {account && (
+                  <button
+                    type="button"
+                    onClick={handleOtherAccount}
+                    disabled={submitting}
+                    className="w-full cursor-pointer text-center text-[0.78rem] font-extrabold text-[var(--gray)] underline-offset-2 hover:text-[var(--ink)] hover:underline"
+                  >
+                    Pakai akun lain
+                  </button>
+                )}
               </form>
+              )}
             </div>
 
             {/* Footer (.login-foot) */}

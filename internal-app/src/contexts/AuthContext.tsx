@@ -10,9 +10,20 @@ import {
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { clearQueryCacheStorage } from "@/lib/query-cache";
 import {
+  dropRememberedToken,
+  forgetRememberedAccount,
+  isRememberEnabled,
+  readRememberedAccount,
+  saveRememberedProfile,
+  saveRememberedWithToken,
+  setRememberEnabled,
+} from "@/lib/remembered-account";
+import {
+  clearStoredSupabaseSession,
   hasStoredSupabaseSession,
   isDefinitiveAuthError,
   isNetworkError,
+  readStoredRefreshToken,
   supabase,
 } from "@/lib/supabase";
 import {
@@ -66,7 +77,13 @@ export interface AuthContextValue {
   isSimulasi: boolean;
   bisa: (halaman: string) => boolean;
   butuh: (halaman: string, pesan?: string) => boolean;
-  login: (username: string, password: string) => Promise<void>;
+  login: (
+    username: string,
+    password: string,
+    remember?: boolean,
+  ) => Promise<void>;
+  /** Masuk lagi sebagai akun yang diingat (tanpa password) lewat token tersimpan. */
+  resumeRemembered: () => Promise<void>;
   logout: () => Promise<void>;
   refreshAuth: () => Promise<void>;
   setAngkatanAktif: (id: number | null) => void;
@@ -333,6 +350,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAksesAsli(freshAkses);
         writeJson(localStorage, KEYS.USER, merged);
         writeJson(localStorage, KEYS.AKSES, freshAkses);
+        if (isRememberEnabled()) saveRememberedProfile(merged);
 
         if (freshAngkatan.length > 0) {
           setAngkatanList(freshAngkatan);
@@ -393,7 +411,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [syncAuth, clearLocal, queryClient]);
 
   const login = React.useCallback(
-    async (username: string, password: string) => {
+    async (username: string, password: string, remember = true) => {
       const prev = readJson<OsisUser>(localStorage, KEYS.USER);
       const { user: nextUser, akses: nextAkses } = await loginOsisWithUsername(
         username,
@@ -412,6 +430,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAksesAsli(nextAkses);
       writeJson(localStorage, KEYS.USER, nextUser);
       writeJson(localStorage, KEYS.AKSES, nextAkses);
+      setRememberEnabled(remember);
+      if (remember) saveRememberedProfile(nextUser);
+      else forgetRememberedAccount();
 
       const list = await getAngkatanList().catch(() => [] as AngkatanItem[]);
       if (list.length > 0) {
@@ -427,8 +448,68 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient],
   );
 
+  const resumeRemembered = React.useCallback(async () => {
+    const acc = readRememberedAccount();
+    if (!acc?.refreshToken) {
+      throw new Error("Sesi tersimpan tidak ada. Masukkan password untuk lanjut.");
+    }
+    const { data, error } = await supabase.auth.refreshSession({
+      refresh_token: acc.refreshToken,
+    });
+    if (error || !data.session) {
+      if (error && isDefinitiveAuthError(error)) {
+        dropRememberedToken();
+        throw new Error(
+          "Sesi tersimpan sudah kedaluwarsa. Masukkan password untuk lanjut.",
+        );
+      }
+      throw new Error("Gagal masuk. Cek koneksi internet lalu coba lagi.");
+    }
+
+    await syncAuth();
+    let u = readJson<OsisUser>(localStorage, KEYS.USER);
+    if (!u) {
+      await syncAuth();
+      u = readJson<OsisUser>(localStorage, KEYS.USER);
+    }
+    if (!u || u.id !== acc.userId) {
+      await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+      dropRememberedToken();
+      throw new Error("Akun tidak valid. Masukkan password untuk lanjut.");
+    }
+
+    setRememberEnabled(true);
+    void Promise.race([
+      aktivitasCatat("login", "Login Internal", "", u),
+      new Promise((r) => setTimeout(r, 1500)),
+    ]);
+  }, [syncAuth]);
+
   const logout = React.useCallback(async () => {
     const currentUser = userAsli;
+
+    // "Ingat saya": simpan token supaya layar login menawarkan "Masuk sebagai ...".
+    // Sesi TIDAK dicabut di server (signOut meng-invalidate token), jadi hapus lokal lalu reload bersih.
+    if (currentUser && isRememberEnabled()) {
+      const token = readStoredRefreshToken();
+      if (token) {
+        await Promise.race([
+          aktivitasCatat("logout", "Internal OSIS", "", currentUser),
+          new Promise((r) => setTimeout(r, 800)),
+        ]);
+        void supabase.auth.stopAutoRefresh();
+        saveRememberedWithToken(currentUser, token);
+        clearStoredSupabaseSession();
+        clearLocal();
+        queryClient.clear();
+        window.location.replace("/login");
+        return;
+      }
+      saveRememberedProfile(currentUser);
+    } else {
+      forgetRememberedAccount();
+    }
+
     if (currentUser) {
       void aktivitasCatat("logout", "Internal OSIS", "", currentUser);
     }
@@ -514,6 +595,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bisa,
       butuh,
       login,
+      resumeRemembered,
       logout,
       refreshAuth: syncAuth,
       setAngkatanAktif,
@@ -536,6 +618,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       bisa,
       butuh,
       login,
+      resumeRemembered,
       logout,
       syncAuth,
       setAngkatanAktif,
