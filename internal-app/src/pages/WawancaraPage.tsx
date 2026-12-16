@@ -64,6 +64,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { cn } from "@/lib/utils";
+import { NotFoundPage } from "./NotFoundPage";
 
 export type WawancaraHubTab = "calon" | "hasil" | "pertanyaan";
 
@@ -107,10 +108,8 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const params = useParams<{
-    seg1?: string;
-    seg2?: string;
-    seg3?: string;
-    seg4?: string;
+    calonId?: string;
+    soal?: string;
     slug?: string;
   }>();
   const [searchParams] = useSearchParams();
@@ -119,49 +118,59 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   const userId = user?.id || 0;
   const userNama = user?.nama || user?.username || "Pengurus";
   const canManage = bisa("wawancara");
-  const isHasilAliasRoute = location.pathname.startsWith("/hasil-wawancara");
+  const cleanPathname = location.pathname.replace(/\/+$/, "");
+  const isHasilAliasRoute = cleanPathname.startsWith("/hasil-wawancara");
+  const invalidRouteParam = Boolean(
+    (params.calonId && !/^\d+$/.test(params.calonId)) ||
+      (params.soal && !/^\d+$/.test(params.soal)),
+  );
 
   // Parse clean path params + legacy query params
   const routeCalonId = React.useMemo(() => {
-    if (params.seg1 === "sesi" && params.seg2 && /^\d+$/.test(params.seg2)) {
-      return Number(params.seg2);
+    if (params.calonId && /^\d+$/.test(params.calonId)) {
+      return Number(params.calonId);
     }
     const leg = Number(searchParams.get("calon") || 0);
     return Number.isFinite(leg) && leg > 0 ? leg : 0;
-  }, [params.seg1, params.seg2, searchParams]);
+  }, [params.calonId, searchParams]);
 
-  const routeSesiModeRaw =
-    params.seg1 === "sesi"
-      ? params.seg3 || null
-      : searchParams.get("test") === "true"
-        ? "wawancara"
-        : searchParams.get("mode");
+  const routeSesiModeRaw = React.useMemo(() => {
+    if (params.calonId) {
+      if (cleanPathname.includes("/wawancara/sesi/") && cleanPathname.includes("/wawancara")) {
+        const tail = cleanPathname.slice(cleanPathname.indexOf("/wawancara/sesi/") + 16);
+        const parts = tail.split("/");
+        return parts[1] || "atur";
+      }
+      if (cleanPathname.endsWith("/hasil")) return "hasil";
+      if (cleanPathname.endsWith("/atur")) return "atur";
+      return null;
+    }
+    return searchParams.get("test") === "true"
+      ? "wawancara"
+      : searchParams.get("mode");
+  }, [params.calonId, cleanPathname, searchParams]);
 
   const routeSoalIndex = React.useMemo(() => {
-    const raw =
-      params.seg1 === "sesi" ? params.seg4 : searchParams.get("soal");
+    const raw = params.soal ?? searchParams.get("soal");
     const n = Number(raw || 1);
     return Number.isFinite(n) && n > 1 ? n - 1 : 0;
-  }, [params.seg1, params.seg4, searchParams]);
+  }, [params.soal, searchParams]);
 
   const routeHasilSlug = React.useMemo(() => {
-    if (isHasilAliasRoute && params.slug) {
-      return decodeURIComponent(params.slug).trim();
-    }
-    if (params.seg1 === "hasil" && params.seg2) {
-      return decodeURIComponent(params.seg2).trim();
-    }
+    if (params.slug) return decodeURIComponent(params.slug).trim();
     return String(searchParams.get("n") || "").trim();
-  }, [isHasilAliasRoute, params.slug, params.seg1, params.seg2, searchParams]);
+  }, [params.slug, searchParams]);
 
   const routeTab = React.useMemo<WawancaraHubTab>(() => {
     if (isHasilAliasRoute) return "hasil";
     if (routeHasilSlug) return "hasil";
-    if (params.seg1 === "hasil" || params.seg1 === "pertanyaan" || params.seg1 === "calon") {
-      return params.seg1;
+    if (cleanPathname === "/wawancara/hasil" || cleanPathname.startsWith("/wawancara/hasil/")) {
+      return "hasil";
     }
+    if (cleanPathname === "/wawancara/pertanyaan") return "pertanyaan";
+    if (cleanPathname === "/wawancara/calon") return "calon";
     return parseHubTab(searchParams.get("tab"), defaultTab);
-  }, [isHasilAliasRoute, routeHasilSlug, params.seg1, searchParams, defaultTab]);
+  }, [isHasilAliasRoute, routeHasilSlug, cleanPathname, searchParams, defaultTab]);
 
   // Hub tab & mobile tab
   const [activeTab, setActiveTab] = React.useState<WawancaraHubTab>(routeTab);
@@ -701,6 +710,10 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   }
 
   // ================= LOADING / ERROR STATES =================
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
+  }
+
   if (overviewQuery.isLoading) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">

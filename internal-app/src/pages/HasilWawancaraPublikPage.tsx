@@ -1,5 +1,11 @@
 import * as React from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -122,15 +128,14 @@ function urlBukaPublik(c: WawancaraHasilPublikItem): string {
  */
 export function HasilWawancaraPublikPage() {
   const navigate = useNavigate();
-  const { slug: routeSlug = "", action: routeAction = "" } = useParams<{
-    slug?: string;
-    action?: string;
-  }>();
+  const location = useLocation();
+  const { slug: routeSlug = "" } = useParams<{ slug?: string }>();
   const [searchParams] = useSearchParams();
   const { isAuthenticated } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [searchQ, setSearchQ] = React.useState("");
 
+  const isBukaRoute = location.pathname.replace(/\/+$/, "").endsWith("/buka");
   const legacyN = (searchParams.get("n") || "").trim();
   const legacyOpened = searchParams.get("opened") === "true";
 
@@ -143,13 +148,13 @@ export function HasilWawancaraPublikPage() {
       return;
     }
     const cleanPath = `/hasil/${encodeURIComponent(targetSlug)}${
-      legacyOpened || routeAction === "buka" ? "/buka" : ""
+      legacyOpened || isBukaRoute ? "/buka" : ""
     }`;
     navigate(cleanPath, { replace: true });
-  }, [legacyN, legacyOpened, routeSlug, routeAction, navigate]);
+  }, [legacyN, legacyOpened, routeSlug, isBukaRoute, navigate]);
 
   const nParam = (decodeURIComponent(routeSlug || "") || legacyN).trim();
-  const opened = routeAction === "buka" || legacyOpened;
+  const opened = isBukaRoute || legacyOpened;
 
   React.useEffect(() => {
     const prev = document.title;

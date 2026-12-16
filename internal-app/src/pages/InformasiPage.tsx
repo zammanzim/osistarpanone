@@ -33,6 +33,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { NotFoundPage } from "./NotFoundPage";
 import { makeDraftKey } from "@/lib/form-draft";
 import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisGroupDivider, OsisHero, OsisPanel } from "@/components/osis/OsisKit";
@@ -374,6 +375,7 @@ export function InformasiPage() {
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
 
   const canManage = bisa("informasi");
+  const invalidRouteParam = Boolean(paramId && !/^\d+$/.test(paramId));
   const legacyId = searchParams.get("id");
   React.useEffect(() => {
     if (!paramId && legacyId && /^\d+$/.test(legacyId)) {
@@ -805,6 +807,10 @@ export function InformasiPage() {
         </CardContent>
       </Card>
     );
+  }
+
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
   }
 
   return (

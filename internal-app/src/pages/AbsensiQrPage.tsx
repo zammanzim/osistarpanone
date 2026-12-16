@@ -101,6 +101,7 @@ import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { makeDraftKey } from "@/lib/form-draft";
 import { cn } from "@/lib/utils";
+import { NotFoundPage } from "./NotFoundPage";
 
 function parseTarget(raw: string | null | undefined): QrTarget {
   if (raw === "kegiatan" || raw === "panitia" || raw === "rutin") return raw;
@@ -116,7 +117,7 @@ function parseTab(raw: string | null | undefined, canManage: boolean): QrTabId {
 export function AbsensiQrPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const params = useParams<{ tab?: string; sesiId?: string }>();
+  const params = useParams<{ sesiId?: string }>();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const {
@@ -133,16 +134,35 @@ export function AbsensiQrPage() {
   const canManage = bisa("absensi");
   const isSimulasiUser = Boolean(isSimulasi && simulasi?.mode === "user");
   const routeState = (location.state as AbsensiQrRouteState | null) || null;
+  const invalidRouteParam = Boolean(
+    params.sesiId && !/^\d+$/.test(params.sesiId),
+  );
+  const pathTabSeg = React.useMemo(() => {
+    const clean = location.pathname.replace(/\/+$/, "");
+    if (clean === "/absensi-qr/scan") return "scan";
+    if (clean === "/absensi-qr/kartu") return "kartu";
+    if (
+      clean === "/absensi-qr/operator" ||
+      clean.startsWith("/absensi-qr/operator/") ||
+      clean === "/absensi-qr/kelola" ||
+      clean.startsWith("/absensi-qr/kelola/")
+    ) {
+      return "kelola";
+    }
+    return null;
+  }, [location.pathname]);
 
   const initTarget = parseTarget(
     routeState?.target ?? searchParams.get("target"),
   );
   const initTab = parseTab(
-    params.tab ?? searchParams.get("tab"),
+    pathTabSeg ?? searchParams.get("tab"),
     canManage,
   );
   const initSesiParam = Number(
-    params.sesiId || searchParams.get("sesi") || 0,
+    (params.sesiId && /^\d+$/.test(params.sesiId) ? params.sesiId : null) ||
+      searchParams.get("sesi") ||
+      0,
   );
   const initAcaraParam = Number(
     routeState?.acaraId || searchParams.get("acara") || 0,
@@ -223,9 +243,10 @@ export function AbsensiQrPage() {
   // Sync bila URL path / state / query lama (?tab=scan dari shortcut APK lama) berubah
   const spString = searchParams.toString();
   React.useEffect(() => {
+    if (invalidRouteParam) return;
     const sp = new URLSearchParams(spString);
     const t = routeState?.target ?? sp.get("target");
-    const tb = params.tab ?? sp.get("tab");
+    const tb = pathTabSeg ?? sp.get("tab");
     const ss = Number(params.sesiId || sp.get("sesi") || 0);
     const ac = Number(routeState?.acaraId || sp.get("acara") || 0);
     if (t === "rutin" || t === "kegiatan" || t === "panitia") setFormTarget(t);
@@ -248,7 +269,7 @@ export function AbsensiQrPage() {
       });
       navigate(nextUrl, { replace: true });
     }
-  }, [spString, params.tab, params.sesiId, routeState, canManage, navigate]);
+  }, [spString, pathTabSeg, params.sesiId, routeState, canManage, navigate, invalidRouteParam]);
 
   React.useEffect(() => {
     if (!canManage && tab === "kelola") {
@@ -1226,6 +1247,10 @@ export function AbsensiQrPage() {
       },
     ];
   }, [canManage, belumMigrasi, tab, sesiAktif, opMode]);
+
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
+  }
 
   return (
     <div className="space-y-5">

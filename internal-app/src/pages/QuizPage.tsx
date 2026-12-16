@@ -79,6 +79,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { NotFoundPage } from "./NotFoundPage";
 
 type QuizPageView = "list" | "run" | "builder" | "result" | "koreksi";
 
@@ -98,6 +99,14 @@ export function QuizPage() {
   const params = useParams<{ id?: string; tab?: string }>();
   const [searchParams] = useSearchParams();
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
+
+  const invalidRouteParam = Boolean(
+    (params.id && !/^\d+$/.test(params.id)) ||
+      (params.tab &&
+        params.tab !== "soal" &&
+        params.tab !== "jawaban" &&
+        params.tab !== "pengaturan"),
+  );
 
   const userId = user?.id || 0;
   const canManage = bisa("tes");
@@ -591,6 +600,10 @@ export function QuizPage() {
   });
 
   // ================= SUB-VIEW RENDERS =================
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
+  }
+
   if (loadingSubView) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 py-20 text-center">

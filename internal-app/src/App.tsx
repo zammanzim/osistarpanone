@@ -42,6 +42,9 @@ const LazyHasilWawancaraPublikPage = React.lazy(() =>
     default: m.HasilWawancaraPublikPage,
   })),
 );
+const LazyNotFoundPage = React.lazy(() =>
+  import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
 
 const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   anggota: <LazyPages.AnggotaPage />,
@@ -72,10 +75,7 @@ const MODULE_ROUTE_PATH_MAP: Record<string, string> = {
   informasi: "informasi/:id?",
   notulensi: "notulensi/:id?",
   changelog: "changelog/:versi?",
-  "absensi-qr": "absensi-qr/:tab?/:sesiId?",
   "absensi-panitia": "absensi-panitia/:acaraId?",
-  kalender: "kalender/:kind?/:val?",
-  wawancara: "wawancara/:seg1?/:seg2?/:seg3?/:seg4?",
   "hasil-wawancara": "hasil-wawancara/:slug?",
 };
 
@@ -144,7 +144,23 @@ export function App() {
                     }
                   />
                   <Route
-                    path="/hasil/:slug?/:action?"
+                    path="/hasil"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyHasilWawancaraPublikPage />
+                      </React.Suspense>
+                    }
+                  />
+                  <Route
+                    path="/hasil/:slug"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyHasilWawancaraPublikPage />
+                      </React.Suspense>
+                    }
+                  />
+                  <Route
+                    path="/hasil/:slug/buka"
                     element={
                       <React.Suspense fallback={<ShellBootSkeleton />}>
                         <LazyHasilWawancaraPublikPage />
@@ -193,6 +209,70 @@ export function App() {
                       );
                     })}
 
+                    {/* Clean sub-routes eksplisit agar sub-path ngawur langsung jatuh ke 404 */}
+                    <Route
+                      path="absensi-qr/scan"
+                      element={<LazyPages.AbsensiQrPage />}
+                    />
+                    <Route
+                      path="absensi-qr/kartu"
+                      element={<LazyPages.AbsensiQrPage />}
+                    />
+                    <Route
+                      path="absensi-qr/operator/:sesiId?"
+                      element={<LazyPages.AbsensiQrPage />}
+                    />
+                    <Route
+                      path="absensi-qr/kelola/:sesiId?"
+                      element={<LazyPages.AbsensiQrPage />}
+                    />
+
+                    <Route
+                      path="kalender/jadwal/:id"
+                      element={<LazyPages.KalenderPage />}
+                    />
+                    <Route
+                      path="kalender/tanggal/:tgl"
+                      element={<LazyPages.KalenderPage />}
+                    />
+                    <Route
+                      path="kalender/global"
+                      element={<LazyPages.KalenderPage />}
+                    />
+                    <Route
+                      path="kalender/sekbid"
+                      element={<LazyPages.KalenderPage />}
+                    />
+
+                    <Route
+                      path="wawancara/calon"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/hasil/:slug?"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/pertanyaan"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/sesi/:calonId"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/sesi/:calonId/atur"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/sesi/:calonId/hasil"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="wawancara/sesi/:calonId/wawancara/:soal?"
+                      element={<LazyPages.WawancaraPage />}
+                    />
+
                     {/* Clean sub-routes internal Quiz (2-3 segmen agar tidak bentrok dengan /quiz/:kode publik) */}
                     <Route
                       path="quiz/kerjakan/:id"
@@ -208,7 +288,14 @@ export function App() {
                     />
                   </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                  <Route
+                    path="*"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyNotFoundPage />
+                      </React.Suspense>
+                    }
+                  />
                 </Routes>
                 <OsisContextMenu />
               </BrowserRouter>

@@ -43,6 +43,7 @@ import { NotulensiFormSheet } from "@/components/notulensi/NotulensiFormSheet";
 import { NotulensiListPanel } from "@/components/notulensi/NotulensiListPanel";
 import { NotulensiSidebarSummary } from "@/components/notulensi/NotulensiSidebarSummary";
 import { NotulensiSingleView } from "@/components/notulensi/NotulensiSingleView";
+import { NotFoundPage } from "./NotFoundPage";
 
 export function NotulensiPage() {
   const queryClient = useQueryClient();
@@ -52,6 +53,7 @@ export function NotulensiPage() {
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
 
   const canManage = bisa("notulensi");
+  const invalidRouteParam = Boolean(paramId && !/^\d+$/.test(paramId));
   const legacyId = searchParams.get("id");
   React.useEffect(() => {
     if (!paramId && legacyId && /^\d+$/.test(legacyId)) {
@@ -576,6 +578,10 @@ export function NotulensiPage() {
   function handleSaveSubmit(e?: React.FormEvent) {
     e?.preventDefault();
     if (!saveMutation.isPending) saveMutation.mutate();
+  }
+
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
   }
 
   return (

@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar as CalendarIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +23,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
+import { NotFoundPage } from "./NotFoundPage";
 import { makeDraftKey } from "@/lib/form-draft";
 import { kirimPushManual } from "@/lib/push-api";
 import { KalenderDetailDialog } from "@/components/kalender/KalenderDetailDialog";
@@ -48,18 +54,23 @@ const EMPTY_KALENDER_ENTRIES: UnifiedEntry[] = [];
 export function KalenderPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const params = useParams<{ kind?: string; val?: string }>();
+  const location = useLocation();
+  const params = useParams<{ id?: string; tgl?: string }>();
   const [searchParams] = useSearchParams();
   const { user, akses, angkatanAktif, isSuper, isLintasAngkatan, bisa } =
     useAuth();
+
+  const cleanPathname = location.pathname.replace(/\/+$/, "");
+  const invalidRouteParam = Boolean(
+    (params.id && !/^\d+$/.test(params.id)) ||
+      (params.tgl && !/^\d{4}-\d{2}-\d{2}$/.test(params.tgl)),
+  );
 
   const today = React.useMemo(() => toYmd(new Date()), []);
   const todayMs = React.useMemo(() => fromYmd(today).getTime(), [today]);
 
   const routeTgl =
-    params.kind === "tanggal" && params.val && /^\d{4}-\d{2}-\d{2}$/.test(params.val)
-      ? params.val
-      : null;
+    params.tgl && /^\d{4}-\d{2}-\d{2}$/.test(params.tgl) ? params.tgl : null;
   const legacyTgl = searchParams.get("tgl");
   const initialDate = React.useMemo(() => {
     const pTgl = routeTgl || legacyTgl;
@@ -78,9 +89,11 @@ export function KalenderPage() {
   const [modeManual, setModeManual] = React.useState<"global" | "sekbid" | null>(
     () => {
       const m =
-        params.kind === "global" || params.kind === "sekbid"
-          ? params.kind
-          : searchParams.get("mode");
+        cleanPathname === "/kalender/global"
+          ? "global"
+          : cleanPathname === "/kalender/sekbid"
+            ? "sekbid"
+            : searchParams.get("mode");
       return m === "global" || m === "sekbid" ? m : null;
     },
   );
@@ -247,8 +260,8 @@ export function KalenderPage() {
 
   // Auto-open dari /kalender/jadwal/:id (atau fallback query lama ?id=)
   const autoOpenId =
-    params.kind === "jadwal" && params.val && /^\d+$/.test(params.val)
-      ? params.val
+    params.id && /^\d+$/.test(params.id)
+      ? params.id
       : searchParams.get("id");
   React.useEffect(() => {
     if (!autoOpenId || !/^\d+$/.test(autoOpenId) || jadwalList.length === 0) {
@@ -667,7 +680,7 @@ export function KalenderPage() {
 
   function handleSelectDate(ymd: string, scrollToPanel = true) {
     setTglPilih(ymd);
-    if (params.kind === "tanggal") {
+    if (params.tgl) {
       navigate("/kalender", { replace: true });
     }
     setDayHighlight(true);
@@ -703,6 +716,10 @@ export function KalenderPage() {
   }
 
   const isLoading = kalenderQuery.isLoading || sekbidQuery.isLoading;
+
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
+  }
 
   return (
     <div className="space-y-5">

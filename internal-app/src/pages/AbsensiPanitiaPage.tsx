@@ -77,6 +77,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { NotFoundPage } from "./NotFoundPage";
 
 export function AbsensiPanitiaPage() {
   const navigate = useNavigate();
@@ -141,6 +142,9 @@ export function AbsensiPanitiaPage() {
   );
 
   const legacyAcaraParam = searchParams.get("acara");
+  const invalidRouteParam = Boolean(
+    paramAcaraId && !/^\d+$/.test(paramAcaraId),
+  );
   React.useEffect(() => {
     if (!paramAcaraId && legacyAcaraParam && /^\d+$/.test(legacyAcaraParam)) {
       navigate(`/absensi-panitia/${legacyAcaraParam}`, { replace: true });
@@ -972,6 +976,10 @@ export function AbsensiPanitiaPage() {
         (a[0] === "?" ? 9999 : a[0]) - (b[0] === "?" ? 9999 : b[0]),
     );
   }, [formTersedia]);
+
+  if (invalidRouteParam) {
+    return <NotFoundPage embedded />;
+  }
 
   return (
     <div className="space-y-5">
