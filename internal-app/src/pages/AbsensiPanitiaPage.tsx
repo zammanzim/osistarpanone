@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarCheck,
@@ -41,7 +41,10 @@ import {
   AbsensiQrBanner,
   type QrTabId,
 } from "@/components/absensi/AbsensiQrBanner";
-import { buildAbsensiQrUrl } from "@/components/absensi/AbsensiQrShared";
+import {
+  buildAbsensiQrNavState,
+  buildAbsensiQrUrl,
+} from "@/components/absensi/AbsensiQrShared";
 import { PanitiaAcaraSheet } from "@/components/absensi/panitia/PanitiaAcaraSheet";
 import { PanitiaAlasanSheet } from "@/components/absensi/panitia/PanitiaAlasanSheet";
 import {
@@ -78,6 +81,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 export function AbsensiPanitiaPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { acaraId: paramAcaraId } = useParams<{ acaraId?: string }>();
   const [searchParams] = useSearchParams();
   const { user, angkatanAktif, angkatanAktifObj, bisa, butuh } = useAuth();
   const canManage = bisa("absensi");
@@ -136,10 +140,17 @@ export function AbsensiPanitiaPage() {
     acaraRes?.belumMigrasi || panitiaRes?.belumMigrasi,
   );
 
+  const legacyAcaraParam = searchParams.get("acara");
+  React.useEffect(() => {
+    if (!paramAcaraId && legacyAcaraParam && /^\d+$/.test(legacyAcaraParam)) {
+      navigate(`/absensi-panitia/${legacyAcaraParam}`, { replace: true });
+    }
+  }, [paramAcaraId, legacyAcaraParam, navigate]);
+
   // ================= FILTER & VIEW STATE =================
   const [selectedAcaraId, setSelectedAcaraId] = React.useState<number | null>(
     () => {
-      const qId = Number(searchParams.get("acara") || 0);
+      const qId = Number(paramAcaraId || legacyAcaraParam || 0);
       if (qId > 0) return qId;
       try {
         const saved = Number(sessionStorage.getItem(sessionKey) || 0);
@@ -149,6 +160,11 @@ export function AbsensiPanitiaPage() {
       }
     },
   );
+
+  React.useEffect(() => {
+    const qId = Number(paramAcaraId || 0);
+    if (qId > 0) setSelectedAcaraId(qId);
+  }, [paramAcaraId]);
   const [q, setQ] = React.useState("");
   const [filterTanggal, setFilterTanggal] = React.useState("");
   const [filterStatus, setFilterStatus] = React.useState("");
@@ -898,11 +914,15 @@ export function AbsensiPanitiaPage() {
     (initialTab: QrTabId, sesiId?: number | null) => {
       navigate(
         buildAbsensiQrUrl({
-          target: "panitia",
           tab: initialTab,
           sesiId,
-          acaraId: activeAcara?.id ?? null,
         }),
+        {
+          state: buildAbsensiQrNavState({
+            target: "panitia",
+            acaraId: activeAcara?.id ?? null,
+          }),
+        },
       );
     },
     [navigate, activeAcara?.id],
@@ -977,8 +997,10 @@ export function AbsensiPanitiaPage() {
               </OsisGoPill>
               <OsisGoPill
                 to={buildAbsensiQrUrl({
-                  target: "panitia",
                   tab: canManage ? "kelola" : "scan",
+                })}
+                state={buildAbsensiQrNavState({
+                  target: "panitia",
                   acaraId: activeAcara?.id ?? null,
                 })}
               >

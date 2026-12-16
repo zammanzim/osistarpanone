@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -322,7 +322,9 @@ function DiffStatsInline({ row }: { row: ChangelogRow }) {
 export function ChangelogPage() {
   const { user, userAsli, bisa } = useAuth();
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { versi: paramVersi } = useParams<{ versi?: string }>();
+  const [searchParams] = useSearchParams();
 
   const bisaKelola = bisa("changelog");
 
@@ -485,21 +487,29 @@ export function ChangelogPage() {
     setSortOrder("desc");
   }, []);
 
-  // Deep link (?v=v14.0.0)
-  const deepLinkedRef = React.useRef(false);
+  // Backward-compat: alihkan ?v=v14.0.0 -> /changelog/v14.0.0
+  const legacyV = searchParams.get("v")?.trim() || "";
   React.useEffect(() => {
-    if (deepLinkedRef.current || allRows.length === 0) return;
-    const paramV = searchParams.get("v")?.trim();
-    if (!paramV) return;
+    if (!paramVersi && legacyV) {
+      navigate(`/changelog/${encodeURIComponent(legacyV)}`, { replace: true });
+    }
+  }, [paramVersi, legacyV, navigate]);
+
+  // Deep link (/changelog/v14.0.0)
+  const deepLinkedRef = React.useRef<string>("");
+  React.useEffect(() => {
+    if (allRows.length === 0) return;
+    const rawV = (paramVersi ? decodeURIComponent(paramVersi) : legacyV).trim();
+    if (!rawV || deepLinkedRef.current === rawV) return;
     const hit = allRows.find(
-      (r) => r.versi.toLowerCase() === paramV.toLowerCase(),
+      (r) => r.versi.toLowerCase() === rawV.toLowerCase(),
     );
     if (!hit) return;
-    deepLinkedRef.current = true;
+    deepLinkedRef.current = rawV;
     if (hit.scope === "publik") setActiveTab("publik");
     else setActiveTab("internal");
     setDetailRow(hit);
-  }, [allRows, searchParams]);
+  }, [allRows, paramVersi, legacyV]);
 
   const jumpToVersion = React.useCallback(
     (ver: string) => {
@@ -530,7 +540,7 @@ export function ChangelogPage() {
     if (row.scope === "publik") {
       return `${APP_CONFIG.PUBLIC_SITE_URL}/changelog.html#${encodeURIComponent(row.versi)}`;
     }
-    return `${window.location.origin}/changelog?v=${encodeURIComponent(row.versi)}`;
+    return `${window.location.origin}/changelog/${encodeURIComponent(row.versi)}`;
   }, []);
 
   // Form draft (auto-save 24 jam)
@@ -1635,10 +1645,9 @@ export function ChangelogPage() {
         onOpenChange={(open) => {
           if (!open) {
             setDetailRow(null);
-            if (searchParams.has("v")) {
-              const next = new URLSearchParams(searchParams);
-              next.delete("v");
-              setSearchParams(next, { replace: true });
+            deepLinkedRef.current = "";
+            if (paramVersi || searchParams.has("v")) {
+              navigate("/changelog", { replace: true });
             }
           }
         }}

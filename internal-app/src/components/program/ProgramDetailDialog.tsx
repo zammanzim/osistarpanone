@@ -41,7 +41,7 @@ export function ProgramDetailDialog({
   onDelete,
 }: ProgramDetailDialogProps) {
   const detailKalenderUrl = item?.tgl_mulai
-    ? `/kalender?tgl=${String(item.tgl_mulai).slice(0, 10)}`
+    ? `/kalender/tanggal/${String(item.tgl_mulai).slice(0, 10)}`
     : "/kalender";
 
   return (

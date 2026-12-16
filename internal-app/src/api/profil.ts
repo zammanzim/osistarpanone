@@ -337,7 +337,7 @@ export async function fetchProfilBundle(params: {
       id: n.id,
       kind: "notulensi",
       kindLabel: "Notulen",
-      to: "/notulensi",
+      to: `/notulensi/${n.id}`,
       title: n.judul || "Notulensi Rapat",
       subtitle: [n.divisi || n.lokasi, fmtTanggalMini(n.tanggal || n.created_at)]
         .filter(Boolean)
@@ -355,7 +355,7 @@ export async function fetchProfilBundle(params: {
       id: inf.id,
       kind: "informasi",
       kindLabel: "Info",
-      to: `/informasi?id=${inf.id}`,
+      to: `/informasi/${inf.id}`,
       title: inf.judul || "Informasi OSIS",
       subtitle: [inf.subjudul || inf.tempat, fmtTanggalMini(inf.created_at)]
         .filter(Boolean)

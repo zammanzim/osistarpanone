@@ -146,7 +146,12 @@ export function MobileBottomNav({
     location.pathname === "/" ? "/" : location.pathname.replace(/\/+$/, "");
 
   const activeTabKey = React.useMemo(() => {
-    const found = quickTabs.find((t) => !t.external && t.to === cleanPath);
+    const found =
+      quickTabs.find((t) => !t.external && t.to === cleanPath) ||
+      quickTabs.find(
+        (t) =>
+          !t.external && t.to !== "/" && cleanPath.startsWith(`${t.to}/`),
+      );
     return found ? found.key : "";
   }, [quickTabs, cleanPath]);
 

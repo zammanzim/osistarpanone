@@ -1,0 +1,10 @@
+@import "tailwindcss";
+@import "./styles/style.css";
+@import "./styles/feed.css";
+@import "./styles/suara-musik.css";
+@import "./styles/index-inline.css";
+@import "./styles/login.css";
+@import "./styles/changelog.css";
+@import "./styles/polling.css";
+@import "./styles/pengaturan.css";
+@import "./styles/dark.css";

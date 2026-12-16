@@ -419,7 +419,11 @@ export const ALL_MODULES: MenuItemDef[] = [
 
 export function findModuleByPath(pathname: string): MenuItemDef | undefined {
   const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
-  return ALL_MODULES.find((m) => m.path === clean);
+  const exact = ALL_MODULES.find((m) => m.path === clean);
+  if (exact) return exact;
+  return ALL_MODULES.filter(
+    (m) => m.path !== "/" && clean.startsWith(`${m.path}/`),
+  ).sort((a, b) => b.path.length - a.path.length)[0];
 }
 
 export const MAX_PINS = 6;

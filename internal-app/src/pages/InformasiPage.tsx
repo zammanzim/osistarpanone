@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -134,7 +134,7 @@ function labelTanggalHari(key: string): string {
 }
 
 function linkUntuk(id: number): string {
-  return `${window.location.origin}/informasi?id=${id}`;
+  return `${window.location.origin}/informasi/${id}`;
 }
 
 function formatTeksWA(item: InformasiRow): string {
@@ -368,13 +368,31 @@ function OfficialBroadcastCard({
 
 export function InformasiPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { id: paramId } = useParams<{ id?: string }>();
+  const [searchParams] = useSearchParams();
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
 
   const canManage = bisa("informasi");
-  const singleIdRaw = searchParams.get("id");
+  const legacyId = searchParams.get("id");
+  React.useEffect(() => {
+    if (!paramId && legacyId && /^\d+$/.test(legacyId)) {
+      navigate(`/informasi/${legacyId}`, { replace: true });
+    }
+  }, [paramId, legacyId, navigate]);
+
+  const singleIdRaw = paramId || legacyId;
   const singleId =
     singleIdRaw && /^\d+$/.test(singleIdRaw) ? Number(singleIdRaw) : null;
+
+  const openSingle = React.useCallback(
+    (id: number) => navigate(`/informasi/${id}`),
+    [navigate],
+  );
+  const closeSingle = React.useCallback(
+    () => navigate("/informasi"),
+    [navigate],
+  );
 
   const [q, setQ] = React.useState("");
   const [jenis, setJenis] = React.useState<"semua" | "jadwal" | "umum">(
@@ -507,7 +525,7 @@ export function InformasiPage() {
       setFormOpen(false);
       setEditingItem(null);
       if (isNew && id > 0) {
-        setSearchParams({ id: String(id) });
+        openSingle(id);
       }
     },
     onError: (err) => {
@@ -527,7 +545,7 @@ export function InformasiPage() {
       toast.success("Informasi dihapus.");
       setDeleteTarget(null);
       if (singleId === item.id) {
-        setSearchParams({});
+        closeSingle();
       }
     },
     onError: (err) => {
@@ -630,7 +648,7 @@ export function InformasiPage() {
               label: "Buka Pengumuman",
               icon: BookOpen,
               tone: "blue",
-              onSelect: () => setSearchParams({ id: String(it.id) }),
+              onSelect: () => openSingle(it.id),
             },
             {
               label: "Salin Teks Broadcast WA",
@@ -683,7 +701,7 @@ export function InformasiPage() {
 
           <button
             type="button"
-            onClick={() => setSearchParams({ id: String(it.id) })}
+            onClick={() => openSingle(it.id)}
             className="block w-full text-left cursor-pointer group"
           >
             <h3 className="text-lg font-black group-hover:text-[var(--red)] transition-colors">
@@ -733,7 +751,7 @@ export function InformasiPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setSearchParams({ id: String(it.id) })}
+                onClick={() => openSingle(it.id)}
               >
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>Buka</span>
@@ -792,13 +810,13 @@ export function InformasiPage() {
   return (
     <div className="space-y-5">
       {singleId ? (
-        /* ============ MODE SINGLE SHAREABLE (?id=) ============ */
+        /* ============ MODE SINGLE SHAREABLE (/informasi/:id) ============ */
         <div className="mx-auto max-w-3xl space-y-4">
           <div className="flex items-center justify-between gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setSearchParams({})}
+              onClick={closeSingle}
             >
               <ArrowLeft className="h-4 w-4" />
               <span>Semua Informasi</span>
@@ -817,7 +835,7 @@ export function InformasiPage() {
                 <p className="text-sm font-bold text-[var(--gray)]">
                   Informasi tidak ditemukan (mungkin sudah dihapus).
                 </p>
-                <Button variant="outline" onClick={() => setSearchParams({})}>
+                <Button variant="outline" onClick={closeSingle}>
                   Kembali ke Daftar
                 </Button>
               </CardContent>
@@ -994,9 +1012,7 @@ export function InformasiPage() {
                     <Button
                       size="lg"
                       className="w-full text-sm font-black"
-                      onClick={() =>
-                        setSearchParams({ id: String(latestItem.id) })
-                      }
+                      onClick={() => openSingle(latestItem.id)}
                     >
                       <BookOpen className="h-4 w-4" />
                       <span>Baca Kartu Lengkap</span>

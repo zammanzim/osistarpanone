@@ -56,13 +56,18 @@ export function AppShell() {
     preloadAllActiveRoutesIdle();
   }, [userAsli]);
 
+  // Base module path agar perpindahan sub-route (/absensi-qr/scan <-> /absensi-qr/kartu)
+  // tidak me-remount halaman atau spam heartbeat log
+  const activeMod = findModule(location.pathname);
+  const activeModKey = activeMod?.path || location.pathname;
+
   // Split-scroll desktop 1:1 untuk halaman dengan layout 70/30 (.osis-cols)
   useOsisSplitScroll(location.pathname);
 
   // Presence heartbeat & catat buka halaman (skip saat Mode Uji biar tidak nyatat log atas nama user target)
   React.useEffect(() => {
     if (!userAsli || isSimulasi) return;
-    const mod = findModule(location.pathname);
+    const mod = findModule(activeModKey);
     const label = mod ? mod.label : "Internal OSIS";
 
     void aktivitasHeartbeat(label, userAsli);
@@ -83,7 +88,7 @@ export function AppShell() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [location.pathname, userAsli, isSimulasi, findModule]);
+  }, [activeModKey, userAsli, isSimulasi, findModule]);
 
   return (
     <div className="flex min-h-screen text-[var(--ink)]">
@@ -213,7 +218,7 @@ export function AppShell() {
 
           <React.Suspense fallback={<PageRouteSkeleton />}>
             <div
-              key={`${location.pathname}:${user?.id ?? 0}:${isSimulasi ? simulasi?.mode || "sim" : "real"}`}
+              key={`${activeModKey}:${user?.id ?? 0}:${isSimulasi ? simulasi?.mode || "sim" : "real"}`}
               className="osis-view-enter min-w-0"
             >
               <Outlet />

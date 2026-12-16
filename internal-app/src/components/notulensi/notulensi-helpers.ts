@@ -168,7 +168,7 @@ export function fmtWaktu(
 }
 
 export function linkUntuk(id: number): string {
-  return `${window.location.origin}/notulensi?id=${id}`;
+  return `${window.location.origin}/notulensi/${id}`;
 }
 
 export function formatTeksWA(item: NotulensiRow): string {

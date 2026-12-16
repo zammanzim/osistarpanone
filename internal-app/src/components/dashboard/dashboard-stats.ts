@@ -180,7 +180,7 @@ export function computeKalenderBanner(params: {
     const sRaw = k.tgl_selesai ? String(k.tgl_selesai).slice(0, 10) : "";
     items.push({
       id: `k-${k.id}`,
-      to: `/kalender?id=${k.id}`,
+      to: `/kalender/jadwal/${k.id}`,
       judul: k.judul,
       mulai: m,
       akhir: sRaw && sRaw >= m ? sRaw : m,
@@ -209,7 +209,7 @@ export function computeKalenderBanner(params: {
     const sRaw = p.tgl_selesai ? String(p.tgl_selesai).slice(0, 10) : "";
     items.push({
       id: `p-${p.id}`,
-      to: `/kalender?tgl=${m}`,
+      to: `/kalender/tanggal/${m}`,
       judul: p.nama,
       mulai: m,
       akhir: sRaw && sRaw >= m ? sRaw : m,

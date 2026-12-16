@@ -1,0 +1,847 @@
+/* OSIS menu di header root — desktop pill, mobile masuk titik tiga */
+      .osis-nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+      .osis-nav-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
+        border: 2.5px solid var(--bd);
+        border-radius: 999px;
+        background: var(--white);
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-decoration: none;
+        color: var(--ink);
+        box-shadow: 2px 2px 0 var(--sh);
+        transition:
+          transform 0.12s,
+          box-shadow 0.12s,
+          background 0.12s,
+          color 0.12s;
+        white-space: nowrap;
+      }
+      .osis-nav-link:hover {
+        transform: translate(-1.5px, -1.5px);
+        box-shadow: 4px 4px 0 var(--sh);
+      }
+      .osis-nav-link:active {
+        transform: translate(1.5px, 1.5px);
+        box-shadow: none;
+      }
+      .osis-nav-link.active {
+        background: var(--red);
+        color: #fff;
+      }
+      #headerMoreMenu .header-more-item.active {
+        background: var(--red);
+        color: #fff;
+      }
+      @media (max-width: 700px) {
+        .osis-nav {
+          display: none !important;
+        }
+      }
+      .hero-seo {
+        font-size: 0.82rem;
+        line-height: 1.6;
+        opacity: 0.85;
+        margin: 10px 0 0;
+        max-width: 560px;
+      }
+      .hero-seo strong {
+        font-weight: 800;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      /* ===== SITE FOOTER — compact, menyatu dgn UI (ink kontras + aksen merah/kuning) ===== */
+      /* padding-bottom = clearance buat bottom-nav floating, jadi ga ada
+         ruang kosong paper di bawah footer (footer gelap nempel ke bawah viewport) */
+      .site-footer {
+        background: var(--inv-bg);
+        color: #fff;
+        border-radius: 26px 26px 0 0;
+        margin-top: 28px;
+        margin-bottom: 0;
+        overflow: hidden;
+        padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+      }
+      body.edit-mode .site-footer {
+        padding-bottom: calc(200px + env(safe-area-inset-bottom, 0px));
+      }
+      .site-footer-stripes {
+        height: 10px;
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--red) 0 14px,
+          var(--inv-bg) 14px 28px,
+          var(--white) 28px 42px,
+          var(--inv-bg) 42px 56px
+        );
+      }
+      .site-footer-inner {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 20px 22px;
+      }
+      .site-footer-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 18px;
+      }
+      .site-footer-brand {
+        min-width: 0;
+        max-width: 540px;
+      }
+      .site-footer-logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        text-decoration: none;
+        color: #fff;
+      }
+      .site-footer-logo-box {
+        width: 46px;
+        height: 46px;
+        flex-shrink: 0;
+        background: var(--white);
+        border: 2.5px solid #fff;
+        border-radius: 14px;
+        display: grid;
+        place-items: center;
+        padding: 4px;
+        box-shadow: 0 0 0 3px var(--red);
+        overflow: hidden;
+      }
+      .site-footer-logo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        margin: auto;
+      }
+      .site-footer-titles {
+        min-width: 0;
+      }
+      .site-footer-titles strong {
+        display: block;
+        font-size: 0.95rem;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+        text-transform: uppercase;
+      }
+      .site-footer-titles span {
+        display: block;
+        font-size: 0.62rem;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--yellow);
+        margin-top: 2px;
+      }
+      .site-footer-desc {
+        margin-top: 10px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        line-height: 1.55;
+        color: rgba(255, 255, 255, 0.62);
+        max-width: 38ch;
+      }
+      .site-footer-social {
+        flex-shrink: 0;
+        text-align: right;
+      }
+      .site-footer-label {
+        display: inline-block;
+        font-size: 0.64rem;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--yellow);
+        margin-bottom: 10px;
+      }
+      .site-footer-icons {
+        display: flex;
+        gap: 8px;
+        justify-content: flex-end;
+      }
+      .site-footer-soc {
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        border: 2px solid #fff;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.07);
+        color: #fff;
+        font-size: 1rem;
+        text-decoration: none;
+        transition:
+          transform 0.12s,
+          background 0.12s,
+          box-shadow 0.12s;
+      }
+      .site-footer-soc:hover {
+        background: var(--red);
+        transform: translate(-1px, -1px);
+        box-shadow: 2px 2px 0 #fff;
+      }
+      .site-footer-soc:active {
+        transform: translate(1px, 1px);
+        box-shadow: none;
+      }
+      .site-footer-credit {
+        margin-top: 10px;
+        font-size: 0.66rem;
+        font-weight: 600;
+        line-height: 1.2;
+        letter-spacing: 0.02em;
+        color: rgba(255, 255, 255, 0.38);
+        text-align: right;
+      }
+      @media (max-width: 700px) {
+        .site-footer-credit {
+          margin-top: 8px;
+          text-align: left;
+        }
+      }
+      .site-footer-bottom {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 2px dashed rgba(255, 255, 255, 0.16);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: rgba(255, 255, 255, 0.55);
+      }
+      .site-footer-motto {
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.4);
+        white-space: nowrap;
+      }
+      @media (min-width: 1024px) {
+        .site-footer {
+          padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+        }
+        .site-footer-inner {
+          padding: 24px 40px 22px;
+        }
+      }
+      @media (max-width: 700px) {
+        .site-footer-inner {
+          padding: 18px 18px 20px;
+        }
+        .site-footer-top {
+          flex-direction: column;
+          gap: 14px;
+        }
+        .site-footer-social {
+          text-align: left;
+          width: 100%;
+        }
+        .site-footer-icons {
+          justify-content: flex-start;
+          flex-wrap: wrap;
+        }
+        .site-footer-bottom {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 4px;
+        }
+      }
+      /* ===== VIEW INFORMASI — hero gradien + kartu (gaya ip3) ===== */
+      .infv-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .infv-hero {
+        background: linear-gradient(135deg, var(--red) 0%, #b90e22 100%);
+        border: 3px solid var(--bd);
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: 5px 5px 0 var(--sh);
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+      }
+      .infv-hero::before {
+        content: "";
+        position: absolute;
+        top: -40px;
+        right: -40px;
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.08);
+        border: 3px solid rgba(255, 255, 255, 0.15);
+      }
+      .infv-hero-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.68rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        background: rgba(255, 255, 255, 0.15);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 999px;
+        padding: 5px 12px;
+        margin-bottom: 8px;
+        position: relative;
+        z-index: 1;
+      }
+      .infv-hero h2 {
+        font-size: 1.5rem;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        margin: 0 0 4px;
+        position: relative;
+        z-index: 1;
+      }
+      .infv-hero p {
+        font-size: 0.84rem;
+        font-weight: 500;
+        opacity: 0.9;
+        line-height: 1.55;
+        margin: 0;
+        max-width: 55ch;
+        position: relative;
+        z-index: 1;
+      }
+      .infv-hero-meta {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+        position: relative;
+        z-index: 1;
+      }
+      .infv-count {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.76rem;
+        font-weight: 800;
+        background: rgba(255, 255, 255, 0.15);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 999px;
+        padding: 6px 13px;
+      }
+      .infv-count b {
+        font-size: 0.95rem;
+      }
+      .infv-sorotan-wrap {
+        background: var(--white);
+        border: 3px solid var(--bd);
+        border-radius: 18px;
+        box-shadow: 4px 4px 0 var(--sh);
+        padding: 14px;
+      }
+      .infv-sorotan-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.74rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 10px;
+      }
+      .infv-sorotan-head i {
+        color: var(--red);
+      }
+      .infv-sorotan {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+        scroll-snap-type: x mandatory;
+      }
+      .infv-spot {
+        scroll-snap-align: start;
+        flex: 0 0 min(300px, 82vw);
+        border: 2.5px solid var(--bd);
+        border-radius: 14px;
+        background: #fffdf4;
+        border-top: 8px solid var(--yellow);
+        padding: 12px 14px;
+        cursor: pointer;
+        text-align: left;
+        font-family: inherit;
+        box-shadow: 3px 3px 0 var(--sh);
+        color: var(--ink);
+      }
+      .infv-spot b {
+        display: block;
+        font-size: 0.84rem;
+        font-weight: 900;
+        line-height: 1.35;
+        margin: 4px 0;
+      }
+      .infv-spot small {
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: var(--gray);
+      }
+      .infv-chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .infv-chips button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-family: inherit;
+        font-size: 0.74rem;
+        font-weight: 800;
+        padding: 6px 11px;
+        border-radius: 10px;
+        border: 2px solid var(--bd);
+        background: var(--paper);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      .infv-chips button:hover {
+        background: var(--paper-2);
+      }
+      .infv-chips button.on {
+        background: var(--inv-bg);
+        color: var(--yellow);
+      }
+      .infv-urut {
+        width: 100%;
+        min-height: 38px;
+        border: 2px solid var(--bd);
+        border-radius: 10px;
+        background: var(--paper);
+        font-family: inherit;
+        font-size: 0.76rem;
+        font-weight: 800;
+        padding: 7px 10px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .infv-list {
+        display: flex;
+        flex-direction: column;
+        gap: 22px;
+      }
+      /* Pemisah hari terbit — pill tanggal + garis putus-putus biar
+         jarak antar hari keisi elemen, bukan ruang kosong */
+      .infv-daysep {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 16px 0 2px;
+      }
+      .infv-daysep:first-child {
+        margin-top: 0;
+      }
+      .infv-daysep::before,
+      .infv-daysep::after {
+        content: "";
+        flex: 1;
+        border-top: 2.5px dashed var(--line);
+      }
+      .infv-daysep > span {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        background: var(--yellow);
+        border: 2.5px solid var(--bd);
+        border-radius: 999px;
+        box-shadow: 2.5px 2.5px 0 var(--sh);
+        padding: 6px 14px;
+        font-size: 0.7rem;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        color: var(--on-yellow);
+      }
+      .infv-daysep > span i {
+        color: var(--red);
+      }
+      .infv-card {
+        background: var(--white);
+        border: 3px solid var(--bd);
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: 4px 4px 0 var(--sh);
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+      .infv-card:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 6px 6px 0 var(--sh);
+      }
+      .infv-card.pin {
+        border-top: 8px solid var(--yellow);
+        background: #fffef5;
+      }
+      .infv-card.fokus {
+        border-color: var(--red);
+        box-shadow: 6px 6px 0 var(--red);
+      }
+      .infv-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .infv-badges {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .infv-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.68rem;
+        font-weight: 900;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 2px solid var(--bd);
+      }
+      .infv-badge.k-pengumuman {
+        background: #eaf2ff;
+        color: #1a5bb8;
+      }
+      .infv-badge.k-libur {
+        background: #def5e3;
+        color: #1a7f37;
+      }
+      .infv-badge.k-acara {
+        background: #fdf0e6;
+        color: #d96300;
+      }
+      .infv-badge.k-penting {
+        background: #ffe3ec;
+        color: #d11244;
+      }
+      .infv-pin {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 0.66rem;
+        font-weight: 900;
+        background: var(--yellow);
+        color: var(--on-yellow);
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: 2px solid var(--bd);
+      }
+      .infv-tgl {
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--gray);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .infv-judul {
+        font-size: 1.2rem;
+        font-weight: 900;
+        letter-spacing: -0.01em;
+        line-height: 1.25;
+        margin: 0;
+      }
+      .infv-ringkas {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: #3b3335;
+        line-height: 1.55;
+        margin: 0;
+      }
+      .infv-meta {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 10px;
+        background: var(--paper);
+        border: 2px solid var(--line);
+        border-radius: 14px;
+        padding: 12px 14px;
+      }
+      .infv-meta-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 0.78rem;
+        min-width: 0;
+      }
+      .infv-meta-ico {
+        width: 32px;
+        height: 32px;
+        border-radius: 10px;
+        background: var(--white);
+        border: 2px solid var(--bd);
+        display: grid;
+        place-items: center;
+        font-size: 0.78rem;
+        color: var(--ink);
+        flex-shrink: 0;
+      }
+      .infv-meta-item small {
+        display: block;
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: var(--gray);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .infv-meta-item b {
+        font-size: 0.82rem;
+        font-weight: 800;
+        line-height: 1.35;
+        display: block;
+      }
+      .infv-isi {
+        font-size: 0.86rem;
+        font-weight: 500;
+        color: #2b2425;
+        line-height: 1.65;
+        word-break: break-word;
+      }
+      .infv-isi p {
+        margin: 0;
+      }
+      .infv-isi.lipat {
+        display: -webkit-box;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .infv-baca {
+        background: none;
+        border: none;
+        color: var(--red);
+        font-family: inherit;
+        font-size: 0.78rem;
+        font-weight: 800;
+        cursor: pointer;
+        padding: 0;
+        align-self: flex-start;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .infv-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        border-top: 2px dashed var(--line);
+        padding-top: 14px;
+      }
+      .infv-oleh {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--gray);
+      }
+      .infv-oleh i {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: var(--paper-2);
+        border: 2px solid var(--bd);
+        display: grid;
+        place-items: center;
+        font-size: 0.74rem;
+        color: var(--ink);
+      }
+      .infv-oleh small {
+        display: block;
+        font-size: 0.62rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .infv-oleh b {
+        font-size: 0.78rem;
+        font-weight: 900;
+        color: var(--ink);
+      }
+      .infv-aksi {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .infv-fokusbar {
+        background: var(--paper);
+        border: 2px solid var(--bd);
+        border-radius: 14px;
+        padding: 10px 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--gray);
+      }
+      .infv-flabel {
+        font-weight: 800;
+        font-size: 0.78rem;
+        display: block;
+        margin-bottom: 5px;
+      }
+      /* Mode ubah inline: ketik langsung di kartu kayak site-content */
+      .infv-card.editing {
+        border-color: var(--red);
+        box-shadow: 6px 6px 0 var(--red);
+      }
+      .infv-card.editing:hover {
+        transform: none;
+        box-shadow: 6px 6px 0 var(--red);
+      }
+      .infv-card.editing [contenteditable="true"] {
+        outline: 2px dashed var(--red);
+        outline-offset: 3px;
+        border-radius: 6px;
+        min-height: 1.2em;
+        cursor: text;
+      }
+      .infv-card.editing [contenteditable="true"]:focus {
+        outline-style: solid;
+        background: #fff8f8;
+      }
+      .infv-card.editing [data-field]:empty::before {
+        content: attr(data-ph);
+        color: var(--gray);
+        opacity: 0.65;
+        font-weight: 600;
+      }
+      .infv-badge.off,
+      .infv-pin.off {
+        opacity: 0.28;
+        filter: grayscale(1);
+      }
+      .infv-head .infv-badge,
+      .infv-head .infv-pin {
+        cursor: default;
+      }
+      .infv-card.editing .infv-head .infv-badge,
+      .infv-card.editing .infv-head .infv-pin {
+        cursor: pointer;
+      }
+      .infv-slugrow {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: var(--gray);
+        background: var(--paper);
+        border: 2px dashed var(--line);
+        border-radius: 10px;
+        padding: 6px 10px;
+      }
+      .infv-slugrow input {
+        border: none;
+        background: transparent;
+        font-family: ui-monospace, monospace;
+        font-size: 0.76rem;
+        font-weight: 700;
+        width: 100%;
+        outline: none;
+        color: var(--ink);
+      }
+      .infv-lampchip {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        background: var(--paper);
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        padding: 8px 10px;
+      }
+      .infv-lampchip > i {
+        color: var(--red);
+        font-size: 1.1rem;
+      }
+      .infv-lampchip b {
+        font-size: 0.78rem;
+        font-weight: 800;
+        flex: 1;
+        min-width: 140px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .infv-lampchip small {
+        font-size: 0.66rem;
+        font-weight: 700;
+        color: var(--gray);
+      }
+      .infv-lampdrop {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-family: inherit;
+        border: 2.5px dashed var(--bd);
+        border-radius: 12px;
+        background: var(--paper-2);
+        padding: 12px;
+        cursor: pointer;
+        color: var(--ink);
+      }
+      .infv-lampdrop i {
+        font-size: 1.1rem;
+        color: var(--red);
+      }
+      .infv-lampdrop b {
+        font-size: 0.8rem;
+        font-weight: 900;
+      }
+      .infv-lampdrop small {
+        font-size: 0.68rem;
+        font-weight: 700;
+        color: var(--gray);
+      }
+      @media (max-width: 600px) {
+        .infv-hero h2 {
+          font-size: 1.3rem;
+        }
+        .infv-judul {
+          font-size: 1.08rem;
+        }
+        .infv-card {
+          padding: 18px 16px;
+        }
+      }

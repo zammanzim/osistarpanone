@@ -494,15 +494,35 @@ export function findResolvedModuleByPath(
   pathname: string,
 ): ResolvedSidebarItem | undefined {
   const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
-  const staticHit = STATIC_EXTRA_MODULES.find((m) => m.path === clean);
+  const matchExact = (p: string) => p === clean;
+  const matchPrefix = (p: string) => p !== "/" && clean.startsWith(`${p}/`);
+
+  const staticHit =
+    STATIC_EXTRA_MODULES.find((m) => matchExact(m.path)) ||
+    STATIC_EXTRA_MODULES.find((m) => matchPrefix(m.path));
   if (staticHit) return staticHit;
-  // Prioritaskan modul di sidebar (termasuk yang di-rename), lalu fallback ke bawaan bila dihapus dari sidebar
+
+  // Prioritaskan modul di sidebar (exact match dulu, lalu prefix terpanjang)
   const inSidebar =
-    allItems.find((m) => m.kind === "builtin" && m.path === clean) ||
-    allItems.find((m) => !m.external && m.path.split("?")[0].split("#")[0] === clean);
+    allItems.find((m) => m.kind === "builtin" && matchExact(m.path)) ||
+    allItems.find(
+      (m) => !m.external && matchExact(m.path.split("?")[0].split("#")[0]),
+    ) ||
+    allItems
+      .filter((m) => m.kind === "builtin" && matchPrefix(m.path))
+      .sort((a, b) => b.path.length - a.path.length)[0] ||
+    allItems
+      .filter(
+        (m) => !m.external && matchPrefix(m.path.split("?")[0].split("#")[0]),
+      )
+      .sort((a, b) => b.path.length - a.path.length)[0];
   if (inSidebar) return inSidebar;
 
-  const fallback = SIDEBAR_MODULES.find((m) => m.path === clean);
+  const fallback =
+    SIDEBAR_MODULES.find((m) => matchExact(m.path)) ||
+    SIDEBAR_MODULES.filter((m) => matchPrefix(m.path)).sort(
+      (a, b) => b.path.length - a.path.length,
+    )[0];
   if (!fallback) return undefined;
   const iconKey = BUILTIN_MODULE_ICON_KEYS[fallback.id] || "layout-grid";
   return {

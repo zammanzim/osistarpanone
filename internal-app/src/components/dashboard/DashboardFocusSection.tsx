@@ -192,7 +192,7 @@ export function DashboardFocusSection({
               {infoTerbaru.map((inf) => (
                 <Link
                   key={inf.id}
-                  to={`/informasi?id=${inf.id}`}
+                  to={`/informasi/${inf.id}`}
                   onMouseEnter={() => preloadRoute("/informasi")}
                   className="block min-w-0 max-w-full overflow-hidden rounded-[15px] border-2 border-[var(--bd)] bg-[var(--surface)] px-4 py-3 shadow-[2.5px_2.5px_0_var(--sh)] nb-interactive-sm"
                 >

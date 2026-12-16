@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   useInfiniteQuery,
   useMutation,
@@ -52,7 +52,9 @@ import { AgendaTimelinePanel } from "@/components/agenda/AgendaTimelinePanel";
 
 export function AgendaPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { user, akses, angkatanAktif, isSuper, bisa } = useAuth();
 
   const bisaGlobal = isSuper || bisa("agenda");
@@ -240,10 +242,15 @@ export function AgendaPage() {
     };
   }, [pendingFiles]);
 
-  // Cek prefill dari Kalender (?from_kalender=<id>)
-  const fromKalParam = searchParams.get("from_kalender");
+  // Cek prefill dari Kalender (via router state, atau fallback query lama ?from_kalender=<id>)
+  const stateFromKal = (location.state as { fromKalenderId?: number } | null)
+    ?.fromKalenderId;
+  const legacyFromKal = searchParams.get("from_kalender");
+  const fromKalTrigger = stateFromKal
+    ? String(stateFromKal)
+    : legacyFromKal || "";
   React.useEffect(() => {
-    if (!fromKalParam) return;
+    if (!fromKalTrigger) return;
     let raw: string | null = null;
     try {
       raw = sessionStorage.getItem("osis_agenda_from_kalender");
@@ -251,7 +258,9 @@ export function AgendaPage() {
     } catch {
       raw = null;
     }
-    setSearchParams({}, { replace: true });
+    if (legacyFromKal || stateFromKal) {
+      navigate("/agenda", { replace: true, state: null });
+    }
     if (!raw || !bolehTambah) return;
     try {
       const pf = JSON.parse(raw) as {
@@ -285,7 +294,7 @@ export function AgendaPage() {
     } catch {
       // Abaikan payload rusak
     }
-  }, [fromKalParam, bolehTambah, sekbidSaya, setSearchParams]);
+  }, [fromKalTrigger, legacyFromKal, stateFromKal, bolehTambah, sekbidSaya, navigate]);
 
   function addFiles(files: FileList | null) {
     if (!files || files.length === 0) return;

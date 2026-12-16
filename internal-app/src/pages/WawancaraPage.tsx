@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Database,
@@ -62,14 +67,35 @@ import { cn } from "@/lib/utils";
 
 export type WawancaraHubTab = "calon" | "hasil" | "pertanyaan";
 
-function parseHubTab(raw: string | null, fallback: WawancaraHubTab): WawancaraHubTab {
+function parseHubTab(
+  raw: string | null | undefined,
+  fallback: WawancaraHubTab,
+): WawancaraHubTab {
   if (raw === "calon" || raw === "hasil" || raw === "pertanyaan") return raw;
   return fallback;
 }
 
-function parseSesiMode(raw: string | null, fallback: WawancaraSesiMode): WawancaraSesiMode {
+function parseSesiMode(
+  raw: string | null | undefined,
+  fallback: WawancaraSesiMode,
+): WawancaraSesiMode {
   if (raw === "atur" || raw === "wawancara" || raw === "hasil") return raw;
   return fallback;
+}
+
+function buildWawancaraSesiUrl(
+  calonId: number,
+  mode: WawancaraSesiMode,
+  step?: number,
+): string {
+  if (mode === "wawancara") {
+    const soalNo = step !== undefined && step > 0 ? step + 1 : 0;
+    return soalNo > 1
+      ? `/wawancara/sesi/${calonId}/wawancara/${soalNo}`
+      : `/wawancara/sesi/${calonId}/wawancara`;
+  }
+  if (mode === "hasil") return `/wawancara/sesi/${calonId}/hasil`;
+  return `/wawancara/sesi/${calonId}`;
 }
 
 interface WawancaraPageProps {
@@ -78,36 +104,73 @@ interface WawancaraPageProps {
 
 export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const params = useParams<{
+    seg1?: string;
+    seg2?: string;
+    seg3?: string;
+    seg4?: string;
+    slug?: string;
+  }>();
+  const [searchParams] = useSearchParams();
   const { user, angkatanAktif, angkatanList, isSuper, bisa, butuh } = useAuth();
 
   const userId = user?.id || 0;
   const userNama = user?.nama || user?.username || "Pengurus";
   const canManage = bisa("wawancara");
+  const isHasilAliasRoute = location.pathname.startsWith("/hasil-wawancara");
+
+  // Parse clean path params + legacy query params
+  const routeCalonId = React.useMemo(() => {
+    if (params.seg1 === "sesi" && params.seg2 && /^\d+$/.test(params.seg2)) {
+      return Number(params.seg2);
+    }
+    const leg = Number(searchParams.get("calon") || 0);
+    return Number.isFinite(leg) && leg > 0 ? leg : 0;
+  }, [params.seg1, params.seg2, searchParams]);
+
+  const routeSesiModeRaw =
+    params.seg1 === "sesi"
+      ? params.seg3 || null
+      : searchParams.get("test") === "true"
+        ? "wawancara"
+        : searchParams.get("mode");
+
+  const routeSoalIndex = React.useMemo(() => {
+    const raw =
+      params.seg1 === "sesi" ? params.seg4 : searchParams.get("soal");
+    const n = Number(raw || 1);
+    return Number.isFinite(n) && n > 1 ? n - 1 : 0;
+  }, [params.seg1, params.seg4, searchParams]);
+
+  const routeHasilSlug = React.useMemo(() => {
+    if (isHasilAliasRoute && params.slug) {
+      return decodeURIComponent(params.slug).trim();
+    }
+    if (params.seg1 === "hasil" && params.seg2) {
+      return decodeURIComponent(params.seg2).trim();
+    }
+    return String(searchParams.get("n") || "").trim();
+  }, [isHasilAliasRoute, params.slug, params.seg1, params.seg2, searchParams]);
+
+  const routeTab = React.useMemo<WawancaraHubTab>(() => {
+    if (isHasilAliasRoute) return "hasil";
+    if (routeHasilSlug) return "hasil";
+    if (params.seg1 === "hasil" || params.seg1 === "pertanyaan" || params.seg1 === "calon") {
+      return params.seg1;
+    }
+    return parseHubTab(searchParams.get("tab"), defaultTab);
+  }, [isHasilAliasRoute, routeHasilSlug, params.seg1, searchParams, defaultTab]);
 
   // Hub tab & mobile tab
-  const [activeTab, setActiveTab] = React.useState<WawancaraHubTab>(() =>
-    searchParams.get("n")
-      ? "hasil"
-      : parseHubTab(searchParams.get("tab"), defaultTab),
-  );
+  const [activeTab, setActiveTab] = React.useState<WawancaraHubTab>(routeTab);
   const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
 
-  // Sinkron saat berpindah route (/wawancara <-> /hasil-wawancara)
-  React.useEffect(() => {
-    if (searchParams.get("calon")) return;
-    if (searchParams.get("n")) {
-      setActiveTab("hasil");
-      return;
-    }
-    setActiveTab(parseHubTab(searchParams.get("tab"), defaultTab));
-  }, [defaultTab, searchParams]);
-
   // Active Sesi state
-  const [activeCalonId, setActiveCalonId] = React.useState<number | null>(() => {
-    const c = Number(searchParams.get("calon") || 0);
-    return Number.isFinite(c) && c > 0 ? c : null;
-  });
+  const [activeCalonId, setActiveCalonId] = React.useState<number | null>(
+    routeCalonId > 0 ? routeCalonId : null,
+  );
   const [activeSesiId, setActiveSesiId] = React.useState<number | null>(null);
   const [openingSesi, setOpeningSesi] = React.useState(false);
   const [sesiInitMode, setSesiInitMode] = React.useState<WawancaraSesiMode>("atur");
@@ -115,6 +178,52 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
 
   // Selected calon for Detail Surat in Hasil tab
   const [selectedHasilCalonId, setSelectedHasilCalonId] = React.useState<number | null>(null);
+
+  // Backward-compat: alihkan query lama (?tab=, ?calon=, ?n=) ke clean URL
+  const spString = searchParams.toString();
+  React.useEffect(() => {
+    if (!spString) return;
+    const sp = new URLSearchParams(spString);
+    const legCalon = Number(sp.get("calon") || 0);
+    if (legCalon > 0) {
+      const m =
+        sp.get("test") === "true"
+          ? "wawancara"
+          : parseSesiMode(sp.get("mode"), "atur");
+      const soalIdx = Math.max(0, (Number(sp.get("soal") || 1) || 1) - 1);
+      navigate(buildWawancaraSesiUrl(legCalon, m, soalIdx), { replace: true });
+      return;
+    }
+    const legSlug = String(sp.get("n") || "").trim();
+    if (legSlug) {
+      const base = isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
+      navigate(`${base}/${encodeURIComponent(legSlug)}`, { replace: true });
+      return;
+    }
+    const legTab = parseHubTab(sp.get("tab"), defaultTab);
+    if (legTab === "hasil") {
+      navigate(isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil", {
+        replace: true,
+      });
+    } else if (legTab === "pertanyaan") {
+      navigate("/wawancara/pertanyaan", { replace: true });
+    } else {
+      navigate("/wawancara", { replace: true });
+    }
+  }, [spString, isHasilAliasRoute, defaultTab, navigate]);
+
+  // Sinkron saat berpindah clean route (/wawancara <-> /wawancara/hasil <-> /hasil-wawancara)
+  React.useEffect(() => {
+    if (routeCalonId > 0) return;
+    if (activeCalonId != null && !openingSesi) {
+      setActiveCalonId(null);
+      setActiveSesiId(null);
+    }
+    setActiveTab(routeTab);
+    if (!routeHasilSlug) {
+      setSelectedHasilCalonId(null);
+    }
+  }, [routeCalonId, routeTab, routeHasilSlug, activeCalonId, openingSesi]);
 
   // Modals / Sheets
   const [calonSheetOpen, setCalonSheetOpen] = React.useState(false);
@@ -172,36 +281,31 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     enabled: Boolean(activeCalonId && activeSesi?.id),
   });
 
-  // Resolve deep-link ?calon=X saat data overview selesai dimuat
-  const deepLinkBootedRef = React.useRef(false);
+  // Resolve deep-link (/wawancara/sesi/:id atau /wawancara/hasil/:slug) saat overview dimuat
+  const deepLinkBootedKeyRef = React.useRef<string>("");
   React.useEffect(() => {
-    if (deepLinkBootedRef.current || !overview) return;
-    const urlCalon = Number(searchParams.get("calon") || 0);
-    const urlSlug = String(searchParams.get("n") || "").trim();
-    if (urlCalon > 0) {
-      deepLinkBootedRef.current = true;
-      const hit = overview.calon.find((c) => c.id === urlCalon);
+    if (!overview) return;
+    if (routeCalonId > 0) {
+      const key = `sesi:${routeCalonId}`;
+      if (deepLinkBootedKeyRef.current === key) return;
+      deepLinkBootedKeyRef.current = key;
+      const hit = overview.calon.find((c) => c.id === routeCalonId);
       if (hit) {
-        const modeParam = searchParams.get("mode");
-        const isLegacyTest = searchParams.get("test") === "true";
-        const soalParam = Math.max(0, (Number(searchParams.get("soal") || 1) || 1) - 1);
         void openCalonSesi(
           hit,
-          isLegacyTest
-            ? "wawancara"
-            : modeParam
-              ? parseSesiMode(modeParam, "atur")
-              : undefined,
-          soalParam,
+          routeSesiModeRaw ? parseSesiMode(routeSesiModeRaw, "atur") : undefined,
+          routeSoalIndex,
         );
       } else {
         setActiveCalonId(null);
       }
       return;
     }
-    if (urlSlug) {
-      deepLinkBootedRef.current = true;
-      const targetSlug = slugNama(urlSlug);
+    if (routeHasilSlug) {
+      const key = `hasil:${routeHasilSlug}`;
+      if (deepLinkBootedKeyRef.current === key) return;
+      deepLinkBootedKeyRef.current = key;
+      const targetSlug = slugNama(routeHasilSlug);
       const hit = overview.calon.find(
         (c) =>
           slugNama(c.nama) === targetSlug ||
@@ -211,9 +315,11 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
         setActiveTab("hasil");
         setSelectedHasilCalonId(hit.id);
       }
+    } else {
+      deepLinkBootedKeyRef.current = "";
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [overview]);
+  }, [overview, routeCalonId, routeHasilSlug]);
 
   async function refreshOverview() {
     await queryClient.invalidateQueries({
@@ -221,14 +327,23 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     });
   }
 
+  function hubPathFor(tab: WawancaraHubTab): string {
+    if (tab === "hasil") {
+      return isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
+    }
+    if (tab === "pertanyaan") return "/wawancara/pertanyaan";
+    return "/wawancara";
+  }
+
   function updateHubTab(next: WawancaraHubTab) {
     setActiveTab(next);
     setActiveCalonId(null);
     setActiveSesiId(null);
     if (next !== "hasil") setSelectedHasilCalonId(null);
-    const sp = new URLSearchParams();
-    if (next !== defaultTab) sp.set("tab", next);
-    setSearchParams(sp, { replace: true });
+    const dest = hubPathFor(next);
+    if (location.pathname !== dest || location.search) {
+      navigate(dest, { replace: true });
+    }
   }
 
   async function openCalonSesi(
@@ -250,15 +365,15 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
       }
       const nextMode: WawancaraSesiMode =
         forcedMode ?? (s?.status === "selesai" ? "hasil" : "atur");
+      deepLinkBootedKeyRef.current = `sesi:${calon.id}`;
       setActiveCalonId(calon.id);
       setActiveSesiId(sid);
       setSesiInitMode(nextMode);
       setSesiInitStep(forcedStep);
-      const sp = new URLSearchParams();
-      sp.set("calon", String(calon.id));
-      sp.set("mode", nextMode);
-      if (nextMode === "wawancara") sp.set("soal", String(forcedStep + 1));
-      setSearchParams(sp, { replace: true });
+      const dest = buildWawancaraSesiUrl(calon.id, nextMode, forcedStep);
+      if (location.pathname !== dest || location.search) {
+        navigate(dest, { replace: true });
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal membuka sesi wawancara.");
@@ -268,23 +383,22 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   }
 
   function closeSesiToDaftar() {
+    deepLinkBootedKeyRef.current = "";
     setActiveCalonId(null);
     setActiveSesiId(null);
-    const sp = new URLSearchParams();
-    if (activeTab !== defaultTab) sp.set("tab", activeTab);
-    setSearchParams(sp, { replace: true });
+    navigate(hubPathFor(activeTab), { replace: true });
     void refreshOverview();
   }
 
   function openCalonHasilView(calon: WawancaraCalon) {
+    const slug = slugNama(calon.nama);
+    deepLinkBootedKeyRef.current = `hasil:${slug}`;
     setActiveCalonId(null);
     setActiveSesiId(null);
     setActiveTab("hasil");
     setSelectedHasilCalonId(calon.id);
-    const sp = new URLSearchParams();
-    sp.set("tab", "hasil");
-    sp.set("n", slugNama(calon.nama));
-    setSearchParams(sp, { replace: true });
+    const base = isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
+    navigate(`${base}/${encodeURIComponent(slug)}`, { replace: true });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -656,13 +770,10 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
           initialMode={sesiInitMode}
           initialStepIndex={sesiInitStep}
           onModeChange={(nextMode, step) => {
-            const sp = new URLSearchParams();
-            sp.set("calon", String(activeCalon.id));
-            sp.set("mode", nextMode);
-            if (nextMode === "wawancara" && step !== undefined) {
-              sp.set("soal", String(step + 1));
+            const dest = buildWawancaraSesiUrl(activeCalon.id, nextMode, step);
+            if (location.pathname !== dest || location.search) {
+              navigate(dest, { replace: true });
             }
-            setSearchParams(sp, { replace: true });
           }}
           onReloadSesi={async () => {
             await Promise.all([
@@ -847,10 +958,17 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
           onMobileTabChange={setMobileTab}
           onSelectCalon={(c) => {
             setSelectedHasilCalonId(c ? c.id : null);
-            const sp = new URLSearchParams();
-            if (defaultTab !== "hasil") sp.set("tab", "hasil");
-            if (c) sp.set("n", slugNama(c.nama));
-            setSearchParams(sp, { replace: true });
+            const base = isHasilAliasRoute
+              ? "/hasil-wawancara"
+              : "/wawancara/hasil";
+            if (c) {
+              const slug = slugNama(c.nama);
+              deepLinkBootedKeyRef.current = `hasil:${slug}`;
+              navigate(`${base}/${encodeURIComponent(slug)}`, { replace: true });
+            } else {
+              deepLinkBootedKeyRef.current = "";
+              navigate(base, { replace: true });
+            }
           }}
           onEditHasil={(c) => setHasilSheetCalon(c)}
           onOpenTemplate={() => setTemplateSheetOpen(true)}

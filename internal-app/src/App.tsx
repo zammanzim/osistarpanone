@@ -37,6 +37,11 @@ const LazyQuizPublikPage = React.lazy(() =>
     default: m.QuizPublikPage,
   })),
 );
+const LazyHasilWawancaraPublikPage = React.lazy(() =>
+  import("@/pages/HasilWawancaraPublikPage").then((m) => ({
+    default: m.HasilWawancaraPublikPage,
+  })),
+);
 
 const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   anggota: <LazyPages.AnggotaPage />,
@@ -61,6 +66,17 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   logs: <LazyPages.SuperAdminLogsPage />,
   notifikasi: <LazyPages.SuperAdminNotifikasiPage />,
   changelog: <LazyPages.ChangelogPage />,
+};
+
+const MODULE_ROUTE_PATH_MAP: Record<string, string> = {
+  informasi: "informasi/:id?",
+  notulensi: "notulensi/:id?",
+  changelog: "changelog/:versi?",
+  "absensi-qr": "absensi-qr/:tab?/:sesiId?",
+  "absensi-panitia": "absensi-panitia/:acaraId?",
+  kalender: "kalender/:kind?/:val?",
+  wawancara: "wawancara/:seg1?/:seg2?/:seg3?/:seg4?",
+  "hasil-wawancara": "hasil-wawancara/:slug?",
 };
 
 const queryClient = new QueryClient({
@@ -127,6 +143,14 @@ export function App() {
                       </React.Suspense>
                     }
                   />
+                  <Route
+                    path="/hasil/:slug?/:action?"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyHasilWawancaraPublikPage />
+                      </React.Suspense>
+                    }
+                  />
 
                   <Route
                     element={
@@ -152,10 +176,12 @@ export function App() {
                       const page = LIVE_PAGE_MAP[mod.id] || (
                         <ModulePlaceholderPage mod={mod} />
                       );
+                      const routePath =
+                        MODULE_ROUTE_PATH_MAP[mod.id] ?? mod.path.slice(1);
                       return (
                         <Route
                           key={mod.id}
-                          path={mod.path.slice(1)}
+                          path={routePath}
                           element={
                             mod.superOnly ? (
                               <RequireSuper>{page}</RequireSuper>
@@ -166,6 +192,20 @@ export function App() {
                         />
                       );
                     })}
+
+                    {/* Clean sub-routes internal Quiz (2-3 segmen agar tidak bentrok dengan /quiz/:kode publik) */}
+                    <Route
+                      path="quiz/kerjakan/:id"
+                      element={<LazyPages.QuizPage />}
+                    />
+                    <Route
+                      path="quiz/hasil/:id"
+                      element={<LazyPages.QuizPage />}
+                    />
+                    <Route
+                      path="quiz/edit/:id/:tab?"
+                      element={<LazyPages.QuizPage />}
+                    />
                   </Route>
 
                   <Route path="*" element={<Navigate to="/" replace />} />

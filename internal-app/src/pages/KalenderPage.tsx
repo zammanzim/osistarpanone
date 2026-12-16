@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Calendar as CalendarIcon, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -48,17 +48,24 @@ const EMPTY_KALENDER_ENTRIES: UnifiedEntry[] = [];
 export function KalenderPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const params = useParams<{ kind?: string; val?: string }>();
+  const [searchParams] = useSearchParams();
   const { user, akses, angkatanAktif, isSuper, isLintasAngkatan, bisa } =
     useAuth();
 
   const today = React.useMemo(() => toYmd(new Date()), []);
   const todayMs = React.useMemo(() => fromYmd(today).getTime(), [today]);
+
+  const routeTgl =
+    params.kind === "tanggal" && params.val && /^\d{4}-\d{2}-\d{2}$/.test(params.val)
+      ? params.val
+      : null;
+  const legacyTgl = searchParams.get("tgl");
   const initialDate = React.useMemo(() => {
-    const pTgl = searchParams.get("tgl");
+    const pTgl = routeTgl || legacyTgl;
     if (pTgl && /^\d{4}-\d{2}-\d{2}$/.test(pTgl)) return fromYmd(pTgl);
     return new Date();
-  }, [searchParams]);
+  }, [routeTgl, legacyTgl]);
 
   const [tahunAktif, setTahunAktif] = React.useState(initialDate.getFullYear());
   const [bulanAktif, setBulanAktif] = React.useState(initialDate.getMonth());
@@ -70,10 +77,35 @@ export function KalenderPage() {
 
   const [modeManual, setModeManual] = React.useState<"global" | "sekbid" | null>(
     () => {
-      const m = searchParams.get("mode");
+      const m =
+        params.kind === "global" || params.kind === "sekbid"
+          ? params.kind
+          : searchParams.get("mode");
       return m === "global" || m === "sekbid" ? m : null;
     },
   );
+
+  // Sync tanggal dari clean path /kalender/tanggal/:tgl atau query lama ?tgl=
+  React.useEffect(() => {
+    const pTgl = routeTgl || legacyTgl;
+    if (!pTgl || !/^\d{4}-\d{2}-\d{2}$/.test(pTgl)) return;
+    const d = fromYmd(pTgl);
+    setTahunAktif(d.getFullYear());
+    setBulanAktif(d.getMonth());
+    setTglPilih(pTgl);
+    if (legacyTgl) {
+      navigate(`/kalender/tanggal/${pTgl}`, { replace: true });
+    }
+  }, [routeTgl, legacyTgl, navigate]);
+
+  // Backward-compat ?mode=sekbid|global
+  const legacyMode = searchParams.get("mode");
+  React.useEffect(() => {
+    if (legacyMode === "global" || legacyMode === "sekbid") {
+      setModeManual(legacyMode);
+      navigate(`/kalender/${legacyMode}`, { replace: true });
+    }
+  }, [legacyMode, navigate]);
   const [sekbidPickId, setSekbidPickId] = React.useState<number | null>(null);
 
   const [detailUid, setDetailUid] = React.useState<string | null>(null);
@@ -213,8 +245,11 @@ export function KalenderPage() {
     [sekbidList],
   );
 
-  // Auto-open dari ?id=
-  const autoOpenId = searchParams.get("id");
+  // Auto-open dari /kalender/jadwal/:id (atau fallback query lama ?id=)
+  const autoOpenId =
+    params.kind === "jadwal" && params.val && /^\d+$/.test(params.val)
+      ? params.val
+      : searchParams.get("id");
   React.useEffect(() => {
     if (!autoOpenId || !/^\d+$/.test(autoOpenId) || jadwalList.length === 0) {
       return;
@@ -226,8 +261,8 @@ export function KalenderPage() {
     setBulanAktif(d.getMonth());
     setTglPilih(String(hit.tanggal).slice(0, 10));
     setDetailUid(`kal-${hit.id}`);
-    setSearchParams({}, { replace: true });
-  }, [autoOpenId, jadwalList, setSearchParams]);
+    navigate("/kalender", { replace: true });
+  }, [autoOpenId, jadwalList, navigate]);
 
   // Gabungkan 3 sumber
   const allEntries = React.useMemo<UnifiedEntry[]>(
@@ -587,7 +622,7 @@ export function KalenderPage() {
       const r = await kirimPushManual({
         judul: judulPush,
         isi: isiPush,
-        url: `osis/kalender?id=${pushConfirmTarget.id}`,
+        url: `/kalender/jadwal/${pushConfirmTarget.id}`,
         audience: "osis",
         modul: "kalender",
         kalender_id: pushConfirmTarget.id,
@@ -624,7 +659,7 @@ export function KalenderPage() {
       // Abaikan error storage
     }
     setDetailUid(null);
-    navigate(`/agenda?from_kalender=${entry.rawId}`);
+    navigate("/agenda", { state: { fromKalenderId: entry.rawId } });
   }
 
   const selectedDayPanelRef = React.useRef<HTMLElement>(null);
@@ -632,6 +667,9 @@ export function KalenderPage() {
 
   function handleSelectDate(ymd: string, scrollToPanel = true) {
     setTglPilih(ymd);
+    if (params.kind === "tanggal") {
+      navigate("/kalender", { replace: true });
+    }
     setDayHighlight(true);
     window.setTimeout(() => setDayHighlight(false), 550);
 

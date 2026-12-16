@@ -43,7 +43,10 @@ import {
   AbsensiQrBanner,
   type QrTabId,
 } from "@/components/absensi/AbsensiQrBanner";
-import { buildAbsensiQrUrl } from "@/components/absensi/AbsensiQrShared";
+import {
+  buildAbsensiQrNavState,
+  buildAbsensiQrUrl,
+} from "@/components/absensi/AbsensiQrShared";
 import { AbsensiLangsungSheet } from "@/components/absensi/manager/AbsensiLangsungSheet";
 import { AbsensiSettingSheet } from "@/components/absensi/manager/AbsensiSettingSheet";
 import { AbsensiSidebar } from "@/components/absensi/manager/AbsensiSidebar";
@@ -1311,12 +1314,16 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
     (initialTab: QrTabId, sesiId?: number | null) => {
       navigate(
         buildAbsensiQrUrl({
-          target: mode,
           tab: initialTab,
           sesiId,
-          tahun: tahunFokus,
-          tanggal: filterTanggal || hariIniIso(),
         }),
+        {
+          state: buildAbsensiQrNavState({
+            target: mode,
+            tahun: tahunFokus,
+            tanggal: filterTanggal || hariIniIso(),
+          }),
+        },
       );
     },
     [navigate, mode, tahunFokus, filterTanggal],
@@ -1391,8 +1398,10 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
               </OsisGoPill>
               <OsisGoPill
                 to={buildAbsensiQrUrl({
-                  target: mode,
                   tab: canManage ? "kelola" : "scan",
+                })}
+                state={buildAbsensiQrNavState({
+                  target: mode,
                   tahun: tahunFokus,
                   tanggal: filterTanggal || hariIniIso(),
                 })}

@@ -52,6 +52,7 @@ import {
   parseKakasuhList,
   renderTemplateLines,
   SESI_STATUS_META,
+  slugNama,
 } from "@/components/wawancara/wawancara-helpers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -166,7 +167,7 @@ export function WawancaraHasilTab({
     const sesi = sesiByCalon.get(c.id);
     const lines = renderTemplateLines(c, templates);
     const kaList = parseKakasuhList(c.hasil_kakasuh);
-    const publicUrl = buildPublicHasilUrl(c);
+    const publicPath = `/hasil/${encodeURIComponent(slugNama(c.nama) || `calon-${c.id}`)}`;
     const tgl = fmtTanggalPanjang(c.tanggal);
 
     return (
@@ -205,7 +206,7 @@ export function WawancaraHasilTab({
             </Button>
             {c.hasil_diumumkan && (
               <Button type="button" variant="outline" size="sm" asChild>
-                <a href={publicUrl} target="_blank" rel="noopener noreferrer">
+                <a href={publicPath} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>Buka Publik</span>
                 </a>
@@ -518,6 +519,19 @@ export function WawancaraHasilTab({
 
           <div className="my-2 border-t-2 border-dashed border-[var(--line)]" />
 
+          <a
+            href="/hasil"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-black text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)] transition-all"
+          >
+            <span className="flex items-center gap-2">
+              <ExternalLink className="h-3.5 w-3.5 text-[#16a34a]" />
+              <span>Buka Halaman Publik (/hasil)</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-[var(--gray)]" />
+          </a>
+
           <button
             type="button"
             onClick={onJumpToCalonTab}
@@ -757,7 +771,7 @@ export function WawancaraHasilTab({
         }
         description={
           bulkAction === "publish"
-            ? `Sebanyak ${stats.siapUmumkan} calon yang sudah punya keputusan (LANJUT/GAGAL) akan langsung diumumkan ke halaman publik osistarpanone.my.id/hasil-wawancara.`
+            ? `Sebanyak ${stats.siapUmumkan} calon yang sudah punya keputusan (LANJUT/GAGAL) akan langsung diumumkan ke halaman publik app.osistarpanone.my.id/hasil.`
             : `Sebanyak ${stats.diumumkan} pengumuman akan dikembalikan menjadi Private (tidak tampil di halaman publik).`
         }
         confirmLabel={bulkAction === "publish" ? "Umumkan Sekarang" : "Tarik Pengumuman"}

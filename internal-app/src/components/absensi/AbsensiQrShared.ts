@@ -95,6 +95,26 @@ export function targetLabel(t: QrTarget): string {
   return "Absen Rutin";
 }
 
+export interface AbsensiQrRouteState {
+  target?: QrTarget;
+  acaraId?: number | null;
+  tahun?: number | null;
+  tanggal?: string | null;
+  kegiatan?: string | null;
+}
+
+export function buildAbsensiQrNavState(
+  opts?: AbsensiQrRouteState,
+): AbsensiQrRouteState {
+  return {
+    target: opts?.target,
+    acaraId: opts?.acaraId ?? null,
+    tahun: opts?.tahun ?? null,
+    tanggal: opts?.tanggal ?? null,
+    kegiatan: opts?.kegiatan ?? null,
+  };
+}
+
 export function buildAbsensiQrUrl(opts?: {
   target?: QrTarget;
   tab?: QrTabId;
@@ -104,16 +124,14 @@ export function buildAbsensiQrUrl(opts?: {
   tanggal?: string | null;
   kegiatan?: string | null;
 }): string {
-  const sp = new URLSearchParams();
-  if (opts?.target) sp.set("target", opts.target);
-  if (opts?.tab) sp.set("tab", opts.tab);
-  if (opts?.sesiId && opts.sesiId > 0) sp.set("sesi", String(opts.sesiId));
-  if (opts?.acaraId && opts.acaraId > 0) sp.set("acara", String(opts.acaraId));
-  if (opts?.tahun && opts.tahun > 0) sp.set("tahun", String(opts.tahun));
-  if (opts?.tanggal) sp.set("tgl", opts.tanggal);
-  if (opts?.kegiatan) sp.set("keg", opts.kegiatan);
-  const qs = sp.toString();
-  return qs ? `/absensi-qr?${qs}` : "/absensi-qr";
+  const tab = opts?.tab;
+  const sesiId = opts?.sesiId && opts.sesiId > 0 ? opts.sesiId : null;
+  if (tab === "scan") return "/absensi-qr/scan";
+  if (tab === "kartu") return "/absensi-qr/kartu";
+  if (tab === "kelola") {
+    return sesiId ? `/absensi-qr/operator/${sesiId}` : "/absensi-qr/operator";
+  }
+  return sesiId ? `/absensi-qr/operator/${sesiId}` : "/absensi-qr";
 }
 
 export function extractAbsenKodeFromScan(raw: string): string | null {

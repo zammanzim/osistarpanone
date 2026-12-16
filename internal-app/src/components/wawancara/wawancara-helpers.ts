@@ -11,7 +11,6 @@ import type {
   WawancaraTemplates,
   WawancaraTurunan,
 } from "@/api/wawancara";
-import { APP_CONFIG } from "@/lib/config";
 
 export const SESI_STATUS_META: Record<
   WawancaraSesiStatus,
@@ -228,10 +227,16 @@ export function buildWaKakasuhHref(
   return phone ? `https://wa.me/${phone}?text=${q}` : `https://wa.me/?text=${q}`;
 }
 
-export function buildPublicHasilUrl(calon: WawancaraCalon): string {
+export function buildPublicHasilUrl(calon?: WawancaraCalon | null): string {
+  const origin =
+    typeof window !== "undefined" &&
+    window.location.origin &&
+    !/localhost|127\.0\.0\.1/i.test(window.location.origin)
+      ? window.location.origin.replace(/\/$/, "")
+      : "https://app.osistarpanone.my.id";
+  if (!calon) return `${origin}/hasil`;
   const slug = slugNama(calon.nama) || `calon-${calon.id}`;
-  const base = APP_CONFIG.PUBLIC_SITE_URL.replace(/\/$/, "");
-  return `${base}/hasil-wawancara?n=${encodeURIComponent(slug)}`;
+  return `${origin}/hasil/${encodeURIComponent(slug)}`;
 }
 
 export interface ParsedTemplateLine {

@@ -61,7 +61,7 @@ export default defineConfig({
           {
             name: "Scan Absen QR",
             short_name: "Scan QR",
-            url: "/absensi-qr?tab=scan",
+            url: "/absensi-qr/scan",
             icons: [
               {
                 src: "/icons/icon-192.png",

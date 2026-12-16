@@ -1,5 +1,10 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ClipboardPen,
@@ -77,14 +82,21 @@ import { aktivitasCatat } from "@/lib/aktivitas";
 
 type QuizPageView = "list" | "run" | "builder" | "result" | "koreksi";
 
-function parseEditorTab(raw: string | null): QuizEditorTab {
+function parseEditorTab(raw: string | null | undefined): QuizEditorTab {
   if (raw === "jawaban" || raw === "pengaturan") return raw;
   return "soal";
 }
 
+function buildQuizEditPath(tesId: number, tab: QuizEditorTab): string {
+  return tab === "soal" ? `/quiz/edit/${tesId}` : `/quiz/edit/${tesId}/${tab}`;
+}
+
 export function QuizPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const params = useParams<{ id?: string; tab?: string }>();
+  const [searchParams] = useSearchParams();
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
 
   const userId = user?.id || 0;
@@ -174,13 +186,29 @@ export function QuizPage() {
     [canManage, isLintasAngkatan, angkatanAktif],
   );
 
-  // Deep link dari URL (?id=123&mode=edit|rekap|hasil|run&tab=soal|jawaban|pengaturan)
+  // Deep link dari clean URL (/quiz/edit/:id/:tab?, /quiz/kerjakan/:id, /quiz/hasil/:id)
+  // + fallback query lama (?id=123&mode=edit|rekap|hasil|run&tab=soal|jawaban|pengaturan)
   const deepLinkDoneRef = React.useRef(false);
   React.useEffect(() => {
     if (deepLinkDoneRef.current || !userId || isLoading) return;
-    const rawId = Number(searchParams.get("id") || 0);
-    const mode = searchParams.get("mode") || "";
-    const tabParam = searchParams.get("tab");
+
+    const path = location.pathname;
+    let rawId = Number(params.id || 0);
+    let mode = "";
+    let tabParam: string | null | undefined = params.tab;
+
+    if (path.startsWith("/quiz/edit/")) {
+      mode = "edit";
+    } else if (path.startsWith("/quiz/kerjakan/")) {
+      mode = "run";
+    } else if (path.startsWith("/quiz/hasil/")) {
+      mode = "hasil";
+    } else {
+      rawId = Number(searchParams.get("id") || 0);
+      mode = searchParams.get("mode") || "";
+      tabParam = searchParams.get("tab");
+    }
+
     if (!rawId) return;
     deepLinkDoneRef.current = true;
 
@@ -201,9 +229,21 @@ export function QuizPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isLoading, quizList]);
 
+  // Sinkron tombol Back browser menuju /quiz
+  React.useEffect(() => {
+    if (location.pathname === "/quiz" && !location.search && view !== "list") {
+      if (view === "builder" && builderData && !builderData.meta.id) return;
+      setView("list");
+      setRunData(null);
+      setBuilderData(null);
+      setResultData(null);
+      setKoreksiData(null);
+    }
+  }, [location.pathname, location.search, view, builderData]);
+
   function clearUrlParams() {
-    if (searchParams.toString()) {
-      setSearchParams({}, { replace: true });
+    if (location.pathname !== "/quiz" || location.search) {
+      navigate("/quiz", { replace: true });
     }
   }
 
@@ -320,7 +360,7 @@ export function QuizPage() {
       }
       setRunData(data);
       setView("run");
-      setSearchParams({ id: String(tesId), mode: "run" }, { replace: true });
+      navigate(`/quiz/kerjakan/${tesId}`, { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
@@ -340,7 +380,7 @@ export function QuizPage() {
       ]);
       setResultData({ detail, leaderboard: lb });
       setView("result");
-      setSearchParams({ id: String(tes.id), mode: "hasil" }, { replace: true });
+      navigate(`/quiz/hasil/${tes.id}`, { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
@@ -396,10 +436,7 @@ export function QuizPage() {
         tab: initialTab,
       });
       setView("builder");
-      setSearchParams(
-        { id: String(tesId), mode: "edit", tab: initialTab },
-        { replace: true },
-      );
+      navigate(buildQuizEditPath(tesId, initialTab), { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
@@ -603,10 +640,9 @@ export function QuizPage() {
           onTabChange={(nextTab) => {
             setBuilderData((prev) => (prev ? { ...prev, tab: nextTab } : null));
             if (builderData.meta.id) {
-              setSearchParams(
-                { id: String(builderData.meta.id), mode: "edit", tab: nextTab },
-                { replace: true },
-              );
+              navigate(buildQuizEditPath(builderData.meta.id, nextTab), {
+                replace: true,
+              });
             }
           }}
           onRefreshResponses={() => void refetchResponses()}

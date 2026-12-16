@@ -271,10 +271,12 @@ export function OsisPanel({
    ===================================================================== */
 export function OsisGoPill({
   to,
+  state,
   href,
   children,
 }: {
   to?: string;
+  state?: unknown;
   href?: string;
   children: React.ReactNode;
 }) {
@@ -288,7 +290,7 @@ export function OsisGoPill({
     );
   }
   return (
-    <Link to={to || "/"} className={cls}>
+    <Link to={to || "/"} state={state} className={cls}>
       {children}
     </Link>
   );

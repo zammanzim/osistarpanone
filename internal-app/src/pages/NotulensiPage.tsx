@@ -1,5 +1,5 @@
 import * as React from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardList, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -46,13 +46,31 @@ import { NotulensiSingleView } from "@/components/notulensi/NotulensiSingleView"
 
 export function NotulensiPage() {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { id: paramId } = useParams<{ id?: string }>();
+  const [searchParams] = useSearchParams();
   const { user, angkatanAktif, isLintasAngkatan, bisa, butuh } = useAuth();
 
   const canManage = bisa("notulensi");
-  const singleIdRaw = searchParams.get("id");
+  const legacyId = searchParams.get("id");
+  React.useEffect(() => {
+    if (!paramId && legacyId && /^\d+$/.test(legacyId)) {
+      navigate(`/notulensi/${legacyId}`, { replace: true });
+    }
+  }, [paramId, legacyId, navigate]);
+
+  const singleIdRaw = paramId || legacyId;
   const singleId =
     singleIdRaw && /^\d+$/.test(singleIdRaw) ? Number(singleIdRaw) : null;
+
+  const openSingle = React.useCallback(
+    (id: number) => navigate(`/notulensi/${id}`),
+    [navigate],
+  );
+  const closeSingle = React.useCallback(
+    () => navigate("/notulensi"),
+    [navigate],
+  );
 
   // Filter daftar
   const [q, setQ] = React.useState("");
@@ -463,7 +481,7 @@ export function NotulensiPage() {
       notulensiDraft.clearDraft();
       if (res.mode === "create") {
         toast.success("Notulensi terbit! Link siap dibagikan.");
-        setSearchParams({ id: String(res.id) });
+        openSingle(res.id);
       } else {
         toast.success("Notulensi berhasil diperbarui!");
       }
@@ -495,7 +513,7 @@ export function NotulensiPage() {
       toast.success("Notulensi dan lampirannya berhasil dihapus.");
       setDeleteTarget(null);
       if (singleId === item.id) {
-        setSearchParams({});
+        closeSingle();
       }
     },
     onError: (err) => {
@@ -568,7 +586,7 @@ export function NotulensiPage() {
           isPending={singleQuery.isPending}
           canManageItem={canManageItem(activeSingle)}
           togglingTlKey={togglingTlKey}
-          onBack={() => setSearchParams({})}
+          onBack={closeSingle}
           onEdit={openEdit}
           onDelete={setDeleteTarget}
           onPrint={handlePrint}
@@ -668,7 +686,7 @@ export function NotulensiPage() {
               onClearTanggalFilter={() => setTanggalFilter("")}
               onResetFilters={resetFilters}
               onRefetch={() => void listQuery.refetch()}
-              onOpenItem={(id) => setSearchParams({ id: String(id) })}
+              onOpenItem={openSingle}
               onCreate={openCreate}
               onEdit={openEdit}
               onDelete={setDeleteTarget}
@@ -683,7 +701,7 @@ export function NotulensiPage() {
                 setStatusFilter(next);
                 setMobileTab("main");
               }}
-              onOpenNotulensi={(id) => setSearchParams({ id: String(id) })}
+              onOpenNotulensi={openSingle}
             />
           </OsisWorkspace>
 

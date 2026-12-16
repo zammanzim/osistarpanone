@@ -938,3 +938,99 @@ export async function simpanTemplateHasil(
     );
   }
 }
+
+// ================= HALAMAN PUBLIK HASIL WAWANCARA (TANPA LOGIN) =================
+
+export interface WawancaraHasilPublikItem {
+  id: number;
+  nama: string;
+  kelas: string;
+  tanggal: string | null;
+  display_order: number;
+  hasil: WawancaraHasilStatus;
+  hasil_kakasuh: string;
+  hasil_diumumkan: boolean;
+  hasil_updated_at: string | null;
+}
+
+export interface WawancaraHasilPublikData {
+  calon: WawancaraHasilPublikItem[];
+  pengurusAktif: PengurusKakakAsuh[];
+  pengurusSemua: PengurusKakakAsuh[];
+  templates: WawancaraTemplates;
+}
+
+export async function fetchWawancaraHasilPublik(
+  angkatanId: number | null = null,
+): Promise<WawancaraHasilPublikData> {
+  const params = angkatanId ? { p_angkatan_id: Number(angkatanId) } : {};
+
+  const [calonRes, periodeRes, pengurusRes, scRes] = await Promise.all([
+    supabase.rpc("wawancara_hasil_publik", params),
+    supabase.from("periode").select("tahun, aktif").order("tahun", { ascending: true }),
+    supabase
+      .from("pengurus")
+      .select("id, tahun, nama, jabatan, wa, foto")
+      .order("tahun", { ascending: true })
+      .order("urutan", { ascending: true }),
+    supabase
+      .from("site_content")
+      .select("kunci, nilai")
+      .in("kunci", ["hasil_wawancara_tpl_lanjut", "hasil_wawancara_tpl_gagal"]),
+  ]);
+
+  if (calonRes.error) throw calonRes.error;
+
+  const calon: WawancaraHasilPublikItem[] = ((calonRes.data || []) as Array<Record<string, unknown>>).map(
+    (r) => ({
+      id: Number(r.id),
+      nama: String(r.nama || ""),
+      kelas: String(r.kelas || ""),
+      tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : null,
+      display_order: Number(r.display_order ?? 99),
+      hasil: normHasil(r.hasil),
+      hasil_kakasuh: String(r.hasil_kakasuh || ""),
+      hasil_diumumkan: r.hasil_diumumkan !== false,
+      hasil_updated_at: r.hasil_updated_at ? String(r.hasil_updated_at) : null,
+    }),
+  );
+
+  const tahunAktif = new Set(
+    (!periodeRes.error && periodeRes.data ? periodeRes.data : [])
+      .filter((p) => Boolean(p.aktif))
+      .map((p) => Number(p.tahun)),
+  );
+
+  const pengurusSemua: PengurusKakakAsuh[] = !pengurusRes.error
+    ? (pengurusRes.data || []).map((p) => ({
+        id: Number(p.id),
+        tahun: Number(p.tahun || 0),
+        nama: String(p.nama || ""),
+        jabatan: String(p.jabatan || ""),
+        wa: String(p.wa || ""),
+        foto: p.foto ? String(p.foto) : null,
+      }))
+    : [];
+
+  const pengurusAktif =
+    tahunAktif.size > 0
+      ? pengurusSemua.filter((p) => tahunAktif.has(p.tahun))
+      : pengurusSemua;
+
+  const scRows = !scRes.error && scRes.data ? scRes.data : [];
+  const findTpl = (kunci: string, fallback: string) => {
+    const hit = scRows.find((r) => String(r.kunci) === kunci);
+    const val = hit && hit.nilai ? String(hit.nilai).trim() : "";
+    return val || fallback;
+  };
+
+  return {
+    calon,
+    pengurusAktif,
+    pengurusSemua,
+    templates: {
+      lanjut: findTpl("hasil_wawancara_tpl_lanjut", TPL_LANJUT_DEFAULT),
+      gagal: findTpl("hasil_wawancara_tpl_gagal", TPL_GAGAL_DEFAULT),
+    },
+  };
+}

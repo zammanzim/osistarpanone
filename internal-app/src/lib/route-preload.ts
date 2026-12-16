@@ -111,9 +111,14 @@ const preloaded = new Set<string>();
  * Preload chunk JS untuk satu route (aman dipanggil berulang saat hover / focus / touchstart).
  */
 export function preloadRoute(path: string): void {
-  const normalized = path.split("?")[0].split("#")[0] || "/";
+  const raw = path.split("?")[0].split("#")[0] || "/";
+  const clean = raw === "/" ? "/" : raw.replace(/\/+$/, "");
+  const loaderMap = loaders as Record<string, LazyLoader | undefined>;
+  const normalized = loaderMap[clean]
+    ? clean
+    : `/${clean.split("/").filter(Boolean)[0] || ""}`;
   if (preloaded.has(normalized)) return;
-  const loader = (loaders as Record<string, LazyLoader | undefined>)[normalized];
+  const loader = loaderMap[normalized];
   if (!loader) return;
   preloaded.add(normalized);
   void loader().catch(() => {
