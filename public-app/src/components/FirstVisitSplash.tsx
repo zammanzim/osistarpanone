@@ -42,10 +42,6 @@ export function FirstVisitSplash() {
   const [closing, setClosing] = React.useState(false);
   const [progress, setProgress] = React.useState(8);
 
-  const dismiss = React.useCallback(() => {
-    setClosing((prev) => (prev ? prev : true));
-  }, []);
-
   React.useEffect(() => {
     if (!visible) return;
 
@@ -74,16 +70,10 @@ export function FirstVisitSplash() {
 
     rafId = window.requestAnimationFrame(tick);
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") dismiss();
-    };
-    window.addEventListener("keydown", onKey);
-
     return () => {
       if (!done) window.cancelAnimationFrame(rafId);
-      window.removeEventListener("keydown", onKey);
     };
-  }, [visible, dismiss]);
+  }, [visible]);
 
   React.useEffect(() => {
     if (!closing) return;
@@ -106,9 +96,8 @@ export function FirstVisitSplash() {
       role="status"
       aria-live="polite"
       aria-label="Memuat OSIS TARPAN ONE"
-      onClick={dismiss}
     >
-      <div className="pub-intro-card" onClick={(e) => e.stopPropagation()}>
+      <div className="pub-intro-card">
         <div className="pub-skel-stripe" aria-hidden="true" />
         <div className="pub-intro-body">
           <div className="pub-intro-logo">
@@ -127,10 +116,6 @@ export function FirstVisitSplash() {
           </div>
         </div>
       </div>
-
-      <button type="button" className="pub-intro-skip" onClick={dismiss}>
-        Lewati
-      </button>
     </div>
   );
 }
