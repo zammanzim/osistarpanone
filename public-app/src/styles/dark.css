@@ -1057,3 +1057,25 @@ html[data-theme="dark"] .osis-fsec-tag {
 html[data-theme="dark"] .osis-sheet-hint kbd {
   background: var(--paper-2);
 }
+
+/* ---- Public Bento Skeleton & Brand Loader ---- */
+html[data-theme="dark"] .pub-skel {
+  background: linear-gradient(
+    90deg,
+    #252227 25%,
+    #36313b 50%,
+    #252227 75%
+  );
+  background-size: 220% 100%;
+}
+html[data-theme="dark"] .pub-skel-topnav {
+  background: var(--dm-chrome);
+}
+html[data-theme="dark"] .pub-brand-stage,
+html[data-theme="dark"] .pub-intro {
+  background-image: radial-gradient(rgba(244, 239, 233, 0.08) 1.2px, transparent 1.2px);
+}
+html[data-theme="dark"] .pub-brand-logo,
+html[data-theme="dark"] .pub-intro-logo {
+  background: var(--paper-2);
+}

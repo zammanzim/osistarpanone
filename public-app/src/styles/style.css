@@ -4035,31 +4035,438 @@ body.edit-mode #pelantikanGrid.mode-osis .item .foto-del-btn {
 }
 
 /* ============================================================
-   LOADING & KOSONG
+   LOADING, SKELETON & KOSONG (Neo-Brutalism)
    ============================================================ */
 .loading-block {
-  border: 3px dashed var(--line);
-  border-radius: 16px;
-  padding: 28px 18px;
+  position: relative;
+  overflow: hidden;
+  border: 2.5px solid var(--bd);
+  border-radius: 20px;
+  padding: 28px 20px;
   text-align: center;
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   font-weight: 800;
   color: var(--gray);
-  background: var(--paper-2);
+  background: var(--white);
+  box-shadow: 4px 4px 0 var(--sh);
+}
+.loading-block:has(.spinner) {
+  padding-top: 34px;
+  color: var(--ink);
+}
+.loading-block:has(.spinner)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--red) 0 68%, var(--yellow) 68% 100%);
+  border-bottom: 2px solid var(--bd);
 }
 .spinner {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   border: 3.5px solid var(--line);
   border-top-color: var(--red);
-  animation: spin 0.7s linear infinite;
-  margin: 0 auto 10px;
+  border-right-color: var(--yellow);
+  animation: spin 0.72s linear infinite;
+  margin: 0 auto 12px;
 }
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Shimmer primitif untuk Bento Skeleton public-app */
+.pub-skel {
+  border-radius: 10px;
+  background: linear-gradient(
+    90deg,
+    var(--paper-2) 25%,
+    color-mix(in srgb, var(--line) 82%, var(--white)) 50%,
+    var(--paper-2) 75%
+  );
+  background-size: 220% 100%;
+  animation: pubSkelSweep 1.35s ease-in-out infinite;
+}
+@keyframes pubSkelSweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pub-skel,
+  .pub-brand-logo,
+  .pub-brand-bar {
+    animation: none;
+  }
+}
+
+.pub-skel-wrap {
+  padding-top: 24px;
+  padding-bottom: 44px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.pub-skel-stripe {
+  height: 6px;
+  background: linear-gradient(90deg, var(--red) 0 68%, var(--yellow) 68% 100%);
+  border-bottom: 2.5px solid var(--bd);
+}
+.pub-skel-hero {
+  border: 3px solid var(--bd);
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 5px 5px 0 var(--sh);
+  overflow: hidden;
+}
+.pub-skel-hero-body {
+  padding: 20px 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.pub-skel-icon {
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  border-radius: 15px;
+  border: 2px solid var(--line);
+}
+.pub-skel-hero-lines {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pub-skel-pill-sm {
+  height: 14px;
+  width: 96px;
+  border-radius: 999px;
+}
+.pub-skel-title {
+  height: 24px;
+  width: 220px;
+  max-width: 78%;
+}
+.pub-skel-sub {
+  height: 14px;
+  width: 340px;
+  max-width: 92%;
+}
+.pub-skel-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pub-skel-chip {
+  height: 36px;
+  border-radius: 999px;
+  border: 2px solid var(--line);
+}
+.pub-skel-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 640px) {
+  .pub-skel-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  .pub-skel-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.pub-skel-card {
+  border: 2.5px solid var(--bd);
+  border-radius: 20px;
+  background: var(--white);
+  box-shadow: 4px 4px 0 var(--sh);
+  overflow: hidden;
+}
+.pub-skel-cover {
+  height: 148px;
+  border-radius: 0;
+  border-bottom: 2px solid var(--line);
+}
+.pub-skel-card-body {
+  padding: 15px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pub-skel-tag {
+  height: 18px;
+  width: 72px;
+  border-radius: 999px;
+}
+.pub-skel-line-lg {
+  height: 18px;
+  width: 82%;
+}
+.pub-skel-line-md {
+  height: 13px;
+  width: 58%;
+}
+
+/* Standalone page skeleton topbar */
+.pub-skel-standalone {
+  min-height: 100vh;
+  background: var(--paper);
+}
+.pub-skel-topnav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 20px;
+  background: var(--white);
+  border-bottom: 3px solid var(--bd);
+}
+.pub-skel-topnav-left,
+.pub-skel-topnav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Kartu Brand Loader (redirect / transisi penuh) */
+.pub-brand-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(26, 19, 20, 0.08) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+.pub-brand-card {
+  width: 100%;
+  max-width: 340px;
+  border: 3px solid var(--bd);
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--sh);
+  overflow: hidden;
+  text-align: center;
+}
+.pub-brand-card-body {
+  padding: 26px 22px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pub-brand-logo {
+  width: 66px;
+  height: 66px;
+  border-radius: 17px;
+  border: 2.5px solid var(--bd);
+  background: var(--paper);
+  box-shadow: 4px 4px 0 var(--sh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  animation: pubBrandFloat 1.8s ease-in-out infinite;
+}
+.pub-brand-logo img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+}
+.pub-brand-title {
+  font-size: 1.06rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.pub-brand-track {
+  width: 100%;
+  height: 10px;
+  margin-top: 14px;
+  border-radius: 999px;
+  border: 2.5px solid var(--bd);
+  background: var(--paper-2);
+  overflow: hidden;
+  position: relative;
+}
+.pub-brand-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 44%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--red) 0 72%, var(--yellow) 72% 100%);
+  animation: pubBrandSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes pubBrandSlide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+@keyframes pubBrandFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.pub-brand-sub {
+  margin-top: 12px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--gray);
+  line-height: 1.45;
+}
+.pub-brand-action {
+  margin-top: 16px;
+}
+
+/* First-visit Intro Splash 2 detik (sessionStorage) */
+.pub-intro {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  background-color: var(--paper);
+  background-image: radial-gradient(rgba(26, 19, 20, 0.08) 1.2px, transparent 1.2px);
+  background-size: 20px 20px;
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.pub-intro.is-closing {
+  opacity: 0;
+  transform: scale(1.018);
+  pointer-events: none;
+}
+.pub-intro-card {
+  width: 100%;
+  max-width: 312px;
+  border: 3px solid var(--bd);
+  border-radius: 22px;
+  background: var(--white);
+  box-shadow: 6px 6px 0 var(--sh);
+  overflow: hidden;
+  text-align: center;
+}
+.pub-intro-body {
+  padding: 26px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.pub-intro-logo {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  border: 2.5px solid var(--bd);
+  background: var(--paper);
+  box-shadow: 4px 4px 0 var(--sh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+  animation: pubBrandFloat 1.8s ease-in-out infinite;
+}
+.pub-intro-logo img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.pub-intro-title {
+  font-size: 1.08rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.pub-intro-sub {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.pub-intro-track {
+  width: 100%;
+  height: 11px;
+  margin-top: 18px;
+  border-radius: 999px;
+  border: 2.5px solid var(--bd);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.pub-intro-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--red) 0%, var(--red) 72%, var(--yellow) 100%);
+  transition: width 80ms linear;
+}
+.pub-intro-meta {
+  width: 100%;
+  margin-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--gray);
+}
+.pub-intro-pct {
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.pub-intro-skip {
+  border: 2px solid var(--line);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--gray);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 5px 14px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.12s ease;
+}
+.pub-intro-skip:hover {
+  border-color: var(--bd);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+.pub-intro-skip:active {
+  transform: translateY(0);
 }
 
 /* ============================================================

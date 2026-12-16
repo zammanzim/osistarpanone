@@ -44,10 +44,12 @@ internal-app/
 └── twa/                                # Project Android TWA/APK (di-ignore Git — JANGAN commit/baca keystore!)
 
 # Backend & Tooling
+.github/workflows/auto-changelog.yml    # GitHub Actions: auto-rilis changelog ke Supabase saat push/tag/manual
 worker/osis-media-presign.js            # CF Worker: /presign R2, /push-kirim (VAPID+FCM), /push-status, Cron kalender
 worker/wrangler.toml                    # Config Worker + cron */30 * * * *
 database/migrations/                    # File migrasi SQL Supabase
-scripts/*.mjs, *.cjs                    # Script CLI admin (Node)
+scripts/auto-changelog.mjs              # Script zero-dep auto-changelog (support dry-run lokal)
+scripts/*.mjs, *.cjs                    # Script CLI admin lain (Node)
 ```
 
 Peta lengkap modul & arsitektur ada di `project-analysis.md`.
@@ -66,21 +68,39 @@ Peta lengkap modul & arsitektur ada di `project-analysis.md`.
 - **Deploy:** Cloudflare Pages auto-build dari folder `internal-app/` (`osis-tarpan-app` → `app.osistarpanone.my.id`). Jangan commit `internal-app/dist/`.
 - **PWA internal:** otomatis via `vite-plugin-pwa` (`injectManifest` dari `src/sw.ts`), gak perlu bump versi cache manual.
 
-### C. Worker & Versi
+### C. Worker, Versi & Auto-Changelog
+- **Shell lokal owner:** Windows PowerShell 5.1 (jangan pakai `&&`/`||` atau command Linux mentah; pakai `;` + cek `$LASTEXITCODE`).
 - **Worker:** deploy manual via `cd worker && npx wrangler deploy` (tanya owner dulu sebelum deploy).
-- **Gak ada unit test otomatis.** Verifikasi = `npm run typecheck` + `npm run build`, cek logika ulang, lalu cek di browser (console & network ke Supabase/R2).
-- **Versi:** patch `vX.X.1` (fix kecil), minor `vX.1.0` (1 fitur/modul), major `vX.0.0` (breaking / restruktur / ganti auth). Tiap rilis catat ke tabel `changelog` di DB (`scope`: `publik`, `internal`, atau `keduanya`). Gak ada file changelog lokal — DB satu-satunya sumber.
+- **Gak ada unit test otomatis.** Verifikasi = `npm run typecheck` + `npm run build`, cek logika ulang, lalu cek di browser (console, light/dark mode, mobile viewport, & network ke Supabase/R2).
+- **Versi & Auto-Changelog (GitHub Actions):**
+  - Sumber tunggal changelog adalah tabel `public.changelog` di Supabase (`scope`: `publik`, `internal`, atau `keduanya`). Gak ada file changelog lokal.
+  - Sudah ada pipeline otomatis di `.github/workflows/auto-changelog.yml` + `scripts/auto-changelog.mjs` yang langsung insert ke `public.changelog` tiap push ke `main`:
+    - `fix:` / `perf:` / `revert:` → auto-bump **patch** (`vX.X.1`)
+    - `feat:` → auto-bump **minor** (`vX.1.0`)
+    - `feat!:` atau `BREAKING CHANGE:` → auto-bump **major** (`vX.0.0`)
+    - `chore:` / `docs:` / `style:` / `ci:` / commit biasa / `[skip changelog]` → **auto-skip** (aman, tidak bikin Actions merah)
+    - Tag `[changelog]` → paksa masuk changelog walau bukan `feat:`/`fix:`.
+  - Untuk commit rilis, tulis pesan Conventional Commits bahasa Indonesia yang rapi + paragraf deskripsi singkat + bullet `- ...` di body (otomatis jadi `judul`, `deskripsi`, & `sorotan`).
+  - **Jangan insert manual dobel ke DB** kalau commit-nya memang bakal memicu auto-changelog saat push. Preview lokal bisa lewat `node scripts/auto-changelog.mjs --mode manual --dry-run`.
+  - Git tag `v*.*.*` juga memicu rilis (tag APK yang lebih kecil dari versi web terbaru otomatis di-skip), dan ada tombol manual **Run workflow** di GitHub Actions.
 
 ## 4. Aturan kerja AI (wajib)
 
 1. **Baca dulu baru ngomong.** Jangan nebak isi file. Pakai `read`/`grep` buat cek file asli sebelum jawab atau edit. Kalau belum baca, bilang belum baca.
-2. **Sering konfirmasi.** Ini settingan owner: tiap langkah besar (ubah auth, ubah skema, hapus file, refactor >2 file yang belum diminta eksplisit, deploy) — berhenti, jelasin rencana, tanya setuju atau tidak. Jangan langsung gas.
-3. **Edit kecil & presisi.** Pakai `edit` dengan target sekecil mungkin. Jangan rewrite 1 file gede kalau cuma ubah 5 baris. Jangan bikin file baru kalau edit file lama cukup.
-4. **Verifikasi tiap selesai.**
+2. **Tahu kapan diskusi vs kapan langsung gas.**
+   - **Saat langkah besar / berisiko** (ubah auth, ubah skema/tulis DB, hapus banyak file, refactor >2 file yang belum diminta eksplisit, deploy) → berhenti, jelasin rencana singkat, tunggu ACC.
+   - **Saat owner nanya pendapat** (*"mending gimana"*, *"worth it gak"*): kasih pro/kontra **jujur** (termasuk minusnya, jangan yes-man) + **1 rekomendasi paling masuk akal**.
+   - **Saat owner udah bilang *"gasss"* / *"kerjain"* atau nitip tugas:** eksekusi tuntas sampai build + QA beres, jangan bolak-balik berhenti nanya hal sepele.
+3. **Prinsip 1:1 dulu saat migrasi/refactor.** Kalau owner minta pindahin halaman atau refactor teknis, jaga tampilan & perilaku **identik 1:1** dulu. Jangan ikut rombak desain kecuali owner eksplisit minta *"rapihin"* atau *"perbagus"*.
+4. **Edit kecil, rapi & anti-kode-mati.** Pakai `edit` dengan target sekecil mungkin. Jangan rewrite 1 file gede kalau cuma ubah 5 baris. Kalau memindahkan fitur, rencanakan bersih-bersih zero-downtime (deploy baru dulu → pastikan live → baru hapus legacy) biar repo tetap bersih tanpa file mati.
+5. **Clean URL & rute eksplisit.** Fitur/halaman baru pakai clean URL tanpa `.html` atau query berantakan (tetap jaga redirect backward-compat kalau menggantikan URL lama). Di `internal-app/`, catch-all `*` mengarah ke `NotFoundPage` (404), jadi tiap halaman/sub-route baru wajib didaftarkan eksplisit di `internal-app/src/App.tsx`.
+6. **Verifikasi tiap selesai.**
    - Edit `public-app/` atau `internal-app/`: wajib lolos `npm run typecheck` + `npm run build`.
+   - Perubahan UI: cek konsistensi light & dark mode + layout mobile, jangan sampai ada elemen dobel atau overflow.
    - Klaim "beres" hanya kalau sudah dicek.
-5. **Jangan halu URL / API.** Jangan karang endpoint, nama tabel, atau nama RPC. Cek `public-app/src/api/`, `internal-app/src/api/`, `src/lib/config.ts`, atau `database/migrations/` dulu.
-6. **Bahasa:** jawab santai bahasa Indonesia (gaya owner: `gw` / `lu`), singkat, to-the-point. Komen kode juga singkat, jangan curhat di komen.
+7. **Jangan halu URL / API.** Jangan karang endpoint, nama tabel, atau nama RPC. Cek `public-app/src/api/`, `internal-app/src/api/`, `src/lib/config.ts`, atau `database/migrations/` dulu.
+8. **Commit sadar Auto-Changelog.** Saat diminta commit & push, cek `git status` dulu (pastikan gak bawa file rahasia / perubahan nyasar), pilih prefix Conventional Commits yang pas (`feat:`/`fix:`/`perf:` vs `chore:`/`docs:`), dan tulis pesan bahasa Indonesia yang bersih supaya langsung rapi kalau masuk changelog otomatis.
+9. **Bahasa:** jawab santai bahasa Indonesia (gaya owner: `gw` / `lu`), singkat, to-the-point, langsung ke inti tanpa basa-basi panjang. Komen kode juga singkat, jangan curhat di komen.
 
 ## 5. Batasan & safety (jangan dilanggar)
 
@@ -108,7 +128,8 @@ Peta lengkap modul & arsitektur ada di `project-analysis.md`.
 
 - [ ] File yang diubah sudah dibaca dulu & edit-nya minimal?
 - [ ] Gak ada secret / keystore yang kebaca atau ke-commit?
-- [ ] Kalau edit `public-app/` atau `internal-app/`, `npm run typecheck` + `npm run build` sudah lolos?
-- [ ] Kalau nambah halaman di `internal-app/`, guard RBAC + entri sidebar/router sudah ada?
+- [ ] Kalau edit `public-app/` atau `internal-app/`, `npm run typecheck` + `npm run build` sudah lolos (plus cek light/dark mode & mobile kalau ubah UI)?
+- [ ] Kalau nambah halaman/sub-route di `internal-app/`, guard RBAC + entri sidebar + rute eksplisit di `App.tsx` sudah ada (tidak jatuh ke 404)?
 - [ ] Kalau nambah tabel/kolom, file migrasi SQL sudah dibuat di `database/migrations/`?
-- [ ] Kalau langkah besar, sudah konfirmasi ke owner dulu?
+- [ ] Kalau diminta commit & push, prefix Conventional Commits (`feat:`/`fix:`/`chore:`) sudah sesuai kebutuhan auto-changelog?
+- [ ] Kalau langkah besar / tulis DB, sudah konfirmasi ke owner dulu?

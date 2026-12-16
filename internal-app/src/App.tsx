@@ -286,16 +286,10 @@ export function App() {
                       path="quiz/edit/:id/:tab?"
                       element={<LazyPages.QuizPage />}
                     />
-                  </Route>
 
-                  <Route
-                    path="*"
-                    element={
-                      <React.Suspense fallback={<ShellBootSkeleton />}>
-                        <LazyNotFoundPage />
-                      </React.Suspense>
-                    }
-                  />
+                    {/* 404 di dalam AppShell agar Sidebar, Header & BottomNav tetap tampil */}
+                    <Route path="*" element={<LazyNotFoundPage />} />
+                  </Route>
                 </Routes>
                 <OsisContextMenu />
               </BrowserRouter>

@@ -8,7 +8,9 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
+import { FirstVisitSplash } from "@/components/FirstVisitSplash";
 import { PublicShell } from "@/components/PublicShell";
+import { BrandStatusCard, StandalonePageSkeleton } from "@/components/PublicSkeleton";
 import { PwaUpdateNotice } from "@/components/PwaUpdateNotice";
 import { Toaster } from "@/components/Toaster";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -16,8 +18,9 @@ import { SiteEditProvider } from "@/contexts/SiteEditContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
 import { attachQueryCachePersistence, hydrateQueryCache } from "@/lib/query-cache";
+import HomePage from "@/pages/HomePage";
 
-const HomePage = React.lazy(() => import("@/pages/HomePage"));
+// HomePage eager agar beranda langsung tampil 0ms; halaman lain tetap code-split.
 const PengurusPage = React.lazy(() => import("@/pages/PengurusPage"));
 const SekbidPage = React.lazy(() => import("@/pages/SekbidPage"));
 const GaleriPage = React.lazy(() => import("@/pages/GaleriPage"));
@@ -85,15 +88,8 @@ const queryClient = new QueryClient({
 
 hydrateQueryCache(queryClient);
 
-function RouteLoadingFallback() {
-  return (
-    <div className="wrap" style={{ paddingTop: 48, paddingBottom: 48 }}>
-      <div className="loading-block">
-        <div className="spinner" />
-        Memuat halaman...
-      </div>
-    </div>
-  );
+function StandaloneRoute({ children }: { children: React.ReactNode }) {
+  return <React.Suspense fallback={<StandalonePageSkeleton />}>{children}</React.Suspense>;
 }
 
 /**
@@ -150,17 +146,14 @@ function ExternalHasilWawancaraRedirect() {
   }, [target]);
 
   return (
-    <div className="wrap" style={{ paddingTop: 56, paddingBottom: 56, textAlign: "center" }}>
-      <div className="loading-block">
-        <div className="spinner" />
-        Mengalihkan ke halaman Pengumuman Hasil Wawancara...
-      </div>
-      <div style={{ marginTop: 14 }}>
+    <BrandStatusCard
+      subtitle="Mengalihkan ke halaman Pengumuman Hasil Wawancara..."
+      action={
         <a href={target} className="btn btn-red btn-sm">
           <i className="fa-solid fa-arrow-up-right-from-square" /> Buka Hasil Wawancara
         </a>
-      </div>
-    </div>
+      }
+    />
   );
 }
 
@@ -174,43 +167,70 @@ export default function App() {
           <SiteEditProvider>
             <BrowserRouter>
               <HashRouteBridge />
-              <React.Suspense fallback={<RouteLoadingFallback />}>
-                <Routes>
-                  {/* Halaman standalone (tanpa BottomNav) */}
-                  <Route path="/login" element={<LoginPage />} />
-                  <Route path="/changelog" element={<ChangelogPage />} />
-                  <Route path="/polling" element={<PollingPage />} />
-                  <Route path="/pengaturan" element={<PengaturanPage />} />
+              <Routes>
+                {/* Halaman standalone (tanpa BottomNav) */}
+                <Route
+                  path="/login"
+                  element={
+                    <StandaloneRoute>
+                      <LoginPage />
+                    </StandaloneRoute>
+                  }
+                />
+                <Route
+                  path="/changelog"
+                  element={
+                    <StandaloneRoute>
+                      <ChangelogPage />
+                    </StandaloneRoute>
+                  }
+                />
+                <Route
+                  path="/polling"
+                  element={
+                    <StandaloneRoute>
+                      <PollingPage />
+                    </StandaloneRoute>
+                  }
+                />
+                <Route
+                  path="/pengaturan"
+                  element={
+                    <StandaloneRoute>
+                      <PengaturanPage />
+                    </StandaloneRoute>
+                  }
+                />
 
-                  {/* Kompatibilitas URL .html lama & redirect Hasil Wawancara ke app.osistarpanone.my.id/hasil */}
-                  <Route path="/index.html" element={<PreserveQueryRedirect to="/" />} />
-                  <Route path="/login.html" element={<PreserveQueryRedirect to="/login" />} />
-                  <Route path="/changelog.html" element={<PreserveQueryRedirect to="/changelog" />} />
-                  <Route path="/polling.html" element={<PreserveQueryRedirect to="/polling" />} />
-                  <Route path="/pengaturan.html" element={<PreserveQueryRedirect to="/pengaturan" />} />
-                  <Route path="/hasil-wawancara" element={<ExternalHasilWawancaraRedirect />} />
-                  <Route path="/hasil-wawancara.html" element={<ExternalHasilWawancaraRedirect />} />
+                {/* Kompatibilitas URL .html lama & redirect Hasil Wawancara ke app.osistarpanone.my.id/hasil */}
+                <Route path="/index.html" element={<PreserveQueryRedirect to="/" />} />
+                <Route path="/login.html" element={<PreserveQueryRedirect to="/login" />} />
+                <Route path="/changelog.html" element={<PreserveQueryRedirect to="/changelog" />} />
+                <Route path="/polling.html" element={<PreserveQueryRedirect to="/polling" />} />
+                <Route path="/pengaturan.html" element={<PreserveQueryRedirect to="/pengaturan" />} />
+                <Route path="/hasil-wawancara" element={<ExternalHasilWawancaraRedirect />} />
+                <Route path="/hasil-wawancara.html" element={<ExternalHasilWawancaraRedirect />} />
 
-                  <Route element={<PublicShell />}>
-                    <Route index element={<HomePage />} />
-                    <Route path="/home" element={<Navigate to="/" replace />} />
-                    <Route path="/pengurus" element={<PengurusPage />} />
-                    <Route path="/sekbid" element={<SekbidPage />} />
-                    <Route path="/galeri" element={<GaleriPage />} />
-                    <Route path="/feed" element={<FeedPage />} />
-                    <Route path="/arsip" element={<ArsipPage />} />
-                    <Route path="/pelantikan" element={<PelantikanPage />} />
-                    <Route path="/aspirasi" element={<AspirasiPage />} />
-                    <Route path="/kontak" element={<KontakPage />} />
-                    <Route path="/musik" element={<MusikPage />} />
-                    <Route path="/informasi" element={<InformasiPage />} />
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Route>
-                </Routes>
-              </React.Suspense>
+                <Route element={<PublicShell />}>
+                  <Route index element={<HomePage />} />
+                  <Route path="/home" element={<Navigate to="/" replace />} />
+                  <Route path="/pengurus" element={<PengurusPage />} />
+                  <Route path="/sekbid" element={<SekbidPage />} />
+                  <Route path="/galeri" element={<GaleriPage />} />
+                  <Route path="/feed" element={<FeedPage />} />
+                  <Route path="/arsip" element={<ArsipPage />} />
+                  <Route path="/pelantikan" element={<PelantikanPage />} />
+                  <Route path="/aspirasi" element={<AspirasiPage />} />
+                  <Route path="/kontak" element={<KontakPage />} />
+                  <Route path="/musik" element={<MusikPage />} />
+                  <Route path="/informasi" element={<InformasiPage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
             </BrowserRouter>
             <Toaster />
             <PwaUpdateNotice />
+            <FirstVisitSplash />
           </SiteEditProvider>
         </AuthProvider>
       </ThemeProvider>

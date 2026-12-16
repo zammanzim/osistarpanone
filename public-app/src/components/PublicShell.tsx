@@ -9,6 +9,7 @@ import { APP_CONFIG } from "@/lib/config";
 import { SIM_HAL_OSIS, SIM_HAL_WEB, type SimulasiState } from "@/types/auth";
 import { BottomNav, routeFromPathname } from "./BottomNav";
 import { ContextMenu } from "./ContextMenu";
+import { PublicPageSkeleton } from "./PublicSkeleton";
 import { useVisitorTracker, VisitorPopup } from "./VisitorPopup";
 
 const ROUTE_LABEL: Record<string, string> = {
@@ -415,7 +416,9 @@ export function PublicShell() {
       </header>
 
       {/* ===== ACTIVE VIEW CONTENT ===== */}
-      <Outlet context={{ visitorTodayCount: visitor.todayCount }} />
+      <React.Suspense fallback={<PublicPageSkeleton />}>
+        <Outlet context={{ visitorTodayCount: visitor.todayCount }} />
+      </React.Suspense>
 
       {/* ===== SITE FOOTER (1:1 index.html) ===== */}
       <footer className="site-footer">

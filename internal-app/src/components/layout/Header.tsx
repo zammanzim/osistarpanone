@@ -6,6 +6,7 @@ import {
   BellOff,
   ChevronDown,
   ChevronRight,
+  Compass,
   ExternalLink,
   Eye,
   FlaskConical,
@@ -185,9 +186,12 @@ export function Header({ onOpenMobile }: HeaderProps) {
 
   const { findModule } = useSidebarConfig();
   const currentMod = findModule(location.pathname);
-  const PageIcon = currentMod?.icon || LayoutGrid;
-  const pageTitle = currentMod?.label || "Dashboard";
-  const pageSub = currentMod?.group || "Dashboard Khusus";
+  const isUnknownRoute = !currentMod && location.pathname !== "/";
+  const PageIcon = currentMod?.icon || (isUnknownRoute ? Compass : LayoutGrid);
+  const pageTitle =
+    currentMod?.label || (isUnknownRoute ? "404 · Tidak Ditemukan" : "Dashboard");
+  const pageSub =
+    currentMod?.group || (isUnknownRoute ? "Alamat Tidak Terdaftar" : "Dashboard Khusus");
 
   // Catat kunjungan & muat daftar pengunjung OSIS (pakai userAsli; skip catat saat Mode Uji)
   const visitorQuery = useQuery({

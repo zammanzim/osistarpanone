@@ -8,6 +8,7 @@
     />
     <script>
       (function () {
+        window.__TARPAN_BOOT_TS = Date.now();
         try {
           if (localStorage.getItem("tarpan_theme") === "dark") {
             document.documentElement.setAttribute("data-theme", "dark");
@@ -155,9 +156,167 @@
       rel="stylesheet"
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
     />
+    <style id="pub-boot-style">
+      html, body { margin: 0; padding: 0; }
+      .pub-boot, .pub-boot * { box-sizing: border-box; }
+      .pub-boot {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background-color: #fffdfa;
+        background-image: radial-gradient(rgba(26, 19, 20, 0.08) 1.2px, transparent 1.2px);
+        background-size: 20px 20px;
+        font-family: "Outfit", system-ui, -apple-system, sans-serif;
+        color: #1a1314;
+      }
+      .pub-boot-card {
+        width: 100%;
+        max-width: 312px;
+        border: 3px solid #1a1314;
+        border-radius: 22px;
+        background: #ffffff;
+        box-shadow: 6px 6px 0 #1a1314;
+        overflow: hidden;
+        text-align: center;
+      }
+      .pub-boot-stripe {
+        height: 7px;
+        background: linear-gradient(90deg, #e11d2e 0 68%, #ffd11a 68% 100%);
+        border-bottom: 2.5px solid #1a1314;
+      }
+      .pub-boot-body {
+        padding: 26px 22px 24px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .pub-boot-logo {
+        width: 68px;
+        height: 68px;
+        border-radius: 18px;
+        border: 2.5px solid #1a1314;
+        background: #fffdfa;
+        box-shadow: 4px 4px 0 #1a1314;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 14px;
+        animation: pubBootFloat 1.8s ease-in-out infinite;
+      }
+      .pub-boot-logo img {
+        width: 48px;
+        height: 48px;
+        object-fit: contain;
+        display: block;
+      }
+      .pub-boot-title {
+        font-size: 1.08rem;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+        margin: 0;
+      }
+      .pub-boot-sub {
+        display: inline-block;
+        margin-top: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 2px solid #1a1314;
+        background: #ffd11a;
+        color: #1a1314;
+        font-size: 0.68rem;
+        font-weight: 800;
+      }
+      .pub-boot-track {
+        width: 100%;
+        height: 11px;
+        margin-top: 18px;
+        border-radius: 999px;
+        border: 2.5px solid #1a1314;
+        background: #f5efea;
+        overflow: hidden;
+        position: relative;
+      }
+      .pub-boot-bar {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 44%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #e11d2e 0 72%, #ffd11a 72% 100%);
+        animation: pubBootSlide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      .pub-boot-hint {
+        margin-top: 10px;
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: #6f6668;
+      }
+      html[data-theme="dark"] .pub-boot {
+        background-color: #111012;
+        background-image: radial-gradient(rgba(244, 239, 233, 0.08) 1.2px, transparent 1.2px);
+        color: #f4efe9;
+      }
+      html[data-theme="dark"] .pub-boot-card {
+        background: #1b191d;
+        border-color: #4a444d;
+        box-shadow: 6px 6px 0 #050406;
+      }
+      html[data-theme="dark"] .pub-boot-stripe {
+        border-bottom-color: #4a444d;
+        background: linear-gradient(90deg, #f03042 0 68%, #ffd11a 68% 100%);
+      }
+      html[data-theme="dark"] .pub-boot-logo {
+        background: #252227;
+        border-color: #4a444d;
+        box-shadow: 4px 4px 0 #050406;
+      }
+      html[data-theme="dark"] .pub-boot-sub {
+        border-color: #4a444d;
+        color: #171213;
+      }
+      html[data-theme="dark"] .pub-boot-track {
+        background: #252227;
+        border-color: #4a444d;
+      }
+      html[data-theme="dark"] .pub-boot-hint {
+        color: #a59d99;
+      }
+      @keyframes pubBootSlide {
+        0% { transform: translateX(-110%); }
+        100% { transform: translateX(250%); }
+      }
+      @keyframes pubBootFloat {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-4px); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pub-boot-logo, .pub-boot-bar { animation: none; }
+        .pub-boot-bar { width: 60%; left: 20%; }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="pub-boot" role="status" aria-label="Memuat OSIS TARPAN ONE">
+        <div class="pub-boot-card">
+          <div class="pub-boot-stripe" aria-hidden="true"></div>
+          <div class="pub-boot-body">
+            <div class="pub-boot-logo">
+              <img src="/logo.png" alt="Logo OSIS TARPAN ONE" width="48" height="48" />
+            </div>
+            <p class="pub-boot-title">OSIS TARPAN ONE</p>
+            <span class="pub-boot-sub">SMK Taruna Harapan 1 Cipatat</span>
+            <div class="pub-boot-track" aria-hidden="true">
+              <div class="pub-boot-bar"></div>
+            </div>
+            <span class="pub-boot-hint">Menyiapkan halaman...</span>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
