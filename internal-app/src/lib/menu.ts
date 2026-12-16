@@ -182,6 +182,16 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     phase: 1,
     legacyFile: "osis/anggota.html",
   },
+  {
+    id: "changelog",
+    path: "/changelog",
+    label: "Changelog",
+    description: "Riwayat versi, catatan rilis internal (osis & internal-app), dan publik.",
+    icon: History,
+    group: "Utama",
+    phase: 5,
+    legacyFile: "changelog.html",
+  },
 
   // Proker & Media
   {

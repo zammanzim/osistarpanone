@@ -3,7 +3,7 @@
 // App shell precache + runtime cache. Aman untuk Supabase (API tidak di-cache).
 // =========================================================================
 
-const VERSI = "tarpan-v277";
+const VERSI = "tarpan-v278";
 const STATIS = VERSI + "-statis";
 const RUNTIME = VERSI + "-runtime";
 // Cache lintas-origin (Font Awesome, Google Fonts, foto R2) tidak ikut
@@ -27,6 +27,7 @@ const APP_SHELL = [
   "./assets/css/shared/style.css",
   "./assets/css/shared/dark.css",
   "./assets/css/public/feed.css",
+  "./assets/css/public/changelog.css",
   "./assets/css/public/jepun.css",
   "./assets/css/shared/osis2.css",
   "./assets/css/osis/absensi.css",

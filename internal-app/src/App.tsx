@@ -60,6 +60,7 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   users: <LazyPages.SuperAdminUsersPage />,
   logs: <LazyPages.SuperAdminLogsPage />,
   notifikasi: <LazyPages.SuperAdminNotifikasiPage />,
+  changelog: <LazyPages.ChangelogPage />,
 };
 
 const queryClient = new QueryClient({

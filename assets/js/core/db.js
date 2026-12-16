@@ -1966,23 +1966,35 @@ async function hapusInformasiPublik(userId, id) {
 }
 
 // =========================================================================
-// CHANGELOG DB-DRIVEN - halaman /changelog.html (publik) + /osis/changelog (hak "changelog")
-// Baca bebas tanpa login. Tulis cuma lewat RPC (cek hak).
+// CHANGELOG DB-DRIVEN - halaman /changelog.html (publik) + internal-app /changelog (hak "changelog")
+// Baca bebas tanpa login. Tulis cuma lewat RPC v2 (cek hak).
 // =========================================================================
-const CHANGELOG_KOLOM = "id, versi, tanggal, tipe, judul, deskripsi, komit, pesan, files, tambah, kurang, created_at";
-async function getChangelogList(limit = 200, offset = 0) {
+const CHANGELOG_KOLOM =
+  "id, versi, tanggal, tipe, judul, deskripsi, komit, pesan, files, tambah, kurang, scope, tags, sorotan, created_at";
+function _bersihCacheChangelog() {
+  Cache.del("changelog");
+  Cache.del("changelog:publik");
+  Cache.del("changelog:internal");
+}
+async function getChangelogList(limit = 200, offset = 0, scopeFilter = null) {
+  const ck = scopeFilter ? "changelog:" + scopeFilter : "changelog";
   try {
-    const { data, error } = await supa
+    let q = supa
       .from("changelog")
       .select(CHANGELOG_KOLOM)
       .order("tanggal", { ascending: false })
-      .order("id", { ascending: false })
-      .range(offset, offset + limit - 1);
+      .order("id", { ascending: false });
+    if (scopeFilter === "publik") q = q.in("scope", ["publik", "keduanya"]);
+    else if (scopeFilter === "internal") q = q.in("scope", ["internal", "keduanya"]);
+    const { data, error } = await q.range(offset, offset + limit - 1);
     if (error) throw error;
     const rows = (data || []).map((r) => ({
       version: r.versi,
       date: r.tanggal,
       type: r.tipe,
+      scope: r.scope || "internal",
+      tags: Array.isArray(r.tags) ? r.tags : [],
+      sorotan: Array.isArray(r.sorotan) ? r.sorotan : [],
       commit: r.komit || "",
       message: r.pesan || "",
       title: r.judul || "",
@@ -1992,18 +2004,18 @@ async function getChangelogList(limit = 200, offset = 0) {
       deletions: r.kurang || 0,
       _id: r.id,
     }));
-    if (!offset) simpanListCache("changelog", rows, rows.length < limit);
+    if (!offset) simpanListCache(ck, rows, rows.length < limit);
     return rows;
   } catch (err) {
     if (!offset && adalahOfflineErr(err)) {
-      const c = Cache.get("changelog");
+      const c = Cache.get(ck);
       if (Array.isArray(c)) return c.slice(0, limit);
     }
     throw err;
   }
 }
 async function buatChangelog(userId, f) {
-  const { data, error } = await supa.rpc("buat_changelog", {
+  const { data, error } = await supa.rpc("buat_changelog_v2", {
     p_user_id: userId,
     p_versi: f.versi,
     p_tipe: f.tipe || "patch",
@@ -2015,24 +2027,35 @@ async function buatChangelog(userId, f) {
     p_tambah: f.insertions || 0,
     p_kurang: f.deletions || 0,
     p_tanggal: f.date || null,
+    p_scope: f.scope || "publik",
+    p_tags: Array.isArray(f.tags) ? f.tags : [],
+    p_sorotan: Array.isArray(f.sorotan) ? f.sorotan : [],
   });
   if (error) throw error;
   cekId(data);
-  Cache.del("changelog");
+  _bersihCacheChangelog();
   return data;
 }
 async function updateChangelog(userId, id, f) {
-  const { data, error } = await supa.rpc("update_changelog", {
+  const { data, error } = await supa.rpc("update_changelog_v2", {
     p_user_id: userId,
     p_id: id,
     p_tipe: f.type ?? null,
     p_judul: f.title ?? null,
     p_deskripsi: f.description ?? null,
     p_tanggal: f.date ?? null,
+    p_scope: f.scope ?? null,
+    p_tags: Array.isArray(f.tags) ? f.tags : null,
+    p_sorotan: Array.isArray(f.sorotan) ? f.sorotan : null,
+    p_komit: f.commit ?? null,
+    p_pesan: f.message ?? null,
+    p_files: typeof f.filesChanged === "number" ? f.filesChanged : null,
+    p_tambah: typeof f.insertions === "number" ? f.insertions : null,
+    p_kurang: typeof f.deletions === "number" ? f.deletions : null,
   });
   if (error) throw error;
   cekOk(data);
-  Cache.del("changelog");
+  _bersihCacheChangelog();
 }
 async function hapusChangelog(userId, id) {
   const { data, error } = await supa.rpc("hapus_changelog", {
@@ -2041,7 +2064,7 @@ async function hapusChangelog(userId, id) {
   });
   if (error) throw error;
   cekOk(data);
-  Cache.del("changelog");
+  _bersihCacheChangelog();
 }
 
 // =========================================================================

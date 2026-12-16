@@ -171,6 +171,7 @@ export const BUILTIN_MODULE_ICON_KEYS: Record<string, string> = {
   agenda: "calendar-days",
   informasi: "megaphone",
   anggota: "users",
+  changelog: "history",
   "program-bulanan": "calendar-range",
   "program-tahunan": "calendar",
   poster: "newspaper",

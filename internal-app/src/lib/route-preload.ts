@@ -69,6 +69,10 @@ const loaders = {
     import("@/pages/SuperAdminNotifikasiPage").then((m) => ({
       default: m.SuperAdminNotifikasiPage,
     })),
+  "/changelog": () =>
+    import("@/pages/ChangelogPage").then((m) => ({
+      default: m.ChangelogPage,
+    })),
 } satisfies Record<string, LazyLoader>;
 
 export type ActiveRoutePath = keyof typeof loaders;
@@ -98,6 +102,7 @@ export const LazyPages = {
   SuperAdminUsersPage: React.lazy(loaders["/users"]),
   SuperAdminLogsPage: React.lazy(loaders["/logs"]),
   SuperAdminNotifikasiPage: React.lazy(loaders["/notifikasi"]),
+  ChangelogPage: React.lazy(loaders["/changelog"]),
 };
 
 const preloaded = new Set<string>();
