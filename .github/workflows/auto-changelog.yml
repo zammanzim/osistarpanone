@@ -1,0 +1,94 @@
+name: Auto Changelog
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      versi:
+        description: "Versi opsional (misal v15.1.0; kosong = auto bump dari DB)"
+        required: false
+        type: string
+      tipe:
+        description: "Tipe rilis (auto = deteksi dari commit)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+      scope:
+        description: "Cakupan tampilan changelog (auto = deteksi dari folder berubah)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - publik
+          - internal
+          - keduanya
+      judul:
+        description: "Judul rilis opsional (kosong = ambil dari pesan commit)"
+        required: false
+        type: string
+      deskripsi:
+        description: "Deskripsi opsional (kosong = buat ringkasan otomatis)"
+        required: false
+        type: string
+      sorotan:
+        description: "Poin sorotan opsional, pisah pakai | (kosong = dari daftar commit)"
+        required: false
+        type: string
+      tags:
+        description: "Tags opsional, pisah koma (misal Beranda,PWA,UI/UX; kosong = auto)"
+        required: false
+        type: string
+      dry_run:
+        description: "Preview saja tanpa menulis ke Supabase"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-changelog
+  cancel-in-progress: false
+
+jobs:
+  publish-changelog:
+    name: Rilis ke public.changelog
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Jalankan auto-changelog
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+          INPUT_VERSI: ${{ inputs.versi }}
+          INPUT_TIPE: ${{ inputs.tipe }}
+          INPUT_SCOPE: ${{ inputs.scope }}
+          INPUT_JUDUL: ${{ inputs.judul }}
+          INPUT_DESKRIPSI: ${{ inputs.deskripsi }}
+          INPUT_SOROTAN: ${{ inputs.sorotan }}
+          INPUT_TAGS: ${{ inputs.tags }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: node scripts/auto-changelog.mjs
