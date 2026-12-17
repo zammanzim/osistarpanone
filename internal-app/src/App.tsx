@@ -128,6 +128,10 @@ export function App() {
                     }
                   />
                   <Route
+                    path="/migrasi.html"
+                    element={<Navigate to="/migrasi" replace />}
+                  />
+                  <Route
                     path="/absen/:kode"
                     element={
                       <React.Suspense fallback={<ShellBootSkeleton />}>
@@ -285,6 +289,14 @@ export function App() {
                     <Route
                       path="quiz/edit/:id/:tab?"
                       element={<LazyPages.QuizPage />}
+                    />
+                    <Route
+                      path="notifikasi/status"
+                      element={
+                        <RequireSuper>
+                          <LazyPages.SuperAdminNotifikasiPage />
+                        </RequireSuper>
+                      }
                     />
 
                     {/* 404 di dalam AppShell agar Sidebar, Header & BottomNav tetap tampil */}

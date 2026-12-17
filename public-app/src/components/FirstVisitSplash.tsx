@@ -13,6 +13,9 @@ declare global {
 
 function shouldShowFirstVisitIntro(): boolean {
   if (typeof window === "undefined") return false;
+  if (/^\/(?:osis|hasil-wawancara)(?:\/|\.html|$)/i.test(window.location.pathname || "")) {
+    return false;
+  }
   try {
     if (window.sessionStorage.getItem(INTRO_KEY) === "1") return false;
   } catch {

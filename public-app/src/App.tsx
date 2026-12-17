@@ -133,6 +133,45 @@ function PreserveQueryRedirect({ to }: { to: string }) {
 }
 
 /**
+ * Semua tautan lama dashboard internal (/osis, /osis/migrasi, /osis/<slug>.html)
+ * dialihkan ke Portal Internal app.osistarpanone.my.id/migrasi agar public-app tetap
+ * bersih khusus situs publik.
+ */
+function ExternalOsisMigrasiRedirect() {
+  const { pathname, search, hash } = useLocation();
+  const slug = pathname
+    .replace(/^\/osis\/?/i, "")
+    .replace(/\.html$/i, "")
+    .replace(/\/+$/, "")
+    .toLowerCase();
+
+  let query = search;
+  if (slug && slug !== "migrasi" && slug !== "index") {
+    const sp = new URLSearchParams(search);
+    if (!sp.has("from")) sp.set("from", slug);
+    const qs = sp.toString();
+    query = qs ? `?${qs}` : "";
+  }
+
+  const target = `${APP_CONFIG.INTERNAL_APP_URL.replace(/\/$/, "")}/migrasi${query}${hash}`;
+
+  React.useEffect(() => {
+    window.location.replace(target);
+  }, [target]);
+
+  return (
+    <BrandStatusCard
+      subtitle="Mengalihkan ke halaman Migrasi Portal Internal OSIS..."
+      action={
+        <a href={target} className="btn btn-red btn-sm">
+          <i className="fa-solid fa-arrow-up-right-from-square" /> Buka Halaman Migrasi
+        </a>
+      }
+    />
+  );
+}
+
+/**
  * Pengumuman hasil wawancara publik dipindah ke Portal Internal (app.osistarpanone.my.id/hasil)
  * sejajar dengan link publik Absensi (/absen/:kode) & Quiz (/quiz/:kode).
  * Redirect ini menjaga tautan lama osistarpanone.my.id/hasil-wawancara?n=... tetap jalan.
@@ -201,6 +240,8 @@ export default function App() {
                     </StandaloneRoute>
                   }
                 />
+                <Route path="/osis" element={<ExternalOsisMigrasiRedirect />} />
+                <Route path="/osis/*" element={<ExternalOsisMigrasiRedirect />} />
 
                 {/* Kompatibilitas URL .html lama & redirect Hasil Wawancara ke app.osistarpanone.my.id/hasil */}
                 <Route path="/index.html" element={<PreserveQueryRedirect to="/" />} />
