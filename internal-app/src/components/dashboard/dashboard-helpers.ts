@@ -71,6 +71,7 @@ const LANG_FLAG_MAP: Record<string, FlagCode> = {
   Arab: "sa",
   Mandarin: "cn",
   Hawaii: "us",
+  Indonesia: "id",
   Sunda: "id",
   Jawa: "id",
   Bali: "id",
@@ -89,6 +90,7 @@ export function getGreetingFlagCode(lang: string): FlagCode {
 
 export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {
   pagi: [
+    { text: "Selamat pagi", lang: "Indonesia" },
     { text: "Good morning", lang: "Inggris" },
     { text: "Bonjour", lang: "Prancis" },
     { text: "Buenos días", lang: "Spanyol" },
@@ -114,6 +116,7 @@ export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {
     { text: "Amole", lang: "Papua" },
   ],
   siang: [
+    { text: "Selamat siang", lang: "Indonesia" },
     { text: "Good afternoon", lang: "Inggris" },
     { text: "Bonjour", lang: "Prancis" },
     { text: "Buenas tardes", lang: "Spanyol" },
@@ -140,6 +143,7 @@ export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {
     { text: "Tabea", lang: "Papua" },
   ],
   sore: [
+    { text: "Selamat sore", lang: "Indonesia" },
     { text: "Good afternoon", lang: "Inggris" },
     { text: "Bonsoir", lang: "Prancis" },
     { text: "Buenas tardes", lang: "Spanyol" },
@@ -148,6 +152,7 @@ export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {
     { text: "Konnichiwa", lang: "Jepang" },
     { text: "Boa tarde", lang: "Portugis" },
     { text: "Goedemiddag", lang: "Belanda" },
+    { text: "Annyeong", lang: "Korea" },
     { text: "Salut", lang: "Prancis" },
     { text: "Ciao", lang: "Italia" },
     { text: "Hola", lang: "Spanyol" },
@@ -166,6 +171,7 @@ export const FOREIGN_GREETINGS: Record<WibSlot, readonly ForeignGreeting[]> = {
     { text: "Tabea", lang: "Papua" },
   ],
   malam: [
+    { text: "Selamat malam", lang: "Indonesia" },
     { text: "Good evening", lang: "Inggris" },
     { text: "Bonsoir", lang: "Prancis" },
     { text: "Buenas noches", lang: "Spanyol" },

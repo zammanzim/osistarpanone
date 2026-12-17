@@ -1,8 +1,10 @@
 import * as React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
+  ArrowRight,
   Bell,
   BellRing,
   CheckCircle2,
@@ -13,6 +15,7 @@ import {
   Send,
   Smartphone,
   Sparkles,
+  Users,
   Wifi,
   XCircle,
 } from "lucide-react";
@@ -41,6 +44,7 @@ import { cn } from "@/lib/utils";
 import { FormDraftBanner } from "@/components/osis/FormDraftBanner";
 import { OsisHero, OsisPanel } from "@/components/osis/OsisKit";
 import { Skel } from "@/components/osis/OsisSkeleton";
+import { NotifSubscribersPanel } from "@/components/superadmin/NotifSubscribersPanel";
 import {
   NotifTargetSelector,
   type NotifTargetMode,
@@ -151,6 +155,21 @@ function getWibClock(): { time: string; date: string } {
 
 export function SuperAdminNotifikasiPage() {
   const { user } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const activeTab: "kirim" | "status" = React.useMemo(() => {
+    const p = location.pathname.replace(/\/+$/, "");
+    return p === "/notifikasi/status" ? "status" : "kirim";
+  }, [location.pathname]);
+
+  const setActiveTab = React.useCallback(
+    (tab: "kirim" | "status") => {
+      const next = tab === "status" ? "/notifikasi/status" : "/notifikasi";
+      if (location.pathname !== next) navigate(next);
+    },
+    [location.pathname, navigate],
+  );
 
   const [judul, setJudul] = React.useState("");
   const [isi, setIsi] = React.useState("");
@@ -562,18 +581,104 @@ export function SuperAdminNotifikasiPage() {
   const canSubmit =
     Boolean(judul.trim() && isi.trim()) && hasValidTarget && !sendMut.isPending;
 
+  const activeUsersSummary = React.useMemo(() => {
+    const defaultAngId =
+      user?.angkatan_id ??
+      angkatanList.find((a) => a.aktif)?.id ??
+      null;
+    const scope = defaultAngId
+      ? allUsers.filter((u) => Number(u.angkatan_id) === defaultAngId)
+      : allUsers;
+    const aktif = scope.filter(
+      (u) => Number(userDevices[String(u.id)] || 0) > 0,
+    ).length;
+    return { aktif, total: scope.length, defaultAngId };
+  }, [allUsers, userDevices, user?.angkatan_id, angkatanList]);
+
+  const handlePickUserForBroadcast = React.useCallback(
+    (uid: number) => {
+      const targetUser = allUsers.find((u) => u.id === uid);
+      setTargetMode("custom");
+      setSelectedUserIds((prev) => (prev.includes(uid) ? prev : [...prev, uid]));
+      setActiveTab("kirim");
+      if (targetUser) {
+        toast.info(`${targetUser.nama} ditambahkan ke target Custom User.`);
+      }
+    },
+    [allUsers, setActiveTab],
+  );
+
   return (
     <div className="space-y-4">
       {/* Hero */}
       <OsisHero
-        icon={Send}
-        iconTone="red"
+        icon={activeTab === "status" ? Users : Send}
+        iconTone={activeTab === "status" ? "yellow" : "red"}
         kicker="SUPER ADMIN · WEB PUSH VAPID"
-        title="Kirim Notifikasi Broadcast"
-        subtitle="Kirim pemberitahuan langsung ke HP pengurus atau publik lewat Cloudflare Worker Web Push — muncul walau aplikasi ditutup."
+        title={
+          activeTab === "status"
+            ? "Status Notifikasi Pengurus"
+            : "Kirim Notifikasi Broadcast"
+        }
+        subtitle={
+          activeTab === "status"
+            ? "Pantau pengurus yang sudah mengaktifkan notifikasi di perangkatnya dan yang belum, plus salin daftar pengingat untuk WA."
+            : "Kirim pemberitahuan langsung ke HP pengurus atau publik lewat Cloudflare Worker Web Push — muncul walau aplikasi ditutup."
+        }
+        footer={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab("kirim")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-[12px] border-2 border-[var(--bd)] px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer",
+                activeTab === "kirim"
+                  ? "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
+                  : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
+              )}
+            >
+              <Send className="h-3.5 w-3.5" />
+              <span>Kirim Broadcast</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("status")}
+              className={cn(
+                "inline-flex items-center gap-2 rounded-[12px] border-2 border-[var(--bd)] px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer",
+                activeTab === "status"
+                  ? "bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
+                  : "bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--paper-2)]",
+              )}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>Status Pengurus</span>
+              {activeUsersSummary.total > 0 && (
+                <span className="rounded-full bg-[var(--inv-bg)] px-2 py-0.5 text-[10px] font-black text-[var(--yellow)] tabular">
+                  {activeUsersSummary.aktif}/{activeUsersSummary.total}
+                </span>
+              )}
+            </button>
+          </div>
+        }
       />
 
-      {/* Split Workspace 70/30 */}
+      {activeTab === "status" ? (
+        <NotifSubscribersPanel
+          users={allUsers}
+          sekbidList={sekbidList}
+          angkatanList={angkatanList}
+          userDevices={userDevices}
+          defaultAngkatanId={activeUsersSummary.defaultAngId}
+          loading={usersQuery.isLoading || statusQuery.isLoading}
+          refreshing={statusQuery.isFetching || usersQuery.isFetching}
+          onRefresh={() => {
+            void statusQuery.refetch();
+            void usersQuery.refetch();
+          }}
+          onPickUserForBroadcast={handlePickUserForBroadcast}
+        />
+      ) : (
+      /* Split Workspace 70/30 */
       <div className="osis-cols">
         {/* SIDEBAR KANAN 30%: Live Android Lockscreen Preview + Server Health */}
         <aside className="osis-side space-y-3.5">
@@ -804,6 +909,23 @@ export function SuperAdminNotifikasiPage() {
                     </div>
                   </div>
                 </div>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full justify-between"
+                  onClick={() => setActiveTab("status")}
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-[var(--red)]" />
+                    <span>
+                      Cek Sudah / Belum Aktif ({activeUsersSummary.aktif}/
+                      {activeUsersSummary.total})
+                    </span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
               </>
             )}
           </OsisPanel>
@@ -1045,6 +1167,7 @@ export function SuperAdminNotifikasiPage() {
           </OsisPanel>
         </section>
       </div>
+      )}
 
       {/* Confirm Broadcast */}
       <ConfirmDialog
