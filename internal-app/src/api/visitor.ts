@@ -4,17 +4,31 @@ import { supabase } from "@/lib/supabase";
 
 export interface OsisVisitorRow {
   id?: string | number;
+  device_id?: string;
   device_key?: string;
+  user_key?: string | null;
   label?: string;
   tipe?: string;
+  user_agent?: string;
+  resolusi?: string;
   name?: string | null;
   halaman?: string | null;
+  mode?: string | null;
   jumlah?: number | null;
   masuk?: string | null;
   last_seen?: string | null;
 }
 
-function deteksiPerangkat(): { label: string; tipe: string; ua: string; resolusi: string } {
+const PING_THROTTLE_MS = 20_000;
+const inFlightByUser = new Map<string, Promise<boolean>>();
+const lastPingByKey = new Map<string, number>();
+
+function deteksiPerangkat(): {
+  label: string;
+  tipe: string;
+  ua: string;
+  resolusi: string;
+} {
   const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
   const isMobile = /Android|iPhone|iPod|Mobile/i.test(ua);
   const isTablet = /iPad|Tablet/i.test(ua);
@@ -41,7 +55,9 @@ function deteksiPerangkat(): { label: string; tipe: string; ua: string; resolusi
   return { label: `${os} · ${browser}`, tipe, ua: ua.slice(0, 240), resolusi };
 }
 
-export function tanggalWibKey(input: string | number | Date | null | undefined): string {
+export function tanggalWibKey(
+  input: string | number | Date | null | undefined,
+): string {
   if (!input) return "";
   try {
     return new Intl.DateTimeFormat("en-CA", {
@@ -62,29 +78,64 @@ export function isVisitorOnline(lastSeen: string | null | undefined): boolean {
   }
 }
 
+/**
+ * Catat kunjungan pengurus dengan deduplikasi request paralel per user +
+ * throttle 20 detik untuk rute yang sama (cegah double-ping dari StrictMode / remount).
+ * Mengembalikan `true` jika RPC benar-benar dikirim.
+ */
 export async function catatOsisVisitor(
   user: OsisUser | null,
   halaman: string,
-): Promise<void> {
-  if (!user?.id) return;
-  try {
-    const dev = deteksiPerangkat();
-    const userKey = `osis:${String(user.id).trim().toLowerCase()}`;
-    await supabase.rpc("tambah_osis_visitor_unik", {
-      p_user_id: user.id,
-      p_key: getDeviceId(),
-      p_label: dev.label,
-      p_tipe: dev.tipe,
-      p_ua: dev.ua,
-      p_resolusi: dev.resolusi,
-      p_name: String(user.nama || user.username || "").trim(),
-      p_user_key: userKey,
-      p_halaman: halaman || "osis/index",
-      p_mode: modeAkses(),
-    });
-  } catch {
-    // Fire-and-forget seperti osis-visitor.js
+): Promise<boolean> {
+  if (!user?.id) return false;
+  const uid = String(user.id).trim().toLowerCase();
+  const slug = halaman || "osis/index";
+  const throttleKey = `${uid}:${slug}`;
+  const now = Date.now();
+
+  if (now - (lastPingByKey.get(throttleKey) || 0) < PING_THROTTLE_MS) {
+    return false;
   }
+
+  // Jangan kirim 2 RPC tambah_osis_visitor_unik paralel untuk user yang sama
+  const existing = inFlightByUser.get(uid);
+  if (existing) {
+    await existing;
+    return false;
+  }
+
+  lastPingByKey.set(throttleKey, now);
+  const task = (async () => {
+    try {
+      const dev = deteksiPerangkat();
+      const userKey = `osis:${uid}`;
+      const { error } = await supabase.rpc("tambah_osis_visitor_unik", {
+        p_user_id: user.id,
+        p_key: getDeviceId(),
+        p_label: dev.label,
+        p_tipe: dev.tipe,
+        p_ua: dev.ua,
+        p_resolusi: dev.resolusi,
+        p_name: String(user.nama || user.username || "").trim(),
+        p_user_key: userKey,
+        p_halaman: slug,
+        p_mode: modeAkses(),
+      });
+      if (error) {
+        lastPingByKey.delete(throttleKey);
+        return false;
+      }
+      return true;
+    } catch {
+      lastPingByKey.delete(throttleKey);
+      return false;
+    } finally {
+      inFlightByUser.delete(uid);
+    }
+  })();
+
+  inFlightByUser.set(uid, task);
+  return task;
 }
 
 export async function fetchOsisVisitorList(

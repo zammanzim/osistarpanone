@@ -208,8 +208,8 @@ export function Header({ onOpenMobile }: HeaderProps) {
       location.pathname === "/"
         ? "osis/index"
         : `osis/${location.pathname.replace(/^\/+/, "")}`;
-    void catatOsisVisitor(userAsli, slug).then(() => {
-      void visitorQuery.refetch();
+    void catatOsisVisitor(userAsli, slug).then((recorded) => {
+      if (recorded) void visitorQuery.refetch();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, userAsli?.id, isSimulasi]);
@@ -778,7 +778,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
         </div>
       </header>
 
-      {/* Popup Pengunjung OSIS (1:1 OsisVisitor) — lazy-loaded saat pertama dibuka */}
+      {/* Popup Pengunjung OSIS — lazy-loaded saat pertama dibuka */}
       {(visitorMounted || visitorOpen) && (
         <React.Suspense fallback={null}>
           <LazyVisitorPopup
@@ -786,6 +786,10 @@ export function Header({ onOpenMobile }: HeaderProps) {
             onOpenChange={setVisitorOpen}
             rows={visitorQuery.data || []}
             isLoading={visitorQuery.isPending}
+            isRefreshing={visitorQuery.isFetching}
+            onRefresh={() => void visitorQuery.refetch()}
+            currentUserId={userAsli?.id}
+            angkatanLabel={angkatanAktifObj?.nama}
           />
         </React.Suspense>
       )}
