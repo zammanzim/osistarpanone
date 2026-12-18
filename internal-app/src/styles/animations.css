@@ -17,6 +17,96 @@
   animation: osisViewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+@keyframes osisRevealUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Stagger reveal blok halaman dari bawah, satu per satu. */
+.osis-page-stagger.is-enter > :not(:only-child),
+.osis-page-stagger.is-enter > :only-child > * {
+  animation: osisRevealUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--osis-reveal-i, 0) * 55ms);
+}
+
+.osis-page-stagger.is-enter > :nth-child(1),
+.osis-page-stagger.is-enter > :only-child > :nth-child(1) {
+  --osis-reveal-i: 0;
+}
+.osis-page-stagger.is-enter > :nth-child(2),
+.osis-page-stagger.is-enter > :only-child > :nth-child(2) {
+  --osis-reveal-i: 1;
+}
+.osis-page-stagger.is-enter > :nth-child(3),
+.osis-page-stagger.is-enter > :only-child > :nth-child(3) {
+  --osis-reveal-i: 2;
+}
+.osis-page-stagger.is-enter > :nth-child(4),
+.osis-page-stagger.is-enter > :only-child > :nth-child(4) {
+  --osis-reveal-i: 3;
+}
+.osis-page-stagger.is-enter > :nth-child(5),
+.osis-page-stagger.is-enter > :only-child > :nth-child(5) {
+  --osis-reveal-i: 4;
+}
+.osis-page-stagger.is-enter > :nth-child(6),
+.osis-page-stagger.is-enter > :only-child > :nth-child(6) {
+  --osis-reveal-i: 5;
+}
+.osis-page-stagger.is-enter > :nth-child(n + 7),
+.osis-page-stagger.is-enter > :only-child > :nth-child(n + 7) {
+  --osis-reveal-i: 6;
+}
+
+/* Workspace 70/30: panel kiri/kanan ikut stagger, bukan pembungkusnya. */
+.osis-page-stagger.is-enter > .osis-workspace:has(.osis-main, .osis-side),
+.osis-page-stagger.is-enter > :only-child > .osis-workspace:has(.osis-main, .osis-side) {
+  animation: none;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-mob-tabs-wrap,
+.osis-page-stagger.is-enter .osis-workspace .osis-main > *,
+.osis-page-stagger.is-enter .osis-workspace .osis-side > * {
+  animation: osisRevealUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc((var(--osis-reveal-i, 0) + var(--osis-sub-i, 0)) * 55ms);
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-mob-tabs-wrap {
+  --osis-sub-i: 0;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-main > :nth-child(1) {
+  --osis-sub-i: 1;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-main > :nth-child(2) {
+  --osis-sub-i: 2;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-main > :nth-child(n + 3) {
+  --osis-sub-i: 3;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-side > :nth-child(1) {
+  --osis-sub-i: 2;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-side > :nth-child(2) {
+  --osis-sub-i: 3;
+}
+.osis-page-stagger.is-enter .osis-workspace .osis-side > :nth-child(n + 3) {
+  --osis-sub-i: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osis-page-stagger.is-enter > :not(:only-child),
+  .osis-page-stagger.is-enter > :only-child > *,
+  .osis-page-stagger.is-enter .osis-workspace .osis-mob-tabs-wrap,
+  .osis-page-stagger.is-enter .osis-workspace .osis-main > *,
+  .osis-page-stagger.is-enter .osis-workspace .osis-side > * {
+    animation: none;
+  }
+}
+
 @keyframes osisCalSlideNext {
   from {
     opacity: 0;

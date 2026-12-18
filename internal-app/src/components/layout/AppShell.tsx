@@ -32,6 +32,9 @@ export function AppShell() {
   const { sidebar, setSidebarPrefs } = usePreferences();
   const { findModule } = useSidebarConfig();
   const location = useLocation();
+  const pageRef = React.useRef<HTMLDivElement>(null);
+  const lastPathRef = React.useRef(location.pathname);
+  const pageKey = `${user?.id ?? 0}:${isSimulasi ? simulasi?.mode || "sim" : "real"}`;
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [apkBannerOpen, setApkBannerOpen] = React.useState(
     () => hasApkUpdateAvailable() && !isApkUpdateDismissed(),
@@ -63,6 +66,26 @@ export function AppShell() {
 
   // Split-scroll desktop 1:1 untuk halaman dengan layout 70/30 (.osis-cols)
   useOsisSplitScroll(location.pathname);
+
+  // Stagger reveal konten tiap pindah halaman (restart animasi tanpa remount).
+  React.useLayoutEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const pathChanged = lastPathRef.current !== location.pathname;
+    lastPathRef.current = location.pathname;
+    if (!pathChanged) return;
+    el.classList.remove("is-enter");
+    void el.offsetWidth;
+    el.classList.add("is-enter");
+  }, [location.pathname]);
+
+  // Lepas class setelah animasi selesai supaya konten yang muncul belakangan tidak ikut beranimasi.
+  React.useEffect(() => {
+    const el = pageRef.current;
+    if (!el) return;
+    const timer = window.setTimeout(() => el.classList.remove("is-enter"), 1000);
+    return () => window.clearTimeout(timer);
+  }, [location.pathname, pageKey]);
 
   // Presence heartbeat & catat buka halaman (skip saat Mode Uji biar tidak nyatat log atas nama user target)
   React.useEffect(() => {
@@ -218,8 +241,9 @@ export function AppShell() {
 
           <React.Suspense fallback={<PageRouteSkeleton />}>
             <div
-              key={`${activeModKey}:${user?.id ?? 0}:${isSimulasi ? simulasi?.mode || "sim" : "real"}`}
-              className="osis-view-enter min-w-0"
+              key={pageKey}
+              ref={pageRef}
+              className="osis-page-stagger is-enter min-w-0"
             >
               <Outlet />
             </div>
