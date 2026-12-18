@@ -37,6 +37,7 @@ import { preloadRoute } from "@/lib/route-preload";
 import {
   buildDefaultSidebarConfig,
   getMissingBuiltinModules,
+  pickDefaultSidebarGroupId,
   resolveSidebarConfig,
   sidebarConfigsEqual,
   slugifyId,
@@ -369,22 +370,21 @@ export function Sidebar({
     setEditMode(true);
   }
 
-  const pushDraft = React.useCallback((next: GlobalSidebarConfig) => {
-    setDraft((prev) => {
-      if (prev) {
-        setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), prev]);
-      }
-      return next;
-    });
-  }, []);
+  const pushDraft = React.useCallback(
+    (next: GlobalSidebarConfig) => {
+      if (!draft) return;
+      const snapshot = cloneConfig(draft);
+      setUndoStack((stack) => [...stack.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
+      setDraft(next);
+    },
+    [draft],
+  );
 
   function handleUndo() {
-    setUndoStack((stack) => {
-      if (stack.length === 0) return stack;
-      const previous = stack[stack.length - 1];
-      setDraft(previous);
-      return stack.slice(0, -1);
-    });
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setDraft(previous);
+    setUndoStack((stack) => stack.slice(0, -1));
   }
 
   const handleMoveItem = React.useCallback(
@@ -483,8 +483,10 @@ export function Sidebar({
   );
 
   function handleOpenCreateItem(groupId?: string) {
-    const fallbackGrp =
-      groupId || draftResolved.groups[0]?.id || "utama";
+    const fallbackGrp = pickDefaultSidebarGroupId(
+      draftResolved.groups,
+      groupId,
+    );
     setItemSheet({
       open: true,
       mode: "create",
@@ -605,7 +607,9 @@ export function Sidebar({
     }
     const base = cloneConfig(draft);
     if (base.items.some((x) => x.id === mod.id)) return;
-    const grp = base.groups.find((g) => g.id === groupId) || base.groups[0];
+    const grp =
+      base.groups.find((g) => g.id === groupId) ||
+      base.groups.find((g) => g.id === pickDefaultSidebarGroupId(base.groups));
     if (!grp) return;
     const restored: SidebarItemConfig = {
       id: mod.id,
@@ -797,7 +801,9 @@ export function Sidebar({
         toast.error("Minimal harus ada 1 grup di sidebar.");
         return;
       }
-      const fallbackId = remaining[0].id;
+      const fallbackId = pickDefaultSidebarGroupId(remaining);
+      const fallbackGroup =
+        remaining.find((g) => g.id === fallbackId) || remaining[0];
       base.groups = remaining;
       for (const item of base.items) {
         if (item.groupId === targetGroupId) {
@@ -808,7 +814,7 @@ export function Sidebar({
       pushDraft(base);
       toast.info(
         confirmAction.count > 0
-          ? `Grup "${targetGroupName}" dihapus — ${confirmAction.count} menu dipindahkan ke ${remaining[0].name}.`
+          ? `Grup "${targetGroupName}" dihapus — ${confirmAction.count} menu dipindahkan ke ${fallbackGroup.name}.`
           : `Grup "${targetGroupName}" dihapus dari draf.`,
       );
     }
@@ -994,7 +1000,7 @@ export function Sidebar({
           editMode
             ? isMobileDrawer
               ? "w-[308px] max-w-[92vw]"
-              : "w-[316px]"
+              : "w-[380px]"
             : isRailView
               ? "w-[72px]"
               : "w-[280px]",
@@ -1104,7 +1110,7 @@ export function Sidebar({
               <button
                 type="button"
                 onClick={() => handleOpenCreateItem()}
-                className="osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] px-2.5 py-1.5 text-xs font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)] cursor-pointer"
+                className="osis-top-ctrl flex items-center justify-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--inv-bg)] px-2.5 py-1.5 text-xs font-black text-[var(--inv-fg)] shadow-[2px_2px_0_var(--sh)] hover:opacity-90 cursor-pointer"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={2.8} />
                 <span>Tambah Menu</span>

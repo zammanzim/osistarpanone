@@ -238,6 +238,7 @@
   isolation: isolate;
   pointer-events: none;
   overflow: hidden;
+  overflow: clip;
 }
 .osis-sheet-bg {
   position: fixed;

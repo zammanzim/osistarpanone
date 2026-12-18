@@ -96,10 +96,11 @@ export function SidebarEditList({
   const itemsByGroup = React.useMemo(() => {
     const map = new Map<string, ResolvedSidebarItem[]>();
     for (const g of groups) map.set(g.id, []);
+    const fallbackGroup = groups.find((g) => !g.superOnly) || groups[0];
     for (const item of items) {
       const bucket = map.get(item.groupId);
       if (bucket) bucket.push(item);
-      else if (groups[0]) map.get(groups[0].id)?.push(item);
+      else if (fallbackGroup) map.get(fallbackGroup.id)?.push(item);
     }
     return map;
   }, [groups, items]);
@@ -769,7 +770,7 @@ export function SidebarEditList({
                 zIndex: 230,
                 pointerEvents: "none",
               }}
-              className="flex items-center gap-2 rounded-[11px] border-[2.5px] border-[var(--bd)] bg-[var(--yellow)] px-2.5 py-2 text-[var(--on-yellow)] shadow-[5px_5px_0_var(--sh)] rotate-[1.2deg]"
+              className="flex items-center gap-2 rounded-[11px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] px-2.5 py-2 text-[var(--ink)] shadow-[5px_5px_0_var(--sh)] rotate-[1.2deg]"
             >
               <GripVertical className="h-3.5 w-3.5 shrink-0 opacity-75" />
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[8px] border-[1.5px] border-[var(--bd)] bg-[var(--surface)] text-[var(--red)]">

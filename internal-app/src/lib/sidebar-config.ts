@@ -284,7 +284,7 @@ export function resolveSidebarConfig(
   const groupMap = new Map<string, ResolvedSidebarGroup>(
     resolvedGroups.map((g) => [g.id, g]),
   );
-  const fallbackGroupId = resolvedGroups[0].id;
+  const fallbackGroupId = pickDefaultSidebarGroupId(resolvedGroups);
 
   // 2. Sanitasi & resolve item (builtin + custom)
   const itemSeen = new Set<string>();
@@ -487,6 +487,19 @@ export function getMissingBuiltinModules(
 ): MenuItemDef[] {
   const existing = new Set(items.map((i) => i.id.trim().toLowerCase()));
   return SIDEBAR_MODULES.filter((m) => !existing.has(m.id));
+}
+
+export function pickDefaultSidebarGroupId(
+  groups: Array<{ id: string; name?: string; superOnly?: boolean }>,
+  preferred?: string | null,
+): string {
+  if (preferred && groups.some((g) => g.id === preferred)) return preferred;
+  const utama = groups.find(
+    (g) => g.id === "utama" || (g.name || "").trim().toLowerCase() === "utama",
+  );
+  if (utama) return utama.id;
+  const nonSuper = groups.find((g) => !g.superOnly);
+  return nonSuper?.id || groups[0]?.id || "utama";
 }
 
 export function findResolvedModuleByPath(

@@ -5,7 +5,6 @@ import {
   EyeOff,
   Globe,
   LayoutGrid,
-  Link2,
   PenSquare,
   Plus,
   RotateCcw,
@@ -21,6 +20,7 @@ import {
 } from "@/lib/sidebar-icons";
 import {
   normalizeCustomPath,
+  pickDefaultSidebarGroupId,
   type ResolvedSidebarGroup,
   type ResolvedSidebarItem,
 } from "@/lib/sidebar-config";
@@ -30,17 +30,6 @@ import { OsisSheet } from "@/components/osis/OsisSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-
-const QUICK_INTERNAL_PATHS = [
-  { label: "Dashboard", path: "/" },
-  { label: "Kalender", path: "/kalender" },
-  { label: "Agenda", path: "/agenda" },
-  { label: "Keuangan", path: "/keuangan" },
-  { label: "Uang Kas", path: "/uang-kas" },
-  { label: "Absen QR", path: "/absensi-qr" },
-  { label: "Profil", path: "/profil" },
-  { label: "Tema", path: "/tema" },
-];
 
 export interface SidebarItemSheetValues {
   label: string;
@@ -83,15 +72,14 @@ export function SidebarItemSheet({
   const isBuiltin = mode === "edit" && item?.kind === "builtin";
   const lockedSuper = Boolean(isBuiltin && item?.lockedSuper);
 
-  const [linkMode, setLinkMode] = React.useState<
-    "external" | "internal" | "restore"
-  >("external");
+  const [linkMode, setLinkMode] = React.useState<"external" | "restore">(
+    "external",
+  );
   const [label, setLabel] = React.useState("");
   const [description, setDescription] = React.useState("");
   const [pathVal, setPathVal] = React.useState("");
   const [groupId, setGroupId] = React.useState(defaultGroupId);
   const [iconKey, setIconKey] = React.useState("external-link");
-  const [openNewTab, setOpenNewTab] = React.useState(true);
   const [hidden, setHidden] = React.useState(false);
   const [superOnly, setSuperOnly] = React.useState(false);
   const [iconSearch, setIconSearch] = React.useState("");
@@ -101,18 +89,18 @@ export function SidebarItemSheet({
   React.useEffect(() => {
     if (open && !prevOpenRef.current) {
       if (mode === "edit" && item) {
-        const isExtUrl = /^https?:\/\//i.test(item.path);
-        setLinkMode(isExtUrl ? "external" : "internal");
+        setLinkMode("external");
         setLabel(item.label);
         setDescription(item.description);
         setPathVal(item.path);
-        setGroupId(item.groupId || groups[0]?.id || "utama");
+        setGroupId(
+          pickDefaultSidebarGroupId(groups, item.groupId || defaultGroupId),
+        );
         setIconKey(item.iconKey || "link-2");
-        setOpenNewTab(item.external || isExtUrl);
         setHidden(item.hidden);
         setSuperOnly(item.superOnly);
       } else {
-        const fallbackGrp = defaultGroupId || groups[0]?.id || "utama";
+        const fallbackGrp = pickDefaultSidebarGroupId(groups, defaultGroupId);
         const grpObj = groups.find((g) => g.id === fallbackGrp);
         setLinkMode("external");
         setLabel("");
@@ -120,7 +108,6 @@ export function SidebarItemSheet({
         setPathVal("https://");
         setGroupId(fallbackGrp);
         setIconKey("globe");
-        setOpenNewTab(true);
         setHidden(false);
         setSuperOnly(Boolean(grpObj?.superOnly));
       }
@@ -146,20 +133,13 @@ export function SidebarItemSheet({
     ? SIDEBAR_MODULES.find((m) => m.id === item?.id)
     : null;
 
-  const hasMissingBuiltins = mode === "create" && missingBuiltins.length > 0;
+  const isExternalPath = /^https?:\/\//i.test(pathVal);
 
-  function handleSwitchLinkMode(next: "external" | "internal" | "restore") {
+  function handleSwitchLinkMode(next: "external" | "restore") {
     setLinkMode(next);
     if (next === "external") {
       if (!/^https?:\/\//i.test(pathVal)) setPathVal("https://");
-      setOpenNewTab(true);
       if (iconKey === "link-2") setIconKey("globe");
-    } else if (next === "internal") {
-      if (/^https?:\/\//i.test(pathVal) || !pathVal.trim()) setPathVal("/");
-      setOpenNewTab(false);
-      if (iconKey === "globe" || iconKey === "external-link") {
-        setIconKey("link-2");
-      }
     }
   }
 
@@ -175,6 +155,7 @@ export function SidebarItemSheet({
 
   function handleSave(e?: React.FormEvent) {
     e?.preventDefault();
+    if (linkMode === "restore") return;
     const cleanLabel = label.trim();
     if (!cleanLabel) {
       toast.error("Nama menu wajib diisi.");
@@ -185,23 +166,29 @@ export function SidebarItemSheet({
       const norm = normalizeCustomPath(pathVal);
       if (!norm) {
         toast.error(
-          linkMode === "external"
+          mode === "create"
             ? "URL eksternal harus diawali https:// atau http:// tanpa spasi."
-            : "Path internal harus diawali / tanpa spasi (cth: /agenda).",
+            : "Tautan harus diawali /, https://, atau http:// tanpa spasi.",
         );
         return;
       }
-      if (linkMode === "external" && /^https?:\/\/$/i.test(norm.path)) {
+      if (mode === "create" && !norm.external) {
+        toast.error(
+          "URL eksternal harus diawali https:// atau http:// tanpa spasi.",
+        );
+        return;
+      }
+      if (norm.external && /^https?:\/\/$/i.test(norm.path)) {
         toast.error("Lengkapi alamat URL tujuan dulu.");
         return;
       }
       onSubmit({
         label: cleanLabel.slice(0, 48),
         description: description.trim().slice(0, 140),
-        groupId: groupId || groups[0]?.id || "utama",
+        groupId: groupId || pickDefaultSidebarGroupId(groups),
         icon: iconKey,
         path: norm.path,
-        external: norm.external || openNewTab,
+        external: norm.external,
         hidden,
         superOnly: Boolean(selectedGroup?.superOnly) || superOnly,
       });
@@ -212,7 +199,7 @@ export function SidebarItemSheet({
     onSubmit({
       label: cleanLabel.slice(0, 48),
       description: description.trim().slice(0, 140),
-      groupId: groupId || groups[0]?.id || "utama",
+      groupId: groupId || pickDefaultSidebarGroupId(groups),
       icon: iconKey,
       hidden,
       superOnly: lockedSuper || Boolean(selectedGroup?.superOnly) || superOnly,
@@ -233,7 +220,7 @@ export function SidebarItemSheet({
       }
       subtitle={
         mode === "create"
-          ? "Tambah link eksternal, pintasan internal, atau kembalikan modul bawaan yang terhapus."
+          ? "Tambah link eksternal atau kembalikan modul bawaan yang terhapus."
           : isBuiltin
             ? "Rename nama tampilan, ganti ikon, pindahkan grup, sembunyikan, atau hapus dari sidebar."
             : "Ubah nama, tautan, ikon, atau grup menu custom ini."
@@ -285,7 +272,11 @@ export function SidebarItemSheet({
             {linkMode === "restore" ? "Tutup" : "Batal"}
           </Button>
           {linkMode !== "restore" && (
-            <Button type="button" onClick={() => handleSave()}>
+            <Button
+              type="button"
+              variant={mode === "create" ? "dark" : "default"}
+              onClick={() => handleSave()}
+            >
               <Save className="h-4 w-4" />
               <span>{mode === "create" ? "Tambah Menu" : "Terapkan"}</span>
             </Button>
@@ -305,7 +296,7 @@ export function SidebarItemSheet({
                 <span className="truncate text-sm font-black text-[var(--ink)]">
                   {label.trim() || "Nama Menu"}
                 </span>
-                {!isBuiltin && (linkMode === "external" || openNewTab) && (
+                {!isBuiltin && isExternalPath && (
                   <ExternalLink className="h-3 w-3 shrink-0 text-[var(--gray)]" />
                 )}
               </div>
@@ -322,18 +313,28 @@ export function SidebarItemSheet({
           </div>
         )}
 
-        {/* Tipe Menu (khusus create / custom) */}
-        {!isBuiltin && (
+        {/* Tipe Menu (khusus tambah menu) */}
+        {mode === "create" && (
           <div className="space-y-2">
             <div className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
               Jenis Menu
             </div>
-            <div
-              className={cn(
-                "grid gap-2",
-                hasMissingBuiltins ? "grid-cols-3" : "grid-cols-2",
-              )}
-            >
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleSwitchLinkMode("restore")}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
+                  linkMode === "restore"
+                    ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
+                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">
+                  Bawaan{missingBuiltins.length > 0 ? ` (${missingBuiltins.length})` : ""}
+                </span>
+              </button>
               <button
                 type="button"
                 onClick={() => handleSwitchLinkMode("external")}
@@ -347,99 +348,82 @@ export function SidebarItemSheet({
                 <Globe className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Link Luar</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleSwitchLinkMode("internal")}
-                className={cn(
-                  "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
-                  linkMode === "internal"
-                    ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[2.5px_2.5px_0_var(--sh)]"
-                    : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
-                )}
-              >
-                <Link2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Pintasan</span>
-              </button>
-              {hasMissingBuiltins && (
-                <button
-                  type="button"
-                  onClick={() => handleSwitchLinkMode("restore")}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 rounded-[12px] border-2 px-2.5 py-2.5 text-xs font-black transition-all cursor-pointer",
-                    linkMode === "restore"
-                      ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2.5px_2.5px_0_var(--sh)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
-                  )}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">
-                    Bawaan ({missingBuiltins.length})
-                  </span>
-                </button>
-              )}
             </div>
           </div>
         )}
 
         {/* Tab Kembalikan Modul Bawaan yang Terhapus */}
-        {linkMode === "restore" && hasMissingBuiltins ? (
+        {linkMode === "restore" ? (
           <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="sidebarRestoreGroup"
-                className="text-xs font-black uppercase tracking-wider text-[var(--ink)]"
-              >
-                Masukkan ke Grup
-              </label>
-              <OsisDropdown
-                id="sidebarRestoreGroup"
-                value={groupId}
-                onChange={setGroupId}
-                options={groups.map((g) => ({
-                  value: g.id,
-                  label: g.superOnly ? `${g.name} (Super Admin)` : g.name,
-                }))}
-                searchable={false}
-              />
-            </div>
+            {missingBuiltins.length === 0 ? (
+              <div className="rounded-[14px] border-2 border-dashed border-[var(--line)] bg-[var(--paper)] px-4 py-8 text-center">
+                <div className="text-sm font-black text-[var(--ink)]">
+                  Semua modul bawaan sudah ada di sidebar
+                </div>
+                <p className="mt-1 text-[11px] font-semibold text-[var(--gray)]">
+                  Tidak ada halaman bawaan yang perlu dikembalikan.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="sidebarRestoreGroup"
+                    className="text-xs font-black uppercase tracking-wider text-[var(--ink)]"
+                  >
+                    Masukkan ke Grup
+                  </label>
+                  <OsisDropdown
+                    id="sidebarRestoreGroup"
+                    value={groupId}
+                    onChange={setGroupId}
+                    options={groups.map((g) => ({
+                      value: g.id,
+                      label: g.superOnly ? `${g.name} (Super Admin)` : g.name,
+                    }))}
+                    searchable={false}
+                  />
+                </div>
 
-            <div className="space-y-2">
-              <div className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
-                Modul Bawaan yang Tersedia ({missingBuiltins.length})
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {missingBuiltins.map((mod) => {
-                  const Icon = mod.icon;
-                  return (
-                    <button
-                      key={mod.id}
-                      type="button"
-                      onClick={() => {
-                        onRestoreBuiltin?.(
-                          mod,
-                          groupId || groups[0]?.id || "utama",
-                        );
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-2.5 rounded-[13px] border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-2.5 text-left shadow-[2px_2px_0_var(--sh)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
-                    >
-                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)]">
-                        <Icon className="h-4 w-4" strokeWidth={2.4} />
-                      </span>
-                      <div className="min-w-0 flex-1 leading-tight">
-                        <div className="truncate text-xs font-black">
-                          {mod.label}
-                        </div>
-                        <div className="truncate text-[10.5px] font-semibold opacity-70">
-                          {mod.path}
-                        </div>
-                      </div>
-                      <Plus className="h-4 w-4 shrink-0" strokeWidth={2.6} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                <div className="space-y-2">
+                  <div className="text-xs font-black uppercase tracking-wider text-[var(--ink)]">
+                    Modul Bawaan yang Tersedia ({missingBuiltins.length})
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {missingBuiltins.map((mod) => {
+                      const Icon = mod.icon;
+                      return (
+                        <button
+                          key={mod.id}
+                          type="button"
+                          onClick={() => {
+                            onRestoreBuiltin?.(
+                              mod,
+                              groupId || pickDefaultSidebarGroupId(groups),
+                            );
+                            onOpenChange(false);
+                          }}
+                          className="flex items-center gap-2.5 rounded-[13px] border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-2.5 text-left shadow-[2px_2px_0_var(--sh)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
+                        >
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)]">
+                            <Icon className="h-4 w-4" strokeWidth={2.4} />
+                          </span>
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="truncate text-xs font-black">
+                              {mod.label}
+                            </div>
+                            <div className="truncate text-[10.5px] font-semibold opacity-70">
+                              {mod.path}
+                            </div>
+                          </div>
+                          <Plus className="h-4 w-4 shrink-0" strokeWidth={2.6} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <>
@@ -460,7 +444,6 @@ export function SidebarItemSheet({
                 isBuiltin ? item?.defaultLabel : "cth: Google Drive OSIS"
               }
               maxLength={48}
-              autoFocus
             />
           </div>
 
@@ -488,43 +471,22 @@ export function SidebarItemSheet({
           </div>
         </div>
 
-        {/* URL / Path (khusus custom) */}
+        {/* URL Tujuan (khusus custom) */}
         {!isBuiltin && (
           <div className="space-y-2">
             <label
               htmlFor="sidebarItemPath"
               className="text-xs font-black uppercase tracking-wider text-[var(--ink)]"
             >
-              {linkMode === "external" ? "URL Tujuan" : "Path Internal"}
+              {mode === "create" ? "URL Tujuan" : "Tautan"}
             </label>
             <Input
               id="sidebarItemPath"
               value={pathVal}
               onChange={(e) => setPathVal(e.target.value)}
-              placeholder={
-                linkMode === "external"
-                  ? "https://drive.google.com/..."
-                  : "/agenda atau /keuangan"
-              }
+              placeholder="https://drive.google.com/..."
               maxLength={300}
             />
-            {linkMode === "internal" && (
-              <div className="flex flex-wrap gap-1.5">
-                {QUICK_INTERNAL_PATHS.map((preset) => (
-                  <button
-                    key={preset.path}
-                    type="button"
-                    onClick={() => {
-                      setPathVal(preset.path);
-                      if (!label.trim()) setLabel(preset.label);
-                    }}
-                    className="rounded-full border-[1.5px] border-[var(--line)] bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink)] transition-colors hover:border-[var(--bd)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
-                  >
-                    {preset.path}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
@@ -550,23 +512,6 @@ export function SidebarItemSheet({
 
         {/* Opsi Visibilitas */}
         <div className="space-y-2.5">
-          {!isBuiltin && linkMode === "internal" && (
-            <div className="flex items-center justify-between gap-3 rounded-[13px] border-2 border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <ExternalLink className="h-4 w-4 shrink-0 text-[var(--gray)]" />
-                <div className="min-w-0">
-                  <div className="text-xs font-black text-[var(--ink)]">
-                    Buka di Tab Baru
-                  </div>
-                  <div className="text-[11px] font-semibold text-[var(--gray)]">
-                    Cocok jika pintasan membuka halaman terpisah.
-                  </div>
-                </div>
-              </div>
-              <Switch checked={openNewTab} onCheckedChange={setOpenNewTab} />
-            </div>
-          )}
-
           <div className="flex items-center justify-between gap-3 rounded-[13px] border-2 border-[var(--line)] bg-[var(--surface)] px-3.5 py-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
               <EyeOff className="h-4 w-4 shrink-0 text-[var(--gray)]" />

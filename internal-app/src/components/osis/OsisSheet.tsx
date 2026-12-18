@@ -85,6 +85,8 @@ export function OsisSheet({
     if (!rendered || !open) return;
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
+      if (sheetRef.current) sheetRef.current.scrollTop = 0;
+      if (bodyRef.current) bodyRef.current.scrollTop = 0;
       if (boxRef.current) void boxRef.current.getBoundingClientRect();
       raf2 = requestAnimationFrame(() => {
         setShown(true);

@@ -161,7 +161,11 @@ export function SidebarGroupSheet({
           >
             Batal
           </Button>
-          <Button type="button" onClick={() => handleSave()}>
+          <Button
+            type="button"
+            variant={mode === "create" ? "dark" : "default"}
+            onClick={() => handleSave()}
+          >
             <Save className="h-4 w-4" />
             <span>{mode === "edit" ? "Terapkan" : "Tambah Grup"}</span>
           </Button>
@@ -199,7 +203,6 @@ export function SidebarGroupSheet({
             onChange={(e) => setName(e.target.value)}
             placeholder="cth: Humas & Publikasi"
             maxLength={40}
-            autoFocus
           />
           {mode === "edit" && itemCount > 0 && (
             <p className="text-[11px] font-semibold text-[var(--gray)]">
