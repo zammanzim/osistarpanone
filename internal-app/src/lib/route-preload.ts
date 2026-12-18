@@ -49,6 +49,12 @@ const loaders = {
     import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
   "/notulensi": () =>
     import("@/pages/NotulensiPage").then((m) => ({ default: m.NotulensiPage })),
+  "/dokumen": () =>
+    import("@/pages/DokumenPage").then((m) => ({ default: m.DokumenPage })),
+  "/dokumen/view": () =>
+    import("@/pages/DokumenAcaraViewPage").then((m) => ({
+      default: m.DokumenAcaraViewPage,
+    })),
   "/wawancara": () =>
     import("@/pages/WawancaraPage").then((m) => ({ default: m.WawancaraPage })),
   "/hasil-wawancara": () =>
@@ -96,6 +102,8 @@ export const LazyPages = {
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
   NotulensiPage: React.lazy(loaders["/notulensi"]),
+  DokumenPage: React.lazy(loaders["/dokumen"]),
+  DokumenAcaraViewPage: React.lazy(loaders["/dokumen/view"]),
   WawancaraPage: React.lazy(loaders["/wawancara"]),
   HasilWawancaraPage: React.lazy(loaders["/hasil-wawancara"]),
   QuizPage: React.lazy(loaders["/quiz"]),
@@ -114,9 +122,17 @@ export function preloadRoute(path: string): void {
   const raw = path.split("?")[0].split("#")[0] || "/";
   const clean = raw === "/" ? "/" : raw.replace(/\/+$/, "");
   const loaderMap = loaders as Record<string, LazyLoader | undefined>;
-  const normalized = loaderMap[clean]
-    ? clean
-    : `/${clean.split("/").filter(Boolean)[0] || ""}`;
+  let normalized = "/";
+  if (clean !== "/") {
+    const segments = clean.split("/").filter(Boolean);
+    for (let i = segments.length; i >= 1; i--) {
+      const candidate = `/${segments.slice(0, i).join("/")}`;
+      if (loaderMap[candidate]) {
+        normalized = candidate;
+        break;
+      }
+    }
+  }
   if (preloaded.has(normalized)) return;
   const loader = loaderMap[normalized];
   if (!loader) return;
@@ -153,6 +169,8 @@ export function preloadAllActiveRoutesIdle(): void {
     "/absensi-panitia",
     "/absensi-qr",
     "/notulensi",
+    "/dokumen",
+    "/dokumen/view",
     "/poster",
     "/wawancara",
     "/hasil-wawancara",

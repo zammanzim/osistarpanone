@@ -365,19 +365,52 @@ export async function uploadMediaR2(
   return key;
 }
 
+async function r2HapusKey(key: string): Promise<void> {
+  const clean = String(key).replace(/^\/+/, "");
+  if (!clean) return;
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token || "";
+  if (!token) {
+    throw new Error("Sesi habis — login ulang dulu.");
+  }
+
+  const res = await fetch(APP_CONFIG.R2_PRESIGN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ op: "delete", path: clean }),
+  });
+
+  let body: { url?: string; error?: string } | null = null;
+  try {
+    body = (await res.json()) as { url?: string; error?: string };
+  } catch {
+    body = null;
+  }
+
+  if (!res.ok) {
+    const pesan = body?.error || `Hapus R2 gagal (${res.status})`;
+    throw new Error(res.status === 401 ? "Sesi habis — login ulang dulu." : pesan);
+  }
+  // Kompatibel dengan Worker lama yang masih membalas presigned DELETE.
+  if (body?.url) {
+    const del = await fetch(body.url, { method: "DELETE" });
+    if (!del.ok && del.status !== 404) {
+      throw new Error(`Hapus R2 gagal (${del.status})`);
+    }
+  }
+}
+
 export async function hapusMediaR2(path: string | null | undefined): Promise<void> {
   if (!path) return;
   const key = String(path).replace(/^\/+/, "");
-  const pres = await r2MintaPresign("delete", key);
-  const del = await fetch(pres.url, { method: "DELETE" });
-  if (!del.ok && del.status !== 404) {
-    throw new Error(`Hapus R2 gagal (${del.status})`);
-  }
+  await r2HapusKey(key);
   try {
     const keyThumb = pathThumb(key);
     if (keyThumb && keyThumb !== key) {
-      const presT = await r2MintaPresign("delete", keyThumb);
-      await fetch(presT.url, { method: "DELETE" });
+      await r2HapusKey(keyThumb);
     }
   } catch {
     // Best-effort

@@ -38,6 +38,22 @@ const CONTENT_BOLEH = new Set([
   "application/pdf",
   "video/mp4", "video/webm", "video/quicktime", "video/x-m4v",
   "audio/mpeg", "audio/mp4", "audio/webm",
+  // Dokumen kantor & arsip
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
+  "application/vnd.oasis.opendocument.presentation",
+  "application/rtf", "text/rtf",
+  "text/csv", "text/tab-separated-values", "text/plain", "text/markdown",
+  "application/json", "application/xml", "text/xml",
+  "application/zip", "application/x-zip-compressed",
+  "application/vnd.rar", "application/x-rar-compressed",
+  "application/x-7z-compressed", "application/x-tar", "application/gzip",
 ]);
 
 const UMUR_PRESIGN_DETIK = 90;
@@ -149,6 +165,51 @@ async function presignUrl({ method, endpoint, bucket, key, accessKey, secretKey,
   const k = await crypto.subtle.importKey("raw", key2, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = toHex(await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(stringToSign)));
   return `${endpoint.replace(/\/$/, "")}${canonicalUri}?${sortedQuery}&X-Amz-Signature=${sig}`;
+}
+
+// Hapus objek langsung dari Worker (SigV4 header auth), bukan presigned URL,
+// supaya tidak bergantung CORS/preflight browser ke endpoint S3 R2.
+async function hapusObjectR2(env, key) {
+  const ep = String(env.R2_ENDPOINT).replace(/\/$/, "");
+  const host = new URL(ep).host;
+  const bucket = env.R2_BUCKET;
+  const region = env.R2_REGION || "auto";
+  const canonicalUri = "/" + bucket + "/" + encodeKey(key);
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const dateStamp = amzDate.slice(0, 8);
+  const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
+  const payloadHash = await sha256Hex("");
+  const canonicalHeaders =
+    `host:${host}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
+  const canonicalRequest = [
+    "DELETE",
+    canonicalUri,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const hashedCanonical = await sha256Hex(canonicalRequest);
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    hashedCanonical,
+  ].join("\n");
+  const keyBuf = await signingKey(env.R2_SECRET_KEY, dateStamp, region, "s3");
+  const sig = toHex(await hmacBytes(keyBuf, stringToSign));
+  return fetch(`${ep}${canonicalUri}`, {
+    method: "DELETE",
+    headers: {
+      "x-amz-date": amzDate,
+      "x-amz-content-sha256": payloadHash,
+      "Authorization": `AWS4-HMAC-SHA256 Credential=${env.R2_ACCESS_KEY}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${sig}`,
+    },
+  });
 }
 
 // Upload jawaban form publik (responden tanpa login) memakai path berpola
@@ -281,6 +342,9 @@ const FOLDER_KE_HALAMAN = {
   sekbid: ["site", "pengurus"],
   web: ["site"],
   moments: ["site", "galeri"],
+  anggota: ["anggota"],
+  program: ["program"],
+  informasi: ["informasi"],
 };
 
 async function cekHakPath(env, osisId, path, op) {
@@ -302,7 +366,7 @@ async function cekHakPath(env, osisId, path, op) {
     return await cekBisaHalaman(env, osisId, "dokumen");
   }
   const daftar = FOLDER_KE_HALAMAN[folder];
-  if (!daftar) return true;
+  if (!daftar) return false;
   for (const h of daftar) {
     if (await cekBisaHalaman(env, osisId, h)) return true;
   }
@@ -1246,7 +1310,7 @@ export default {
 
     try {
       if (op === "put") {
-        const contentType = String(body.contentType || "application/octet-stream");
+        const contentType = String(body.contentType || "");
         if (!CONTENT_BOLEH.has(contentType)) {
           return jsonResponse({ error: "Tipe file tidak diizinkan." }, 400, env, req);
         }
@@ -1264,19 +1328,17 @@ export default {
         return jsonResponse({ url: signed, method: "PUT", publicUrl, path, expiresIn: UMUR_PRESIGN_DETIK }, 200, env, req);
       }
 
-      const signed = await presignUrl({
-        method: "DELETE",
-        endpoint: env.R2_ENDPOINT,
-        bucket: env.R2_BUCKET,
-        key: path,
-        accessKey: env.R2_ACCESS_KEY,
-        secretKey: env.R2_SECRET_KEY,
-        region,
-        expiresIn: UMUR_PRESIGN_DETIK,
-      });
-      return jsonResponse({ url: signed, method: "DELETE", path, expiresIn: UMUR_PRESIGN_DETIK }, 200, env, req);
+      if (op === "delete") {
+        const res = await hapusObjectR2(env, path);
+        if (!res.ok && res.status !== 404) {
+          return jsonResponse({ error: `Hapus R2 gagal (${res.status}).` }, 502, env, req);
+        }
+        return jsonResponse({ ok: true, path }, 200, env, req);
+      }
+
+      return jsonResponse({ error: "Metode tidak didukung." }, 400, env, req);
     } catch (e) {
-      return jsonResponse({ error: "Gagal membuat presigned URL." }, 500, env, req);
+      return jsonResponse({ error: "Gagal memproses permintaan R2." }, 500, env, req);
     }
   },
 };

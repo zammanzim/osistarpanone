@@ -1,5 +1,11 @@
 import * as React from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import {
+  BrowserRouter,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { PreferencesProvider } from "@/contexts/PreferencesContext";
@@ -59,6 +65,7 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   "absensi-panitia": <LazyPages.AbsensiPanitiaPage />,
   "absensi-qr": <LazyPages.AbsensiQrPage />,
   notulensi: <LazyPages.NotulensiPage />,
+  dokumen: <LazyPages.DokumenPage />,
   "program-bulanan": <LazyPages.ProgramBulananPage />,
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
   poster: <LazyPages.PosterPage />,
@@ -101,6 +108,29 @@ if (typeof window !== "undefined") {
   }, 1500);
 }
 
+function ScrollToTopOnNavigate() {
+  const { pathname } = useLocation();
+
+  React.useEffect(() => {
+    if ("scrollRestoration" in window.history) {
+      window.history.scrollRestoration = "manual";
+    }
+  }, []);
+
+  React.useEffect(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    document
+      .querySelectorAll<HTMLElement>(".osis-main, .osis-side")
+      .forEach((pane) => {
+        pane.scrollTop = 0;
+      });
+  }, [pathname]);
+
+  return null;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
@@ -110,6 +140,7 @@ export function App() {
             <PreferencesProvider>
               <TooltipProvider delayDuration={200}>
               <BrowserRouter>
+                <ScrollToTopOnNavigate />
                 <Routes>
                   <Route
                     path="/login"
@@ -214,6 +245,10 @@ export function App() {
                     })}
 
                     {/* Clean sub-routes eksplisit agar sub-path ngawur langsung jatuh ke 404 */}
+                    <Route
+                      path="dokumen/view/:id"
+                      element={<LazyPages.DokumenAcaraViewPage />}
+                    />
                     <Route
                       path="absensi-qr/scan"
                       element={<LazyPages.AbsensiQrPage />}
