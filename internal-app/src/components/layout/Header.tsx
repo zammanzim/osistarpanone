@@ -33,7 +33,6 @@ import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
-import { isRunningInAndroidApk } from "@/lib/apk-update";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
 import {
@@ -68,13 +67,35 @@ interface HeaderProps {
   onOpenMobile: () => void;
 }
 
+const TWA_REFERRER_PREFIX = "android-app://id.my.osistarpanone.internal";
+const TWA_SESSION_KEY = "osis_twa_session";
+
 function isChromeBrowser(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") {
     return false;
   }
-  if (isRunningInAndroidApk()) return false;
+  // Jangan pakai localStorage (isRunningInAndroidApk) karena TWA & Chrome
+  // Android berbagi localStorage yang sama -> tab Chrome biasa ikut ketutup.
+  try {
+    const hash = window.location.hash || "";
+    const fromTwa =
+      document.referrer?.startsWith(TWA_REFERRER_PREFIX) ||
+      hash.includes("fcm_token=") ||
+      hash.includes("apk_v=");
+    if (fromTwa) {
+      sessionStorage.setItem(TWA_SESSION_KEY, "1");
+      return false;
+    }
+    if (sessionStorage.getItem(TWA_SESSION_KEY) === "1") return false;
+  } catch {
+    // Abaikan error sessionStorage
+  }
   const isStandalone =
-    Boolean(window.matchMedia?.("(display-mode: standalone)").matches) ||
+    Boolean(
+      window.matchMedia?.(
+        "(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)",
+      ).matches,
+    ) ||
     Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
   if (isStandalone) return false;
   if (Boolean((navigator as Navigator & { brave?: unknown }).brave)) {
