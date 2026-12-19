@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
+  Download,
   ExternalLink,
   Eye,
   FlaskConical,
@@ -32,6 +33,7 @@ import { useSidebarConfig } from "@/contexts/SidebarConfigContext";
 import { useOverlayBackClose } from "@/hooks/useOverlayBackClose";
 import { THEME_PRESETS, useTheme } from "@/contexts/ThemeContext";
 import { APP_CONFIG } from "@/lib/config";
+import { isRunningInAndroidApk } from "@/lib/apk-update";
 import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
 import {
@@ -66,6 +68,30 @@ interface HeaderProps {
   onOpenMobile: () => void;
 }
 
+function isChromeBrowser(): boolean {
+  if (typeof window === "undefined" || typeof navigator === "undefined") {
+    return false;
+  }
+  if (isRunningInAndroidApk()) return false;
+  const isStandalone =
+    Boolean(window.matchMedia?.("(display-mode: standalone)").matches) ||
+    Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+  if (isStandalone) return false;
+  if (Boolean((navigator as Navigator & { brave?: unknown }).brave)) {
+    return false;
+  }
+  const ua = navigator.userAgent || "";
+  if (!/Chrome\/|CriOS\//i.test(ua)) return false;
+  if (
+    /Edg\/|EdgA\/|EdgiOS\/|OPR\/|Opera|SamsungBrowser|UCBrowser|DuckDuckGo|; wv\)/i.test(
+      ua,
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
 /**
  * Header Internal OSIS 1:1 (paritas osis/*.html + osis-header.js + osis-visitor.js):
  * - Mobile (<1024px): Hamburger + Brand (logo + modul) | kanan: User Chip kuning + Titik-Tiga
@@ -78,6 +104,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const { isDark, prefs, setTheme } = useTheme();
   const activePreset =
     THEME_PRESETS.find((p) => p.id === prefs.preset) || THEME_PRESETS[0];
+  const showDownloadApk = React.useMemo(() => isChromeBrowser(), []);
   const {
     user,
     userAsli,
@@ -678,9 +705,34 @@ export function Header({ onOpenMobile }: HeaderProps) {
                   />
                 </button>
 
+                {showDownloadApk && (
+                  <a
+                    href={APP_CONFIG.APK_DOWNLOAD_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMoreOpen(false)}
+                    style={staggerStyle(5)}
+                    className="osis-more-row osis-more-item w-full text-left"
+                  >
+                    <span className="osis-more-ico tone-green">
+                      <Download className="h-3.5 w-3.5" strokeWidth={2.5} />
+                    </span>
+                    <span className="osis-more-copy">
+                      <span className="osis-more-title">Download Aplikasi</span>
+                      <span className="osis-more-sub">
+                        APK Android · v{APP_CONFIG.APK_LATEST_VERSION_NAME}
+                      </span>
+                    </span>
+                    <ChevronRight
+                      className="h-4 w-4 shrink-0 text-[var(--gray)]"
+                      strokeWidth={2.4}
+                    />
+                  </a>
+                )}
+
                 {isSuperAsli && (
                   <label
-                    style={staggerStyle(5)}
+                    style={staggerStyle(showDownloadApk ? 6 : 5)}
                     title="Uji tampilan sebagai pengurus OSIS biasa"
                     className="osis-more-row osis-more-item"
                   >
@@ -735,7 +787,9 @@ export function Header({ onOpenMobile }: HeaderProps) {
                     setMoreOpen(false);
                     setLogoutDialogOpen(true);
                   }}
-                  style={staggerStyle(isSuperAsli ? 6 : 5)}
+                  style={staggerStyle(
+                    5 + (showDownloadApk ? 1 : 0) + (isSuperAsli ? 1 : 0),
+                  )}
                   className="osis-more-logout osis-more-item"
                 >
                   <span className="osis-more-ico tone-red">
