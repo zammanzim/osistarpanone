@@ -176,7 +176,6 @@ export const BUILTIN_MODULE_ICON_KEYS: Record<string, string> = {
   "program-tahunan": "calendar",
   poster: "newspaper",
   wawancara: "messages-square",
-  "hasil-wawancara": "file-bar-chart",
   tes: "clipboard-pen",
   absensi: "clipboard-check",
   "absensi-kegiatan": "calendar-check",

@@ -407,6 +407,79 @@ export interface OsisWorkspaceProps {
   children: React.ReactNode;
 }
 
+/**
+ * Hook indikator sliding kuning (GPU transform) dengan mutasi DOM langsung
+ * (zero React re-render ganda) supaya gesernya mulus 60-120fps.
+ */
+export function useOsisTabGlider<T extends HTMLElement = HTMLDivElement>(
+  activeKey: string | number | boolean,
+) {
+  const containerRef = React.useRef<T>(null);
+  const gliderRef = React.useRef<HTMLSpanElement>(null);
+  const readyRef = React.useRef(false);
+  const lastSizeRef = React.useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+
+  React.useLayoutEffect(() => {
+    const el = containerRef.current;
+    const glider = gliderRef.current;
+    if (!el || !glider) return;
+
+    const measure = (instant: boolean) => {
+      const target = el.querySelector<HTMLElement>(
+        '[aria-selected="true"], [data-tab-active="true"]',
+      );
+      if (!target) {
+        glider.style.opacity = "0";
+        return;
+      }
+      const cRect = el.getBoundingClientRect();
+      const tRect = target.getBoundingClientRect();
+      if (tRect.width === 0 || tRect.height === 0) {
+        glider.style.opacity = "0";
+        return;
+      }
+      const x = tRect.left - cRect.left - el.clientLeft;
+      const y = tRect.top - cRect.top - el.clientTop;
+      lastSizeRef.current = { w: cRect.width, h: cRect.height };
+
+      if (instant) {
+        glider.style.transition = "none";
+      } else {
+        glider.style.transition = "";
+      }
+      glider.style.opacity = "1";
+      glider.style.width = `${tRect.width.toFixed(2)}px`;
+      glider.style.height = `${tRect.height.toFixed(2)}px`;
+      glider.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+
+      if (instant) {
+        void glider.offsetWidth;
+        glider.style.transition = "";
+        readyRef.current = true;
+      }
+    };
+
+    measure(!readyRef.current);
+
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const cr = entries[0]?.contentRect;
+      if (!cr) return;
+      if (
+        Math.abs(cr.width - lastSizeRef.current.w) < 1 &&
+        Math.abs(cr.height - lastSizeRef.current.h) < 1
+      ) {
+        return;
+      }
+      measure(true);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeKey]);
+
+  return { containerRef, gliderRef };
+}
+
 export function OsisWorkspace({
   mainLabel,
   sideLabel = "Ringkasan",
@@ -455,18 +528,25 @@ export function OsisWorkspace({
         <div
           role="tablist"
           aria-label="Pilih tampilan konten atau ringkasan"
-          className="osis-mob-tabs grid grid-cols-2 gap-1 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1 shadow-[3.5px_3.5px_0_var(--sh)]"
+          className="osis-mob-tabs relative grid grid-cols-2 gap-1 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1 shadow-[3.5px_3.5px_0_var(--sh)]"
         >
+          <span
+            className={cn(
+              "osis-tab-glider is-2col",
+              activeTab === "side" && "is-right",
+            )}
+            aria-hidden="true"
+          />
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "main"}
             onClick={() => selectTab("main")}
             className={cn(
-              "flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 px-2.5 py-2 text-xs transition-all cursor-pointer",
+              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2 text-xs font-black transition-colors cursor-pointer",
               activeTab === "main"
-                ? "border-[var(--bd)] bg-[var(--yellow)] font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                : "border-transparent font-extrabold text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+                ? "text-[var(--on-yellow)]"
+                : "text-[var(--gray)] hover:text-[var(--ink)]",
             )}
           >
             <MainIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
@@ -493,10 +573,10 @@ export function OsisWorkspace({
             aria-selected={activeTab === "side"}
             onClick={() => selectTab("side")}
             className={cn(
-              "flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 px-2.5 py-2 text-xs transition-all cursor-pointer",
+              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2 text-xs font-black transition-colors cursor-pointer",
               activeTab === "side"
-                ? "border-[var(--bd)] bg-[var(--yellow)] font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                : "border-transparent font-extrabold text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+                ? "text-[var(--on-yellow)]"
+                : "text-[var(--gray)] hover:text-[var(--ink)]",
             )}
           >
             <SideIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />

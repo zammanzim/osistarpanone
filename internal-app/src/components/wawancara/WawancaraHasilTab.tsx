@@ -1,7 +1,6 @@
 import * as React from "react";
 import {
   ArrowLeft,
-  ArrowRight,
   Calendar,
   CheckCircle2,
   Clock,
@@ -32,12 +31,6 @@ import type {
   WawancaraTemplates,
 } from "@/api/wawancara";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
-import {
-  OsisPanel,
-  OsisStatCard,
-  OsisWorkspace,
-  type OsisMobileTab,
-} from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import {
   buildPublicHasilUrl,
@@ -71,8 +64,6 @@ interface WawancaraHasilTabProps {
   pengurusSemua: PengurusKakakAsuh[];
   templates: WawancaraTemplates;
   selectedCalon: WawancaraCalon | null;
-  mobileTab: OsisMobileTab;
-  onMobileTabChange: (t: OsisMobileTab) => void;
   onSelectCalon: (calon: WawancaraCalon | null) => void;
   onEditHasil: (calon: WawancaraCalon) => void;
   onOpenTemplate: () => void;
@@ -91,14 +82,11 @@ export function WawancaraHasilTab({
   pengurusSemua,
   templates,
   selectedCalon,
-  mobileTab,
-  onMobileTabChange,
   onSelectCalon,
   onEditHasil,
   onOpenTemplate,
   onOpenSesi,
   onBulkPublish,
-  onJumpToCalonTab,
 }: WawancaraHasilTabProps) {
   const [q, setQ] = React.useState("");
   const [filter, setFilter] = React.useState<HasilFilterVal>("");
@@ -403,156 +391,83 @@ export function WawancaraHasilTab({
     );
   }
 
-  // ================= DAFTAR HASIL =================
-  const sidebar = (
+  // ================= DAFTAR HASIL (tanpa tab Statistik) =================
+  return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5">
-        <OsisStatCard
-          label="Total Calon"
-          value={stats.total}
-          icon={Users}
-          tone="ink"
-          active={filter === ""}
-          onClick={() => setFilter("")}
-        />
-        <OsisStatCard
-          label="Lanjut"
-          value={spoilerMode ? "••" : stats.lolos}
-          icon={CheckCircle2}
-          tone="green"
-          surface={stats.lolos > 0 ? "mint" : "default"}
-          active={filter === "lolos"}
-          onClick={() => setFilter((f) => (f === "lolos" ? "" : "lolos"))}
-        />
-        <OsisStatCard
-          label="Gagal"
-          value={spoilerMode ? "••" : stats.tidakLolos}
-          icon={XCircle}
-          tone="red"
-          active={filter === "tidak_lolos"}
-          onClick={() =>
-            setFilter((f) => (f === "tidak_lolos" ? "" : "tidak_lolos"))
-          }
-        />
-        <OsisStatCard
-          label="Diumumkan"
-          value={stats.diumumkan}
-          icon={Megaphone}
-          tone="yellow"
-          surface={stats.diumumkan > 0 ? "amber" : "default"}
-          active={filter === "diumumkan"}
-          onClick={() =>
-            setFilter((f) => (f === "diumumkan" ? "" : "diumumkan"))
-          }
-        />
+      {/* Filter chips kompak (pengganti tab Statistik) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            { val: "" as const, label: "Semua", count: stats.total, icon: Layers },
+            { val: "lolos" as const, label: "Lanjut", count: stats.lolos, icon: CheckCircle2 },
+            { val: "tidak_lolos" as const, label: "Gagal", count: stats.tidakLolos, icon: XCircle },
+            { val: "belum" as const, label: "Belum Diputuskan", count: stats.belum, icon: Hourglass },
+            { val: "diumumkan" as const, label: "Diumumkan", count: stats.diumumkan, icon: Megaphone },
+          ]
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = filter === item.val;
+          return (
+            <button
+              key={item.val || "all"}
+              type="button"
+              onClick={() => setFilter(item.val)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all cursor-pointer",
+                active
+                  ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
+              )}
+            >
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{item.label}</span>
+              <span className="tabular rounded-full bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-black leading-none text-[var(--ink)]">
+                {spoilerMode && (item.val === "lolos" || item.val === "tidak_lolos")
+                  ? "•"
+                  : item.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <OsisPanel title="Filter & Aksi Publikasi" icon={Layers} iconTone="yellow">
-        <div className="space-y-1.5">
-          {(
-            [
-              { val: "" as const, label: "Semua Calon", count: stats.total, icon: Layers },
-              { val: "lolos" as const, label: "Lanjut", count: stats.lolos, icon: CheckCircle2 },
-              { val: "tidak_lolos" as const, label: "Gagal", count: stats.tidakLolos, icon: XCircle },
-              { val: "belum" as const, label: "Belum Diputuskan", count: stats.belum, icon: Hourglass },
-              { val: "diumumkan" as const, label: "Sudah Diumumkan", count: stats.diumumkan, icon: Megaphone },
-            ]
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = filter === item.val;
-            return (
-              <button
-                key={item.val || "all"}
-                type="button"
-                onClick={() => setFilter(item.val)}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-xs font-black transition-all cursor-pointer",
-                  active
-                    ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                    : "border-transparent text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--paper-2)]",
-                )}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <span className="tabular rounded-full border border-[var(--bd)]/30 bg-[var(--surface)]/80 px-2 py-0.5 text-[10px] font-black text-[var(--ink)]">
-                  {spoilerMode && (item.val === "lolos" || item.val === "tidak_lolos")
-                    ? "•"
-                    : item.count}
-                </span>
-              </button>
-            );
-          })}
-
-          {canManage && (
-            <>
-              <div className="my-2 border-t-2 border-dashed border-[var(--line)]" />
-              <div className="space-y-1.5 pt-0.5">
-                <Button
-                  type="button"
-                  variant="yellow"
-                  size="sm"
-                  className="w-full justify-start"
-                  disabled={bulkBusy || stats.siapUmumkan === 0}
-                  onClick={() => setBulkAction("publish")}
-                >
-                  <Megaphone className="h-3.5 w-3.5" />
-                  <span>Umumkan Semua ({stats.siapUmumkan})</span>
-                </Button>
-                {stats.diumumkan > 0 && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="w-full justify-start"
-                    disabled={bulkBusy}
-                    onClick={() => setBulkAction("unpublish")}
-                  >
-                    <EyeOff className="h-3.5 w-3.5" />
-                    <span>Tarik Semua Pengumuman</span>
-                  </Button>
-                )}
-              </div>
-            </>
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {canManage && stats.siapUmumkan > 0 && (
+            <Button
+              type="button"
+              variant="yellow"
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => setBulkAction("publish")}
+            >
+              <Megaphone className="h-3.5 w-3.5" />
+              <span>Umumkan ({stats.siapUmumkan})</span>
+            </Button>
           )}
-
-          <div className="my-2 border-t-2 border-dashed border-[var(--line)]" />
-
+          {canManage && stats.diumumkan > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={bulkBusy}
+              onClick={() => setBulkAction("unpublish")}
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              <span>Tarik Semua</span>
+            </Button>
+          )}
           <a
             href="/hasil"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-black text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)] transition-all"
+            className="inline-flex h-8 items-center gap-1.5 rounded-[10px] border-2 border-[var(--bd)] bg-[var(--surface)] px-2.5 text-xs font-black text-[var(--ink)] hover:bg-[var(--paper-2)]"
+            title="Buka Halaman Pengumuman Publik (/hasil)"
           >
-            <span className="flex items-center gap-2">
-              <ExternalLink className="h-3.5 w-3.5 text-[#16a34a]" />
-              <span>Buka Halaman Publik (/hasil)</span>
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--gray)]" />
+            <ExternalLink className="h-3.5 w-3.5 text-[#16a34a]" />
+            <span>Publik</span>
           </a>
-
-          <button
-            type="button"
-            onClick={onJumpToCalonTab}
-            className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-black text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)] transition-all cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <MessagesSquare className="h-3.5 w-3.5 text-[var(--red)]" />
-              <span>Buka Daftar Sesi</span>
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--gray)]" />
-          </button>
-        </div>
-      </OsisPanel>
-    </div>
-  );
-
-  const main = (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             variant={spoilerMode ? "yellow" : "outline"}
@@ -785,18 +700,5 @@ export function WawancaraHasilTab({
         }}
       />
     </div>
-  );
-
-  return (
-    <OsisWorkspace
-      mainLabel="Hasil Calon"
-      sideLabel="Statistik"
-      mainBadge={filtered.length}
-      tab={mobileTab}
-      onTabChange={onMobileTabChange}
-    >
-      <aside className="osis-side">{sidebar}</aside>
-      <div className="osis-main">{main}</div>
-    </OsisWorkspace>
   );
 }

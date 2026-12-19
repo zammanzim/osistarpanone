@@ -65,20 +65,96 @@ export function OsisSheet({
   const boxRef = React.useRef<HTMLDivElement>(null);
   const bodyRef = React.useRef<HTMLDivElement>(null);
   const downBackdropRef = React.useRef(false);
+  const closingRef = React.useRef(false);
+  const skipExitDelayRef = React.useRef(false);
+  const closeRafRef = React.useRef(0);
+  const closeTimerRef = React.useRef(0);
+
+  const clearPendingDragClose = React.useCallback(() => {
+    if (closeRafRef.current) {
+      cancelAnimationFrame(closeRafRef.current);
+      closeRafRef.current = 0;
+    }
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = 0;
+    }
+    closingRef.current = false;
+  }, []);
+
+  React.useEffect(() => clearPendingDragClose, [clearPendingDragClose]);
+
+  const triggerDragClose = React.useCallback(() => {
+    const sheet = sheetRef.current;
+    const box = boxRef.current;
+    const bg = bgRef.current;
+    if (!sheet || !box) {
+      onOpenChange(false);
+      return;
+    }
+    if (closingRef.current) return;
+    closingRef.current = true;
+    skipExitDelayRef.current = true;
+
+    // 1. Cabut .open & .is-dragging dulu (pointer-events: none instan)
+    sheet.classList.remove("open");
+    sheet.classList.remove("is-dragging");
+    // 2. Luncurkan animasi keluar murni di GPU dari posisi tarikan terakhir
+    if (closeRafRef.current) cancelAnimationFrame(closeRafRef.current);
+    closeRafRef.current = requestAnimationFrame(() => {
+      closeRafRef.current = 0;
+      box.style.transition = "transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)";
+      box.style.transform = "translate3d(0, calc(100% + 20px), 0)";
+      if (bg) {
+        bg.style.transition = "opacity 0.2s ease";
+        bg.style.opacity = "0";
+      }
+    });
+    // 3. Tunda onOpenChange(false) sampai animasi selesai supaya re-render parent gak nyendat frame keluar
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = 0;
+      closingRef.current = false;
+      box.style.transition = "";
+      box.style.transform = "";
+      if (bg) {
+        bg.style.transition = "";
+        bg.style.opacity = "";
+      }
+      setShown(false);
+      onOpenChange(false);
+    }, 230);
+  }, [onOpenChange]);
 
   // 1. Mount saat dibuka, unmount setelah animasi keluar selesai
   React.useEffect(() => {
     if (open) {
+      clearPendingDragClose();
+      skipExitDelayRef.current = false;
+      if (boxRef.current) {
+        boxRef.current.style.transition = "";
+        boxRef.current.style.transform = "";
+      }
+      if (bgRef.current) {
+        bgRef.current.style.transition = "";
+        bgRef.current.style.opacity = "";
+      }
       setRendered(true);
       return;
     }
     setShown(false);
+    if (skipExitDelayRef.current) {
+      skipExitDelayRef.current = false;
+      if (bodyRef.current) bodyRef.current.scrollTop = 0;
+      setRendered(false);
+      return;
+    }
     const t = window.setTimeout(() => {
       if (bodyRef.current) bodyRef.current.scrollTop = 0;
       setRendered(false);
     }, 280);
     return () => window.clearTimeout(t);
-  }, [open]);
+  }, [open, clearPendingDragClose]);
 
   // 2. Jalankan animasi slide-up HANYA setelah DOM benar-benar ter-mount & frame awal ter-layout
   React.useEffect(() => {
@@ -283,20 +359,22 @@ export function OsisSheet({
             offset > 0 ? Math.max(0.08, 1 - offset / (boxH * 1.12)) : 1;
           bg.style.opacity = val.toFixed(3);
         }
+        if (shouldClose) {
+          triggerDragClose();
+          return;
+        }
         sheet.classList.remove("is-dragging");
         void box.offsetWidth;
 
         box.style.transform = "";
         if (bg) bg.style.opacity = "";
-
-        if (shouldClose) onOpenChange(false);
       };
 
       window.addEventListener("pointermove", onMove);
       window.addEventListener("pointerup", finish);
       window.addEventListener("pointercancel", finish);
     },
-    [onOpenChange],
+    [triggerDragClose],
   );
 
   // Overscroll-to-close pada body form (scroll mentok paling atas -> terus scroll ke atas / tarik turun = otomatis nutup)
@@ -337,11 +415,14 @@ export function OsisSheet({
     };
 
     const resetVisualPull = (closeAfter: boolean) => {
+      if (closeAfter) {
+        triggerDragClose();
+        return;
+      }
       sheet.classList.remove("is-dragging");
       void box.offsetWidth;
       box.style.transform = "";
       if (bg) bg.style.opacity = "";
-      if (closeAfter) onOpenChange(false);
     };
 
     // --- A. Desktop Mouse Wheel / Trackpad Overscroll di Puncak ---
@@ -537,10 +618,12 @@ export function OsisSheet({
       body.removeEventListener("touchend", onTouchEnd);
       body.removeEventListener("touchcancel", onTouchEnd);
       sheet.classList.remove("is-dragging");
-      box.style.transform = "";
-      if (bg) bg.style.opacity = "";
+      if (!closingRef.current) {
+        box.style.transform = "";
+        if (bg) bg.style.opacity = "";
+      }
     };
-  }, [rendered, open, onOpenChange]);
+  }, [rendered, open, triggerDragClose]);
 
   if (!rendered) return null;
 

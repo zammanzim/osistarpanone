@@ -171,7 +171,20 @@ export function QuizBuilderView({
     setActiveTab(initialTab);
   }, [initialTab]);
 
+  const [tabSwitched, setTabSwitched] = React.useState(false);
+  const tabContentRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!tabSwitched) return;
+    const el = tabContentRef.current;
+    if (!el) return;
+    const timer = window.setTimeout(() => el.classList.remove("is-enter"), 1000);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, tabSwitched]);
+
   function selectTab(next: QuizEditorTab) {
+    if (next === activeTab) return;
+    setTabSwitched(true);
     setActiveTab(next);
     onTabChange?.(next);
     if (next === "jawaban" && onRefreshResponses) {
@@ -775,8 +788,16 @@ export function QuizBuilderView({
         </div>
       </div>
 
-      {/* ================= TAB 1: PERTANYAAN (GOOGLE FORMS CENTERED FLOW) ================= */}
-      {activeTab === "soal" && (
+      <div
+        key={activeTab}
+        ref={tabContentRef}
+        className={cn(
+          "osis-page-stagger min-w-0",
+          tabSwitched && "is-enter",
+        )}
+      >
+        {/* ================= TAB 1: PERTANYAAN (GOOGLE FORMS CENTERED FLOW) ================= */}
+        {activeTab === "soal" && (
         <div className="relative mx-auto max-w-3xl space-y-4 pb-6">
           {/* Iconic Google-Forms-Style Title & Description Card */}
           <section className="overflow-hidden rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] shadow-[5px_5px_0_var(--sh)]">
@@ -1149,18 +1170,19 @@ export function QuizBuilderView({
         </div>
       )}
 
-      {/* ================= TAB 3: PENGATURAN (SETTINGS ALA GOOGLE FORMS) ================= */}
-      {activeTab === "pengaturan" && (
-        <QuizBuilderSettingsTab
-          meta={meta}
-          onUpdateMeta={updateMeta}
-          onUpdateCfg={updateCfg}
-          onApplyPreset={applyModePreset}
-          onOpenShare={onOpenShare}
-          onDuplicate={onDuplicateQuiz}
-          onDelete={onDeleteQuiz}
-        />
-      )}
+        {/* ================= TAB 3: PENGATURAN (SETTINGS ALA GOOGLE FORMS) ================= */}
+        {activeTab === "pengaturan" && (
+          <QuizBuilderSettingsTab
+            meta={meta}
+            onUpdateMeta={updateMeta}
+            onUpdateCfg={updateCfg}
+            onApplyPreset={applyModePreset}
+            onOpenShare={onOpenShare}
+            onDuplicate={onDuplicateQuiz}
+            onDelete={onDeleteQuiz}
+          />
+        )}
+      </div>
 
       {/* Import Sheet */}
       <QuizImportSheet

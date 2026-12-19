@@ -57,10 +57,6 @@ const loaders = {
     })),
   "/wawancara": () =>
     import("@/pages/WawancaraPage").then((m) => ({ default: m.WawancaraPage })),
-  "/hasil-wawancara": () =>
-    import("@/pages/WawancaraPage").then((m) => ({
-      default: m.HasilWawancaraPage,
-    })),
   "/quiz": () =>
     import("@/pages/QuizPage").then((m) => ({ default: m.QuizPage })),
   "/users": () =>
@@ -105,7 +101,6 @@ export const LazyPages = {
   DokumenPage: React.lazy(loaders["/dokumen"]),
   DokumenAcaraViewPage: React.lazy(loaders["/dokumen/view"]),
   WawancaraPage: React.lazy(loaders["/wawancara"]),
-  HasilWawancaraPage: React.lazy(loaders["/hasil-wawancara"]),
   QuizPage: React.lazy(loaders["/quiz"]),
   SuperAdminUsersPage: React.lazy(loaders["/users"]),
   SuperAdminLogsPage: React.lazy(loaders["/logs"]),
@@ -173,7 +168,6 @@ export function preloadAllActiveRoutesIdle(): void {
     "/dokumen/view",
     "/poster",
     "/wawancara",
-    "/hasil-wawancara",
     "/quiz",
     "/profil",
     "/tema",

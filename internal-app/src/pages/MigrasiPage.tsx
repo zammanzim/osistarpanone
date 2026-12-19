@@ -54,7 +54,7 @@ const VALID_SLUGS: Record<string, string> = {
   "program-tahunan": "/program-tahunan",
   poster: "/poster",
   wawancara: "/wawancara",
-  "hasil-wawancara": "/hasil-wawancara",
+  "hasil-wawancara": "/wawancara/hasil",
   tes: "/tes",
   profil: "/profil",
   changelog: "/changelog",

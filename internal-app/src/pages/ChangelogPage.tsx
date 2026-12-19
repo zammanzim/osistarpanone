@@ -67,6 +67,7 @@ import {
   OsisPanel,
   OsisStatCard,
   OsisWorkspace,
+  useOsisTabGlider,
   type OsisMobileTab,
 } from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
@@ -330,6 +331,8 @@ export function ChangelogPage() {
 
   // Default: "internal" (gabung semua riwayat osis/ lama + internal-app v2)
   const [activeTab, setActiveTab] = React.useState<ChangelogTab>("internal");
+  const { containerRef: scopeTabsRef, gliderRef: scopeGliderRef } =
+    useOsisTabGlider(activeTab);
   const [wsTab, setWsTab] = React.useState<OsisMobileTab>("main");
   const [search, setSearch] = React.useState("");
   const [tipeFilter, setTipeFilter] = React.useState<"semua" | ChangelogTipe>("semua");
@@ -806,10 +809,17 @@ export function ChangelogPage() {
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             {/* Scope Switcher Tabs */}
             <div
+              ref={scopeTabsRef}
               role="tablist"
               aria-label="Pilih cakupan changelog"
-              className="inline-flex flex-wrap items-center gap-1.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)] p-1 shadow-[2.5px_2.5px_0_var(--sh)]"
+              className="relative inline-flex flex-wrap items-center gap-1.5 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--surface)] p-1 shadow-[2.5px_2.5px_0_var(--sh)]"
             >
+              <span
+                ref={scopeGliderRef}
+                className="osis-tab-glider is-flex is-dark rounded-[10px]"
+                style={{ opacity: 0 }}
+                aria-hidden="true"
+              />
               {(
                 [
                   {
@@ -846,10 +856,10 @@ export function ChangelogPage() {
                       setTagFilter("");
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-[10px] border-2 px-3 py-1.5 text-xs transition-all cursor-pointer",
+                      "relative z-10 inline-flex items-center gap-1.5 rounded-[10px] border-2 border-transparent px-3 py-1.5 text-xs font-black transition-colors cursor-pointer",
                       active
-                        ? "border-[var(--bd)] bg-[var(--inv-bg)] font-black text-[var(--yellow)] shadow-[2px_2px_0_var(--sh)]"
-                        : "border-transparent font-extrabold text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+                        ? "text-[var(--yellow)]"
+                        : "text-[var(--gray)] hover:text-[var(--ink)]",
                     )}
                   >
                     <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />

@@ -1,6 +1,5 @@
 import * as React from "react";
 import {
-  ArrowRight,
   CalendarDays,
   Camera,
   CheckCircle2,
@@ -8,11 +7,9 @@ import {
   FileBarChart,
   Hourglass,
   Layers,
-  ListChecks,
   Pencil,
   Play,
   Plus,
-  Sparkles,
   Star,
   Trash2,
   UserPen,
@@ -28,13 +25,7 @@ import type {
   WawancaraSesiStatus,
 } from "@/api/wawancara";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
-import {
-  OsisGroupDivider,
-  OsisPanel,
-  OsisStatCard,
-  OsisWorkspace,
-  type OsisMobileTab,
-} from "@/components/osis/OsisKit";
+import { OsisGroupDivider } from "@/components/osis/OsisKit";
 import { OsisSearchBar } from "@/components/osis/OsisSearchBar";
 import {
   fmtHariTanggal,
@@ -58,8 +49,6 @@ interface WawancaraCalonListTabProps {
   senior: OsisSeniorItem[];
   totalPertanyaanUtama: number;
   progressBySesi: Record<number, SesiProgressMeta>;
-  mobileTab: OsisMobileTab;
-  onMobileTabChange: (t: OsisMobileTab) => void;
   onOpenSesi: (calon: WawancaraCalon) => void;
   onOpenCalonHasil: (calon: WawancaraCalon) => void;
   onAddCalon: () => void;
@@ -77,14 +66,11 @@ export function WawancaraCalonListTab({
   senior,
   totalPertanyaanUtama,
   progressBySesi,
-  mobileTab,
-  onMobileTabChange,
   onOpenSesi,
   onOpenCalonHasil,
   onAddCalon,
   onEditCalon,
   onDeleteCalon,
-  onJumpTab,
 }: WawancaraCalonListTabProps) {
   const [q, setQ] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<"" | WawancaraSesiStatus>("");
@@ -147,152 +133,67 @@ export function WawancaraCalonListTab({
 
   const activeFilterCount = (statusFilter ? 1 : 0) + (onlyMine ? 1 : 0);
 
-  const sidebar = (
+  return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2.5">
-        <OsisStatCard
-          label="Total Calon"
-          value={stats.total}
-          icon={Users}
-          tone="ink"
-          active={statusFilter === "" && !onlyMine}
-          onClick={() => {
-            setStatusFilter("");
-            setOnlyMine(false);
-          }}
-        />
-        <OsisStatCard
-          label="Berlangsung"
-          value={stats.berlangsung}
-          icon={Sparkles}
-          tone="yellow"
-          surface={stats.berlangsung > 0 ? "amber" : "default"}
-          active={statusFilter === "berlangsung"}
-          onClick={() =>
-            setStatusFilter((cur) => (cur === "berlangsung" ? "" : "berlangsung"))
-          }
-        />
-        <OsisStatCard
-          label="Selesai"
-          value={stats.selesai}
-          icon={CheckCircle2}
-          tone="green"
-          surface={stats.selesai > 0 ? "mint" : "default"}
-          active={statusFilter === "selesai"}
-          onClick={() =>
-            setStatusFilter((cur) => (cur === "selesai" ? "" : "selesai"))
-          }
-        />
-        <OsisStatCard
-          label="Belum Mulai"
-          value={stats.belum}
-          icon={Hourglass}
-          tone="red"
-          active={statusFilter === "belum"}
-          onClick={() =>
-            setStatusFilter((cur) => (cur === "belum" ? "" : "belum"))
-          }
-        />
-      </div>
-
-      <OsisPanel title="Filter & Pintasan" icon={Layers} iconTone="yellow">
-        <div className="space-y-1.5">
-          {(
-            [
-              { val: "" as const, label: "Semua Calon", count: stats.total, icon: Layers },
-              { val: "belum" as const, label: "Belum Dimulai", count: stats.belum, icon: Hourglass },
-              { val: "berlangsung" as const, label: "Sedang Berlangsung", count: stats.berlangsung, icon: Play },
-              { val: "selesai" as const, label: "Selesai", count: stats.selesai, icon: CheckCircle2 },
-            ]
-          ).map((item) => {
-            const Icon = item.icon;
-            const active = statusFilter === item.val && !onlyMine;
-            return (
-              <button
-                key={item.val || "all"}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(item.val);
-                  setOnlyMine(false);
-                }}
-                className={cn(
-                  "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-xs font-black transition-all cursor-pointer",
-                  active
-                    ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                    : "border-transparent bg-transparent text-[var(--ink)] hover:border-[var(--line)] hover:bg-[var(--paper-2)]",
-                )}
-              >
-                <span className="flex items-center gap-2 truncate">
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                <span className="tabular rounded-full border border-[var(--bd)]/30 bg-[var(--surface)]/80 px-2 py-0.5 text-[10px] font-black text-[var(--ink)]">
-                  {item.count}
-                </span>
-              </button>
-            );
-          })}
-
-          <div className="my-2 border-t-2 border-dashed border-[var(--line)]" />
-
-          <button
-            type="button"
-            onClick={() => setOnlyMine((v) => !v)}
-            className={cn(
-              "flex w-full items-center justify-between gap-2 rounded-[12px] border-2 px-3 py-2 text-xs font-black transition-all cursor-pointer",
-              onlyMine
-                ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[2px_2px_0_var(--sh)]"
-                : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--bd)]",
-            )}
-          >
-            <span className="flex items-center gap-2">
-              <Star className={cn("h-3.5 w-3.5", onlyMine && "fill-current")} />
-              <span>Tugasku Saja</span>
-            </span>
-            <span
+      {/* Filter chips kompak (pengganti tab Ringkasan) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            { val: "" as const, label: "Semua", count: stats.total, icon: Layers },
+            { val: "belum" as const, label: "Belum Mulai", count: stats.belum, icon: Hourglass },
+            { val: "berlangsung" as const, label: "Berlangsung", count: stats.berlangsung, icon: Play },
+            { val: "selesai" as const, label: "Selesai", count: stats.selesai, icon: CheckCircle2 },
+          ]
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = statusFilter === item.val && !onlyMine;
+          return (
+            <button
+              key={item.val || "all"}
+              type="button"
+              onClick={() => {
+                setStatusFilter(item.val);
+                setOnlyMine(false);
+              }}
               className={cn(
-                "tabular rounded-full px-2 py-0.5 text-[10px] font-black",
-                onlyMine
-                  ? "bg-white/20 text-white"
-                  : "bg-[var(--surface)] text-[var(--ink)] border border-[var(--line)]",
+                "inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all cursor-pointer",
+                active
+                  ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
+                  : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
               )}
             >
-              {stats.tugasku}
-            </span>
-          </button>
+              <Icon className="h-3.5 w-3.5 shrink-0" />
+              <span>{item.label}</span>
+              <span className="tabular rounded-full bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-black leading-none text-[var(--ink)]">
+                {item.count}
+              </span>
+            </button>
+          );
+        })}
 
-          <div className="my-2 border-t-2 border-dashed border-[var(--line)]" />
-
-          <button
-            type="button"
-            onClick={() => onJumpTab("hasil")}
-            className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-black text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)] transition-all cursor-pointer"
+        <button
+          type="button"
+          onClick={() => setOnlyMine((v) => !v)}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all cursor-pointer",
+            onlyMine
+              ? "border-[var(--bd)] bg-[var(--red)] text-white shadow-[2px_2px_0_var(--sh)]"
+              : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)]",
+          )}
+        >
+          <Star className={cn("h-3.5 w-3.5", onlyMine && "fill-current")} />
+          <span>Tugasku</span>
+          <span
+            className={cn(
+              "tabular rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none",
+              onlyMine ? "bg-white/20 text-white" : "bg-[var(--paper-2)] text-[var(--ink)]",
+            )}
           >
-            <span className="flex items-center gap-2">
-              <FileBarChart className="h-3.5 w-3.5 text-[var(--red)]" />
-              <span>Hasil & Pengumuman</span>
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--gray)]" />
-          </button>
+            {stats.tugasku}
+          </span>
+        </button>
+      </div>
 
-          <button
-            type="button"
-            onClick={() => onJumpTab("pertanyaan")}
-            className="flex w-full items-center justify-between gap-2 rounded-[12px] border-2 border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-black text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)] transition-all cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <ListChecks className="h-3.5 w-3.5 text-purple-600" />
-              <span>Bank Pertanyaan ({totalPertanyaanUtama})</span>
-            </span>
-            <ArrowRight className="h-3.5 w-3.5 text-[var(--gray)]" />
-          </button>
-        </div>
-      </OsisPanel>
-    </div>
-  );
-
-  const main = (
-    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-black text-[var(--gray)]">
           <span>
@@ -586,18 +487,5 @@ export function WawancaraCalonListTab({
         </div>
       )}
     </div>
-  );
-
-  return (
-    <OsisWorkspace
-      mainLabel="Daftar Calon"
-      sideLabel="Ringkasan"
-      mainBadge={filtered.length}
-      tab={mobileTab}
-      onTabChange={onMobileTabChange}
-    >
-      <aside className="osis-side">{sidebar}</aside>
-      <div className="osis-main">{main}</div>
-    </OsisWorkspace>
   );
 }

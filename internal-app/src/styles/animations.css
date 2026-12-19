@@ -17,6 +17,51 @@
   animation: osisViewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Sliding active pill/tab indicator (locked 120fps GPU compositor) */
+.osis-tab-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 11px;
+  border: 2px solid var(--bd);
+  background: var(--yellow);
+  box-shadow: 2px 2px 0 var(--sh);
+  backface-visibility: hidden;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s ease,
+    opacity 0.14s ease;
+}
+.osis-tab-glider.is-flex {
+  will-change: transform, width;
+  transition:
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.22s ease,
+    opacity 0.14s ease;
+}
+.osis-tab-glider.is-2col {
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 12px) / 2);
+  height: auto;
+}
+.osis-tab-glider.is-2col.is-right {
+  transform: translate3d(calc(100% + 4px), 0, 0);
+}
+.osis-tab-glider.is-pill {
+  border-radius: 999px;
+  box-shadow: 1.5px 1.5px 0 var(--sh);
+}
+.osis-tab-glider.is-dark {
+  background: var(--inv-bg);
+}
+
 @keyframes osisRevealUp {
   from {
     opacity: 0;

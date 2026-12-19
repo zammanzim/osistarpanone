@@ -339,7 +339,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
         {/* SLOT SEARCH TOP-NAV (diisi portal OsisSearchBar, paritas osis-header.js) */}
         <div id="osisHeaderSearchSlot" className="contents" />
 
-        {/* KANAN (.top-nav-extra): Visitor Pill + Beranda + User Chip Kuning + Titik-Tiga */}
+        {/* KANAN (.top-nav-extra): User Trigger (Beranda & Visitor di dalam more menu) */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Simulasi indikator cepat saat aktif (tampil di mobile & desktop) */}
           {isSimulasi && (
@@ -358,33 +358,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
             </button>
           )}
 
-          {/* 1. Visitor Trigger Pill (Desktop >700px; di HP masuk titik-tiga) */}
-          <button
-            type="button"
-            onClick={openVisitorModal}
-            title="Pengunjung hari ini"
-            className="osis-top-ctrl hidden md:inline-flex items-center gap-1.5 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--surface)] px-3.5 py-2 text-[0.8rem] font-black text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] cursor-pointer"
-          >
-            <Eye className="h-4 w-4 text-[var(--red)]" strokeWidth={2.4} />
-            <span className="tabular">
-              {visitorQuery.isPending
-                ? "-"
-                : visitorHariIni.toLocaleString("id-ID")}
-            </span>
-          </button>
-
-          {/* 2. Tombol Beranda (Desktop >700px; di HP masuk titik-tiga) */}
-          <a
-            href={APP_CONFIG.PUBLIC_SITE_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="osis-top-ctrl hidden md:inline-flex items-center gap-1.5 rounded-[12px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] px-3 py-2 text-[0.8rem] font-black text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)]"
-          >
-            <Home className="h-3.5 w-3.5 text-[var(--ink)]" strokeWidth={2.5} />
-            <span>Beranda</span>
-          </a>
-
-          {/* 3. Trigger More Menu: Pill "Hai, (nama) [PP] v" */}
+          {/* Trigger More Menu: Unwrapped "Hai, (nama) [PP] v" */}
           <div ref={moreWrapRef} className="relative inline-flex">
             <button
               type="button"
@@ -393,40 +367,40 @@ export function Header({ onOpenMobile }: HeaderProps) {
               aria-label="Menu akun dan lainnya"
               aria-expanded={moreOpen}
               className={cn(
-                "osis-user-trigger relative inline-flex h-10 sm:h-11 items-center gap-2 rounded-full border-[1.5px] border-[var(--line)] bg-[var(--surface)] pl-3.5 pr-2.5 text-[0.84rem] sm:text-[0.9rem] text-[var(--ink)] cursor-pointer",
+                "osis-user-trigger relative inline-flex h-11 sm:h-12 items-center gap-2 sm:gap-2.5 rounded-xl px-1.5 sm:px-2 text-[0.95rem] sm:text-[1.05rem] text-[var(--ink)] cursor-pointer",
                 moreOpen && "active",
               )}
             >
               <span className="inline-flex items-baseline gap-1 min-w-0">
                 <span className="font-medium text-[var(--gray)]">Hai,</span>
-                <span className="max-w-[82px] sm:max-w-[130px] truncate font-extrabold text-[var(--ink)]">
+                <span className="max-w-[100px] sm:max-w-[155px] truncate font-extrabold text-[var(--ink)]">
                   {firstName}
                 </span>
               </span>
 
               <span className="relative shrink-0">
-                <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-[var(--line)]">
+                <Avatar className="h-9 w-9 sm:h-10 sm:w-10 border-2 border-[var(--bd)]">
                   {user?.foto && (
                     <AvatarImage src={getFoto(user.foto)} alt={displayName} />
                   )}
-                  <AvatarFallback className="bg-[var(--yellow)] text-[10.5px] font-black text-[var(--on-yellow)]">
+                  <AvatarFallback className="bg-[var(--yellow)] text-xs font-black text-[var(--on-yellow)]">
                     {initialsName(displayName)}
                   </AvatarFallback>
                 </Avatar>
                 {pushState === "mati" && (
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--surface)] bg-[var(--red)]"
+                    className="pointer-events-none absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-[1.5px] border-[var(--surface)] bg-[var(--red)]"
                   />
                 )}
               </span>
 
               <ChevronDown
                 className={cn(
-                  "osis-more-chev h-4 w-4 shrink-0 text-[var(--gray)]",
+                  "osis-more-chev h-[18px] w-[18px] shrink-0 text-[var(--gray)]",
                   moreOpen && "open",
                 )}
-                strokeWidth={2.2}
+                strokeWidth={2.4}
               />
             </button>
 
@@ -529,8 +503,8 @@ export function Header({ onOpenMobile }: HeaderProps) {
                 )}
               </div>
 
-              {/* 2. Mobile Quick Tiles (<=768px): Beranda & Visitor */}
-              <div className="osis-more-quick md:!hidden">
+              {/* 2. Quick Tiles (Mobile & Desktop): Beranda & Visitor */}
+              <div className="osis-more-quick">
                 <a
                   href={APP_CONFIG.PUBLIC_SITE_URL}
                   target="_blank"

@@ -71,8 +71,13 @@ export function AppShell() {
   React.useLayoutEffect(() => {
     const el = pageRef.current;
     if (!el) return;
-    const pathChanged = lastPathRef.current !== location.pathname;
-    lastPathRef.current = location.pathname;
+    // Ganti tab di dalam editor Quiz (/quiz/edit/:id/:tab) dan hub Wawancara
+    // tidak perlu replay animasi satu halaman penuh.
+    const animPath = location.pathname
+      .replace(/^(\/quiz\/edit\/\d+)\/(?:soal|jawaban|pengaturan)$/, "$1")
+      .replace(/^\/wawancara\/(?:calon|hasil|pertanyaan)$/, "/wawancara");
+    const pathChanged = lastPathRef.current !== animPath;
+    lastPathRef.current = animPath;
     if (!pathChanged) return;
     el.classList.remove("is-enter");
     void el.offsetWidth;

@@ -40,7 +40,7 @@ import {
   type WawancaraSesi,
 } from "@/api/wawancara";
 import { OsisFab } from "@/components/osis/OsisFab";
-import { OsisHero, type OsisMobileTab } from "@/components/osis/OsisKit";
+import { OsisHero, useOsisTabGlider } from "@/components/osis/OsisKit";
 import { WawancaraBankTab } from "@/components/wawancara/WawancaraBankTab";
 import { WawancaraCalonListTab } from "@/components/wawancara/WawancaraCalonListTab";
 import {
@@ -119,7 +119,6 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   const userNama = user?.nama || user?.username || "Pengurus";
   const canManage = bisa("wawancara");
   const cleanPathname = location.pathname.replace(/\/+$/, "");
-  const isHasilAliasRoute = cleanPathname.startsWith("/hasil-wawancara");
   const invalidRouteParam = Boolean(
     (params.calonId && !/^\d+$/.test(params.calonId)) ||
       (params.soal && !/^\d+$/.test(params.soal)),
@@ -162,7 +161,6 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   }, [params.slug, searchParams]);
 
   const routeTab = React.useMemo<WawancaraHubTab>(() => {
-    if (isHasilAliasRoute) return "hasil";
     if (routeHasilSlug) return "hasil";
     if (cleanPathname === "/wawancara/hasil" || cleanPathname.startsWith("/wawancara/hasil/")) {
       return "hasil";
@@ -170,11 +168,22 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     if (cleanPathname === "/wawancara/pertanyaan") return "pertanyaan";
     if (cleanPathname === "/wawancara/calon") return "calon";
     return parseHubTab(searchParams.get("tab"), defaultTab);
-  }, [isHasilAliasRoute, routeHasilSlug, cleanPathname, searchParams, defaultTab]);
+  }, [routeHasilSlug, cleanPathname, searchParams, defaultTab]);
 
-  // Hub tab & mobile tab
+  // Hub tab
   const [activeTab, setActiveTab] = React.useState<WawancaraHubTab>(routeTab);
-  const [mobileTab, setMobileTab] = React.useState<OsisMobileTab>("main");
+  const { containerRef: hubTabsRef, gliderRef: hubGliderRef } =
+    useOsisTabGlider(activeTab);
+  const [hubTabSwitched, setHubTabSwitched] = React.useState(false);
+  const hubTabContentRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!hubTabSwitched) return;
+    const el = hubTabContentRef.current;
+    if (!el) return;
+    const timer = window.setTimeout(() => el.classList.remove("is-enter"), 1000);
+    return () => window.clearTimeout(timer);
+  }, [activeTab, hubTabSwitched]);
 
   // Active Sesi state
   const [activeCalonId, setActiveCalonId] = React.useState<number | null>(
@@ -205,26 +214,34 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     }
     const legSlug = String(sp.get("n") || "").trim();
     if (legSlug) {
-      const base = isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
-      navigate(`${base}/${encodeURIComponent(legSlug)}`, { replace: true });
+      navigate(`/wawancara/hasil/${encodeURIComponent(legSlug)}`, {
+        replace: true,
+      });
       return;
     }
     const legTab = parseHubTab(sp.get("tab"), defaultTab);
     if (legTab === "hasil") {
-      navigate(isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil", {
-        replace: true,
-      });
+      navigate("/wawancara/hasil", { replace: true });
     } else if (legTab === "pertanyaan") {
       navigate("/wawancara/pertanyaan", { replace: true });
     } else {
       navigate("/wawancara", { replace: true });
     }
-  }, [spString, isHasilAliasRoute, defaultTab, navigate]);
+  }, [spString, defaultTab, navigate]);
 
-  // Sinkron saat berpindah clean route (/wawancara <-> /wawancara/hasil <-> /hasil-wawancara)
+  // Sinkron hanya saat clean route benar-benar berpindah (cegah flicker race saat navigate)
+  const prevLocRef = React.useRef(location.pathname + location.search);
+  const activeCalonIdRef = React.useRef(activeCalonId);
+  activeCalonIdRef.current = activeCalonId;
+  const openingSesiRef = React.useRef(openingSesi);
+  openingSesiRef.current = openingSesi;
   React.useEffect(() => {
+    const curLoc = location.pathname + location.search;
+    const prevLoc = prevLocRef.current;
+    prevLocRef.current = curLoc;
+    if (curLoc === prevLoc) return;
     if (routeCalonId > 0) return;
-    if (activeCalonId != null && !openingSesi) {
+    if (activeCalonIdRef.current != null && !openingSesiRef.current) {
       setActiveCalonId(null);
       setActiveSesiId(null);
     }
@@ -232,7 +249,7 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     if (!routeHasilSlug) {
       setSelectedHasilCalonId(null);
     }
-  }, [routeCalonId, routeTab, routeHasilSlug, activeCalonId, openingSesi]);
+  }, [location.pathname, location.search, routeCalonId, routeTab, routeHasilSlug]);
 
   // Modals / Sheets
   const [calonSheetOpen, setCalonSheetOpen] = React.useState(false);
@@ -337,14 +354,15 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   }
 
   function hubPathFor(tab: WawancaraHubTab): string {
-    if (tab === "hasil") {
-      return isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
-    }
+    if (tab === "hasil") return "/wawancara/hasil";
     if (tab === "pertanyaan") return "/wawancara/pertanyaan";
     return "/wawancara";
   }
 
   function updateHubTab(next: WawancaraHubTab) {
+    if (next !== activeTab) {
+      setHubTabSwitched(true);
+    }
     setActiveTab(next);
     setActiveCalonId(null);
     setActiveSesiId(null);
@@ -362,9 +380,16 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
   ) {
     if (openingSesi) return;
     setOpeningSesi(true);
+    const prevPath = location.pathname;
+    const sInit = sesiByCalon.get(calon.id) || null;
+    const nextMode: WawancaraSesiMode =
+      forcedMode ?? (sInit?.status === "selesai" ? "hasil" : "atur");
+    const dest = buildWawancaraSesiUrl(calon.id, nextMode, forcedStep);
+    if (prevPath !== dest) {
+      navigate(dest, { replace: true });
+    }
     try {
-      let s = sesiByCalon.get(calon.id) || null;
-      let sid = s?.id || null;
+      let sid = sInit?.id || null;
       if (!sid) {
         sid = await pastikanSesi(userId, calon.id);
         await refreshOverview();
@@ -372,20 +397,15 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
       if (sid) {
         void pastikanUrutanSesi(userId, sid).catch(() => {});
       }
-      const nextMode: WawancaraSesiMode =
-        forcedMode ?? (s?.status === "selesai" ? "hasil" : "atur");
       deepLinkBootedKeyRef.current = `sesi:${calon.id}`;
       setActiveCalonId(calon.id);
       setActiveSesiId(sid);
       setSesiInitMode(nextMode);
       setSesiInitStep(forcedStep);
-      const dest = buildWawancaraSesiUrl(calon.id, nextMode, forcedStep);
-      if (location.pathname !== dest || location.search) {
-        navigate(dest, { replace: true });
-      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal membuka sesi wawancara.");
+      if (prevPath !== dest) navigate(prevPath, { replace: true });
     } finally {
       setOpeningSesi(false);
     }
@@ -393,9 +413,13 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
 
   function closeSesiToDaftar() {
     deepLinkBootedKeyRef.current = "";
-    setActiveCalonId(null);
-    setActiveSesiId(null);
-    navigate(hubPathFor(activeTab), { replace: true });
+    const dest = hubPathFor(activeTab);
+    if (location.pathname !== dest || location.search) {
+      navigate(dest, { replace: true });
+    } else {
+      setActiveCalonId(null);
+      setActiveSesiId(null);
+    }
     void refreshOverview();
   }
 
@@ -406,8 +430,7 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
     setActiveSesiId(null);
     setActiveTab("hasil");
     setSelectedHasilCalonId(calon.id);
-    const base = isHasilAliasRoute ? "/hasil-wawancara" : "/wawancara/hasil";
-    navigate(`${base}/${encodeURIComponent(slug)}`, { replace: true });
+    navigate(`/wawancara/hasil/${encodeURIComponent(slug)}`, { replace: true });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -848,165 +871,158 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
               ? "Atur daftar pertanyaan utama angkatan ini, tandai pertanyaan terpenting, atau salin dari angkatan sebelumnya."
               : "Catat sesi wawancara secara kolaboratif bareng pewawancara lain — autosave real-time, turunan khusus calon, spontan, dan dokumentasi R2."
         }
-        rightSlot={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={overviewQuery.isFetching}
-            onClick={() => void refreshOverview()}
-            title="Muat ulang data terbaru"
-          >
-            <RefreshCw
-              className={cn(
-                "h-3.5 w-3.5",
-                overviewQuery.isFetching && "animate-spin",
-              )}
-            />
-            <span className="hidden sm:inline">Segarkan</span>
-          </Button>
-        }
-        footer={
-          <div
-            role="tablist"
-            aria-label="Navigasi modul wawancara"
-            className="flex flex-wrap items-center gap-2"
-          >
-            {(
-              [
-                {
-                  id: "calon" as const,
-                  label: "Daftar Calon & Sesi",
-                  icon: Users,
-                  badge: overview.calon.length,
-                },
-                {
-                  id: "hasil" as const,
-                  label: "Hasil & Pengumuman",
-                  icon: FileBarChart,
-                  badge: `${totalDiumumkan}/${overview.calon.length}`,
-                },
-                {
-                  id: "pertanyaan" as const,
-                  label: "Bank Pertanyaan",
-                  icon: ListChecks,
-                  badge: totalPertanyaanUtama,
-                },
-              ]
-            ).map((t) => {
-              const Icon = t.icon;
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => updateHubTab(t.id)}
-                  className={cn(
-                    "inline-flex items-center gap-2 rounded-[13px] border-[2.5px] px-3.5 py-2 text-xs sm:text-[13px] font-black transition-all cursor-pointer",
-                    active
-                      ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[3px_3px_0_var(--sh)]"
-                      : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--bd)] hover:bg-[var(--paper-2)]",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" strokeWidth={2.4} />
-                  <span>{t.label}</span>
-                  <span
-                    className={cn(
-                      "tabular rounded-full border px-2 py-0.5 text-[10px] font-black",
-                      active
-                        ? "border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--yellow)]"
-                        : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]",
-                    )}
-                  >
-                    {t.badge}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        }
       />
 
-      {activeTab === "calon" && (
-        <WawancaraCalonListTab
-          userId={userId}
-          canManage={canManage}
-          calon={overview.calon}
-          sesiByCalon={sesiByCalon}
-          petugas={overview.petugas}
-          senior={overview.senior}
-          totalPertanyaanUtama={totalPertanyaanUtama}
-          progressBySesi={overview.progressBySesi}
-          mobileTab={mobileTab}
-          onMobileTabChange={setMobileTab}
-          onOpenSesi={(c) => void openCalonSesi(c)}
-          onOpenCalonHasil={(c) => openCalonHasilView(c)}
-          onAddCalon={() => {
-            setEditingCalon(null);
-            setCalonSheetOpen(true);
-          }}
-          onEditCalon={(c) => {
-            setEditingCalon(c);
-            setCalonSheetOpen(true);
-          }}
-          onDeleteCalon={(c) => setDeleteCalonTarget(c)}
-          onJumpTab={(t) => updateHubTab(t)}
+      {/* 3 Tab Navigasi Utama Wawancara (menggantikan tab Ringkasan / Statistik) */}
+      <div
+        ref={hubTabsRef}
+        role="tablist"
+        aria-label="Navigasi modul wawancara"
+        className="relative flex flex-wrap items-center gap-1.5 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1.5 shadow-[3.5px_3.5px_0_var(--sh)]"
+      >
+        <span
+          ref={hubGliderRef}
+          className="osis-tab-glider is-flex"
+          style={{ opacity: 0 }}
+          aria-hidden="true"
         />
-      )}
+        {(
+          [
+            {
+              id: "calon" as const,
+              label: "Daftar Calon & Sesi",
+              icon: Users,
+              badge: overview.calon.length,
+            },
+            {
+              id: "hasil" as const,
+              label: "Hasil & Pengumuman",
+              icon: FileBarChart,
+              badge: `${totalDiumumkan}/${overview.calon.length}`,
+            },
+            {
+              id: "pertanyaan" as const,
+              label: "Bank Pertanyaan",
+              icon: ListChecks,
+              badge: totalPertanyaanUtama,
+            },
+          ]
+        ).map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => updateHubTab(t.id)}
+              className={cn(
+                "relative z-10 inline-flex flex-1 min-w-[140px] items-center justify-center gap-2 rounded-[11px] border-2 border-transparent px-3 py-2 text-xs sm:text-[13px] font-black transition-colors cursor-pointer",
+                active
+                  ? "text-[var(--on-yellow)]"
+                  : "text-[var(--gray)] hover:text-[var(--ink)]",
+              )}
+            >
+              <Icon className="h-4 w-4 shrink-0" strokeWidth={2.4} />
+              <span className="truncate">{t.label}</span>
+              <span
+                className={cn(
+                  "tabular shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-black leading-none",
+                  active
+                    ? "border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--yellow)]"
+                    : "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]",
+                )}
+              >
+                {t.badge}
+              </span>
+            </button>
+          );
+        })}
+      </div>
 
-      {activeTab === "hasil" && (
-        <WawancaraHasilTab
-          canManage={canManage}
-          calon={overview.calon}
-          sesiByCalon={sesiByCalon}
-          petugas={overview.petugas}
-          senior={overview.senior}
-          pengurusAktif={overview.pengurusAktif}
-          pengurusSemua={overview.pengurusSemua}
-          templates={overview.templates}
-          selectedCalon={selectedHasilCalon}
-          mobileTab={mobileTab}
-          onMobileTabChange={setMobileTab}
-          onSelectCalon={(c) => {
-            setSelectedHasilCalonId(c ? c.id : null);
-            const base = isHasilAliasRoute
-              ? "/hasil-wawancara"
-              : "/wawancara/hasil";
-            if (c) {
-              const slug = slugNama(c.nama);
-              deepLinkBootedKeyRef.current = `hasil:${slug}`;
-              navigate(`${base}/${encodeURIComponent(slug)}`, { replace: true });
-            } else {
-              deepLinkBootedKeyRef.current = "";
-              navigate(base, { replace: true });
-            }
-          }}
-          onEditHasil={(c) => setHasilSheetCalon(c)}
-          onOpenTemplate={() => setTemplateSheetOpen(true)}
-          onOpenSesi={(c) => void openCalonSesi(c)}
-          onBulkPublish={handleBulkPublish}
-          onJumpToCalonTab={() => updateHubTab("calon")}
-        />
-      )}
+      <div
+        key={activeTab}
+        ref={hubTabContentRef}
+        className={cn(
+          "osis-page-stagger min-w-0",
+          hubTabSwitched && "is-enter",
+        )}
+      >
+        {activeTab === "calon" && (
+          <WawancaraCalonListTab
+            userId={userId}
+            canManage={canManage}
+            calon={overview.calon}
+            sesiByCalon={sesiByCalon}
+            petugas={overview.petugas}
+            senior={overview.senior}
+            totalPertanyaanUtama={totalPertanyaanUtama}
+            progressBySesi={overview.progressBySesi}
+            onOpenSesi={(c) => void openCalonSesi(c)}
+            onOpenCalonHasil={(c) => openCalonHasilView(c)}
+            onAddCalon={() => {
+              setEditingCalon(null);
+              setCalonSheetOpen(true);
+            }}
+            onEditCalon={(c) => {
+              setEditingCalon(c);
+              setCalonSheetOpen(true);
+            }}
+            onDeleteCalon={(c) => setDeleteCalonTarget(c)}
+            onJumpTab={(t) => updateHubTab(t)}
+          />
+        )}
 
-      {activeTab === "pertanyaan" && (
-        <WawancaraBankTab
-          pertanyaan={overview.pertanyaan}
-          canManage={canManage}
-          angkatanList={angkatanList}
-          angkatanAktif={angkatanAktif}
-          busy={bankBusy}
-          onAddOne={handleBankAddOne}
-          onAddBulk={handleBankAddBulk}
-          onUpdateText={handleBankUpdate}
-          onReorder={handleBankReorder}
-          onTogglePenting={handleBankTogglePenting}
-          onDelete={handleBankDelete}
-          onCopyFromAngkatan={handleCopyFromAngkatan}
-        />
-      )}
+        {activeTab === "hasil" && (
+          <WawancaraHasilTab
+            canManage={canManage}
+            calon={overview.calon}
+            sesiByCalon={sesiByCalon}
+            petugas={overview.petugas}
+            senior={overview.senior}
+            pengurusAktif={overview.pengurusAktif}
+            pengurusSemua={overview.pengurusSemua}
+            templates={overview.templates}
+            selectedCalon={selectedHasilCalon}
+            onSelectCalon={(c) => {
+              setSelectedHasilCalonId(c ? c.id : null);
+              if (c) {
+                const slug = slugNama(c.nama);
+                deepLinkBootedKeyRef.current = `hasil:${slug}`;
+                navigate(`/wawancara/hasil/${encodeURIComponent(slug)}`, {
+                  replace: true,
+                });
+              } else {
+                deepLinkBootedKeyRef.current = "";
+                navigate("/wawancara/hasil", { replace: true });
+              }
+            }}
+            onEditHasil={(c) => setHasilSheetCalon(c)}
+            onOpenTemplate={() => setTemplateSheetOpen(true)}
+            onOpenSesi={(c) => void openCalonSesi(c)}
+            onBulkPublish={handleBulkPublish}
+            onJumpToCalonTab={() => updateHubTab("calon")}
+          />
+        )}
+
+        {activeTab === "pertanyaan" && (
+          <WawancaraBankTab
+            pertanyaan={overview.pertanyaan}
+            canManage={canManage}
+            angkatanList={angkatanList}
+            angkatanAktif={angkatanAktif}
+            busy={bankBusy}
+            onAddOne={handleBankAddOne}
+            onAddBulk={handleBankAddBulk}
+            onUpdateText={handleBankUpdate}
+            onReorder={handleBankReorder}
+            onTogglePenting={handleBankTogglePenting}
+            onDelete={handleBankDelete}
+            onCopyFromAngkatan={handleCopyFromAngkatan}
+          />
+        )}
+      </div>
 
       {/* Floating Action Button (khusus pemegang hak wawancara) */}
       {canManage && (
@@ -1093,9 +1109,4 @@ export function WawancaraPage({ defaultTab = "calon" }: WawancaraPageProps) {
       />
     </div>
   );
-}
-
-/** Alias route /hasil-wawancara -> langsung buka tab Hasil & Pengumuman di Wawancara Hub */
-export function HasilWawancaraPage() {
-  return <WawancaraPage defaultTab="hasil" />;
 }

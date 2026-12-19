@@ -31,7 +31,7 @@ import type {
   QuizSummary,
 } from "@/api/quiz";
 import { OsisDropdown } from "@/components/osis/OsisDropdown";
-import { OsisPanel, OsisStatCard } from "@/components/osis/OsisKit";
+import { OsisPanel, OsisStatCard, useOsisTabGlider } from "@/components/osis/OsisKit";
 import {
   computeQuizAnalytics,
   exportQuizDetailCsv,
@@ -84,6 +84,24 @@ export function QuizRekapView({
   onQuickGradeRow,
 }: QuizRekapViewProps) {
   const [subTab, setSubTab] = React.useState<RekapSubTab>("peserta");
+  const { containerRef: subTabsRef, gliderRef: subTabGliderRef } =
+    useOsisTabGlider(subTab);
+  const [subTabSwitched, setSubTabSwitched] = React.useState(false);
+  const subTabContentRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!subTabSwitched) return;
+    const el = subTabContentRef.current;
+    if (!el) return;
+    const timer = window.setTimeout(() => el.classList.remove("is-enter"), 1000);
+    return () => window.clearTimeout(timer);
+  }, [subTab, subTabSwitched]);
+
+  function selectSubTab(next: RekapSubTab) {
+    if (next === subTab) return;
+    setSubTabSwitched(true);
+    setSubTab(next);
+  }
   const [q, setQ] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
   const [sumberFilter, setSumberFilter] = React.useState("");
@@ -315,7 +333,18 @@ export function QuizRekapView({
       </div>
 
       {/* Sub-Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1.5 shadow-[3px_3px_0_var(--sh)]">
+      <div
+        ref={subTabsRef}
+        role="tablist"
+        aria-label="Sub-tab jawaban quiz"
+        className="relative flex flex-wrap gap-1.5 rounded-[16px] border-[2.5px] border-[var(--bd)] bg-[var(--surface)] p-1.5 shadow-[3px_3px_0_var(--sh)]"
+      >
+        <span
+          ref={subTabGliderRef}
+          className="osis-tab-glider is-flex"
+          style={{ opacity: 0 }}
+          aria-hidden="true"
+        />
         {(
           [
             ["peserta", "Peserta", Users, list.length],
@@ -332,12 +361,14 @@ export function QuizRekapView({
           <button
             key={k}
             type="button"
-            onClick={() => setSubTab(k)}
+            role="tab"
+            aria-selected={subTab === k}
+            onClick={() => selectSubTab(k)}
             className={cn(
-              "inline-flex flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-[11px] border-2 px-3 py-2 text-xs font-black transition-all cursor-pointer",
+              "relative z-10 inline-flex flex-1 min-w-[130px] items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-3 py-2 text-xs font-black transition-colors cursor-pointer",
               subTab === k
-                ? "border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]"
-                : "border-transparent text-[var(--gray)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]",
+                ? "text-[var(--on-yellow)]"
+                : "text-[var(--gray)] hover:text-[var(--ink)]",
             )}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -358,8 +389,16 @@ export function QuizRekapView({
         ))}
       </div>
 
-      {/* ================= TAB 1: PESERTA ================= */}
-      {subTab === "peserta" && (
+      <div
+        key={subTab}
+        ref={subTabContentRef}
+        className={cn(
+          "osis-page-stagger min-w-0",
+          subTabSwitched && "is-enter",
+        )}
+      >
+        {/* ================= TAB 1: PESERTA ================= */}
+        {subTab === "peserta" && (
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-2 rounded-[16px] border-2 border-[var(--bd)] bg-[var(--surface)] p-3 sm:grid-cols-[1fr_160px_145px_145px]">
             <div className="relative">
@@ -934,6 +973,7 @@ export function QuizRekapView({
           )}
         </OsisPanel>
       )}
+      </div>
     </div>
   );
 }

@@ -238,17 +238,32 @@ export function QuizPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isLoading, quizList]);
 
-  // Sinkron tombol Back browser menuju /quiz
+  // Sinkron tombol Back browser menuju /quiz (hanya saat URL benar-benar berpindah ke /quiz)
+  const prevLocRef = React.useRef(location.pathname + location.search);
+  const viewRef = React.useRef(view);
+  viewRef.current = view;
+  const builderDataRef = React.useRef(builderData);
+  builderDataRef.current = builderData;
   React.useEffect(() => {
-    if (location.pathname === "/quiz" && !location.search && view !== "list") {
-      if (view === "builder" && builderData && !builderData.meta.id) return;
+    const curLoc = location.pathname + location.search;
+    const prevLoc = prevLocRef.current;
+    prevLocRef.current = curLoc;
+    if (curLoc === prevLoc) return;
+    if (location.pathname === "/quiz" && !location.search && viewRef.current !== "list") {
+      if (
+        viewRef.current === "builder" &&
+        builderDataRef.current &&
+        !builderDataRef.current.meta.id
+      ) {
+        return;
+      }
       setView("list");
       setRunData(null);
       setBuilderData(null);
       setResultData(null);
       setKoreksiData(null);
     }
-  }, [location.pathname, location.search, view, builderData]);
+  }, [location.pathname, location.search]);
 
   function clearUrlParams() {
     if (location.pathname !== "/quiz" || location.search) {
@@ -257,12 +272,15 @@ export function QuizPage() {
   }
 
   function backToList() {
-    setView("list");
-    setRunData(null);
-    setBuilderData(null);
-    setResultData(null);
-    setKoreksiData(null);
-    clearUrlParams();
+    if (location.pathname !== "/quiz" || location.search) {
+      navigate("/quiz", { replace: true });
+    } else {
+      setView("list");
+      setRunData(null);
+      setBuilderData(null);
+      setResultData(null);
+      setKoreksiData(null);
+    }
     void queryClient.invalidateQueries({ queryKey: ["quiz-list"] });
   }
 
@@ -361,18 +379,24 @@ export function QuizPage() {
 
   async function launchRunner(tesId: number) {
     setLoadingSubView(true);
+    const prevPath = location.pathname;
+    const targetPath = `/quiz/kerjakan/${tesId}`;
+    if (prevPath !== targetPath) {
+      navigate(targetPath, { replace: true });
+    }
     try {
       const data = await fetchQuizDetail(userId, tesId, false);
       if (!data.soal.length) {
         toast.info("Quiz ini belum memiliki pertanyaan.");
+        if (prevPath !== targetPath) navigate(prevPath, { replace: true });
         return;
       }
       setRunData(data);
       setView("run");
-      navigate(`/quiz/kerjakan/${tesId}`, { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
+      if (prevPath !== targetPath) navigate(prevPath, { replace: true });
     } finally {
       setLoadingSubView(false);
     }
@@ -380,6 +404,11 @@ export function QuizPage() {
 
   async function openMyResult(tes: QuizSummary, hasilId: number) {
     setLoadingSubView(true);
+    const prevPath = location.pathname;
+    const targetPath = `/quiz/hasil/${tes.id}`;
+    if (prevPath !== targetPath) {
+      navigate(targetPath, { replace: true });
+    }
     try {
       const [detail, lb] = await Promise.all([
         fetchQuizHasilDetail(userId, hasilId),
@@ -389,10 +418,10 @@ export function QuizPage() {
       ]);
       setResultData({ detail, leaderboard: lb });
       setView("result");
-      navigate(`/quiz/hasil/${tes.id}`, { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
+      if (prevPath !== targetPath) navigate(prevPath, { replace: true });
     } finally {
       setLoadingSubView(false);
     }
@@ -418,10 +447,16 @@ export function QuizPage() {
     }
 
     setLoadingSubView(true);
+    const prevPath = location.pathname;
+    const targetPath = buildQuizEditPath(tesId, initialTab);
+    if (prevPath !== targetPath) {
+      navigate(targetPath, { replace: true });
+    }
     try {
       const data = await fetchQuizDetail(userId, tesId, true);
       if (!canManageItem(data.tes)) {
         toast.error("Kamu tidak bisa mengubah quiz angkatan lain.");
+        if (prevPath !== targetPath) navigate(prevPath, { replace: true });
         return;
       }
       setBuilderData({
@@ -445,10 +480,10 @@ export function QuizPage() {
         tab: initialTab,
       });
       setView("builder");
-      navigate(buildQuizEditPath(tesId, initialTab), { replace: true });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
       toast.error(translateQuizError(err));
+      if (prevPath !== targetPath) navigate(prevPath, { replace: true });
     } finally {
       setLoadingSubView(false);
     }
@@ -617,29 +652,31 @@ export function QuizPage() {
 
   if (view === "run" && runData) {
     return (
-      <QuizRunnerView
-        tes={runData.tes}
-        rawSoal={runData.soal}
-        serverNowIso={runData.server_now}
-        draftStorageKey={makeQuizRunnerDraftKey(`u${userId}`, runData.tes.id)}
-        submitting={submitMut.isPending}
-        onBack={backToList}
-        onSubmit={async ({ jawaban, startedAt, tabSwitchCount }) => {
-          await submitMut.mutateAsync({
-            tesId: runData.tes.id,
-            jawaban,
-            startedAt,
-            tabSwitchCount,
-          });
-        }}
-      />
+      <div className="osis-view-enter">
+        <QuizRunnerView
+          tes={runData.tes}
+          rawSoal={runData.soal}
+          serverNowIso={runData.server_now}
+          draftStorageKey={makeQuizRunnerDraftKey(`u${userId}`, runData.tes.id)}
+          submitting={submitMut.isPending}
+          onBack={backToList}
+          onSubmit={async ({ jawaban, startedAt, tabSwitchCount }) => {
+            await submitMut.mutateAsync({
+              tesId: runData.tes.id,
+              jawaban,
+              startedAt,
+              tabSwitchCount,
+            });
+          }}
+        />
+      </div>
     );
   }
 
   if (view === "builder" && builderData) {
     const savedTes = builderData.savedTes;
     return (
-      <>
+      <div className="osis-view-enter">
         <QuizBuilderView
           userId={userId}
           initialMeta={builderData.meta}
@@ -732,7 +769,7 @@ export function QuizPage() {
             await delHasilMut.mutateAsync(deleteHasilTarget);
           }}
         />
-      </>
+      </div>
     );
   }
 
@@ -745,20 +782,22 @@ export function QuizPage() {
       sched === "aktif" && (maksCoba === 0 || h.percobaan_ke < maksCoba);
 
     return (
-      <QuizResultView
-        detail={resultData.detail}
-        canManage={canManageItem(t)}
-        canRetry={canRetry}
-        leaderboard={resultData.leaderboard}
-        onBack={backToList}
-        onRetry={() => void launchRunner(t.id)}
-      />
+      <div className="osis-view-enter">
+        <QuizResultView
+          detail={resultData.detail}
+          canManage={canManageItem(t)}
+          canRetry={canRetry}
+          leaderboard={resultData.leaderboard}
+          onBack={backToList}
+          onRetry={() => void launchRunner(t.id)}
+        />
+      </div>
     );
   }
 
   if (view === "koreksi" && koreksiData) {
     return (
-      <>
+      <div className="osis-view-enter">
         <QuizKoreksiView
           detail={koreksiData}
           saving={gradeMut.isPending}
@@ -794,7 +833,7 @@ export function QuizPage() {
             await delHasilMut.mutateAsync(deleteHasilTarget);
           }}
         />
-      </>
+      </div>
     );
   }
 

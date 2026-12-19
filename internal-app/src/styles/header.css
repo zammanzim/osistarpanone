@@ -19,13 +19,11 @@
 .osis-user-trigger {
   transition:
     background-color 0.14s ease,
-    border-color 0.14s ease,
     transform 0.12s ease;
 }
 .osis-user-trigger:hover,
 .osis-user-trigger.active {
   background: var(--paper-2);
-  border-color: var(--bd);
 }
 .osis-user-trigger:active {
   transform: scale(0.97);

@@ -38,7 +38,6 @@ const SHORT_LABEL_MAP: Record<string, string> = {
   "program-tahunan": "Tahunan",
   poster: "Poster",
   wawancara: "Wawancara",
-  "hasil-wawancara": "Hasil",
   tes: "Tes",
   absensi: "Absensi",
   "absensi-kegiatan": "Kegiatan",

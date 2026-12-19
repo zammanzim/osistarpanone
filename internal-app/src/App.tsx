@@ -70,7 +70,6 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
   poster: <LazyPages.PosterPage />,
   wawancara: <LazyPages.WawancaraPage />,
-  "hasil-wawancara": <LazyPages.HasilWawancaraPage />,
   tes: <LazyPages.QuizPage />,
   users: <LazyPages.SuperAdminUsersPage />,
   logs: <LazyPages.SuperAdminLogsPage />,
@@ -83,7 +82,6 @@ const MODULE_ROUTE_PATH_MAP: Record<string, string> = {
   notulensi: "notulensi/:id?",
   changelog: "changelog/:versi?",
   "absensi-panitia": "absensi-panitia/:acaraId?",
-  "hasil-wawancara": "hasil-wawancara/:slug?",
 };
 
 const queryClient = new QueryClient({
@@ -290,6 +288,14 @@ export function App() {
                     <Route
                       path="wawancara/hasil/:slug?"
                       element={<LazyPages.WawancaraPage />}
+                    />
+                    <Route
+                      path="hasil-wawancara"
+                      element={<Navigate to="/wawancara/hasil" replace />}
+                    />
+                    <Route
+                      path="hasil-wawancara/*"
+                      element={<Navigate to="/wawancara/hasil" replace />}
                     />
                     <Route
                       path="wawancara/pertanyaan"

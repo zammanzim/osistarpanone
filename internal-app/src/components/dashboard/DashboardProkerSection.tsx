@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { preloadRoute } from "@/lib/route-preload";
 import { cn } from "@/lib/utils";
-import { OsisGoPill } from "@/components/osis/OsisKit";
+import { OsisGoPill, useOsisTabGlider } from "@/components/osis/OsisKit";
 import { Button } from "@/components/ui/button";
 import { fmtShortDate } from "./dashboard-helpers";
 import type { DashboardStats } from "./dashboard-stats";
@@ -56,6 +56,7 @@ export function DashboardProkerSection({
   proker,
 }: DashboardProkerSectionProps) {
   const isGlobalProker = prokerScope === "global";
+  const { containerRef: tabsRef, gliderRef } = useOsisTabGlider(prokerScope);
   const pkView = isGlobalProker ? proker.global : proker.sekbid;
 
   return (
@@ -84,20 +85,30 @@ export function DashboardProkerSection({
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <div
+            ref={tabsRef}
             role="tablist"
             aria-label="Mode Proker"
-            className="inline-flex items-center gap-1 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-1 shadow-[3px_3px_0_var(--sh)]"
+            className="relative inline-flex items-center gap-1 rounded-full border-[2.5px] border-[var(--bd)] bg-[var(--paper-2)] p-1 shadow-[3px_3px_0_var(--sh)]"
           >
+            <span
+              ref={gliderRef}
+              className={cn(
+                "osis-tab-glider is-flex is-pill",
+                isGlobalProker && "is-dark",
+              )}
+              style={{ opacity: 0 }}
+              aria-hidden="true"
+            />
             <button
               type="button"
               role="tab"
               aria-selected={!isGlobalProker}
               onClick={() => onSelectProkerScope("sekbid")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer",
+                "relative z-10 inline-flex items-center gap-1.5 rounded-full border-2 border-transparent px-3.5 py-1.5 text-xs font-black transition-colors cursor-pointer",
                 !isGlobalProker
-                  ? "border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[1.5px_1.5px_0_var(--sh)]"
-                  : "border-2 border-transparent text-[var(--gray)] hover:text-[var(--ink)]",
+                  ? "text-[var(--on-yellow)]"
+                  : "text-[var(--gray)] hover:text-[var(--ink)]",
               )}
             >
               <Users className="h-3.5 w-3.5" strokeWidth={2.6} />
@@ -109,10 +120,10 @@ export function DashboardProkerSection({
               aria-selected={isGlobalProker}
               onClick={() => onSelectProkerScope("global")}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black transition-all cursor-pointer",
+                "relative z-10 inline-flex items-center gap-1.5 rounded-full border-2 border-transparent px-3.5 py-1.5 text-xs font-black transition-colors cursor-pointer",
                 isGlobalProker
-                  ? "border-2 border-[var(--bd)] bg-[var(--inv-bg)] text-[var(--yellow)] shadow-[1.5px_1.5px_0_var(--sh)]"
-                  : "border-2 border-transparent text-[var(--gray)] hover:text-[var(--ink)]",
+                  ? "text-[var(--yellow)]"
+                  : "text-[var(--gray)] hover:text-[var(--ink)]",
               )}
             >
               <Globe className="h-3.5 w-3.5" strokeWidth={2.6} />
