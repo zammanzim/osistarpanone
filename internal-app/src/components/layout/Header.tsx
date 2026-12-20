@@ -13,6 +13,7 @@ import {
   FlaskConical,
   GraduationCap,
   Home,
+  Info,
   Layers,
   LayoutGrid,
   Lock,
@@ -751,9 +752,34 @@ export function Header({ onOpenMobile }: HeaderProps) {
                   </a>
                 )}
 
+                <button
+                  type="button"
+                  style={staggerStyle(showDownloadApk ? 6 : 5)}
+                  onMouseEnter={() => preloadRoute("/about")}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    navigate("/about");
+                  }}
+                  className="osis-more-row osis-more-item w-full text-left"
+                >
+                  <span className="osis-more-ico tone-blue">
+                    <Info className="h-3.5 w-3.5" strokeWidth={2.5} />
+                  </span>
+                  <span className="osis-more-copy">
+                    <span className="osis-more-title">Tentang Aplikasi</span>
+                    <span className="osis-more-sub">
+                      Versi, sistem &amp; info OSIS TARPAN ONE
+                    </span>
+                  </span>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-[var(--gray)]"
+                    strokeWidth={2.4}
+                  />
+                </button>
+
                 {isSuperAsli && (
                   <label
-                    style={staggerStyle(showDownloadApk ? 6 : 5)}
+                    style={staggerStyle(showDownloadApk ? 7 : 6)}
                     title="Uji tampilan sebagai pengurus OSIS biasa"
                     className="osis-more-row osis-more-item"
                   >
@@ -809,7 +835,7 @@ export function Header({ onOpenMobile }: HeaderProps) {
                     setLogoutDialogOpen(true);
                   }}
                   style={staggerStyle(
-                    5 + (showDownloadApk ? 1 : 0) + (isSuperAsli ? 1 : 0),
+                    6 + (showDownloadApk ? 1 : 0) + (isSuperAsli ? 1 : 0),
                   )}
                   className="osis-more-logout osis-more-item"
                 >

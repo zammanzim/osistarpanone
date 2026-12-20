@@ -41,11 +41,14 @@
   right: 0;
   width: 278px;
   max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 84px);
   background: var(--surface);
   border: 2.5px solid var(--bd);
   border-radius: 18px;
   box-shadow: 6px 6px 0 var(--sh);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   z-index: 95;
@@ -62,6 +65,9 @@
 }
 .osis-more-menu::before {
   content: "";
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: block;
   height: 5px;
   width: 100%;

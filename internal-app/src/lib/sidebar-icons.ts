@@ -31,6 +31,7 @@ import {
   Home,
   Image,
   Inbox,
+  Info,
   KeyRound,
   Layers,
   LayoutGrid,
@@ -106,6 +107,7 @@ export const SIDEBAR_ICON_LIST: SidebarIconEntry[] = [
   { key: "send", label: "Kirim", keywords: "notifikasi broadcast pesan", icon: Send },
   { key: "user-circle", label: "Profil", keywords: "akun saya pengguna", icon: UserCircle },
   { key: "palette", label: "Palet", keywords: "tema warna tampilan", icon: Palette },
+  { key: "info", label: "Info", keywords: "tentang about versi aplikasi", icon: Info },
 
   // Tambahan serbaguna untuk menu & grup custom
   { key: "link-2", label: "Tautan", keywords: "link url web shortcut", icon: Link2 },
@@ -167,6 +169,7 @@ export const BUILTIN_MODULE_ICON_KEYS: Record<string, string> = {
   index: "layout-grid",
   profil: "user-circle",
   tema: "palette",
+  about: "info",
   kalender: "calendar-check",
   agenda: "calendar-days",
   informasi: "megaphone",

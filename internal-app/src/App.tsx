@@ -211,6 +211,7 @@ export function App() {
                     <Route index element={<LazyPages.DashboardPage />} />
                     <Route path="profil" element={<LazyPages.ProfilPage />} />
                     <Route path="tema" element={<LazyPages.TemaPage />} />
+                    <Route path="about" element={<LazyPages.AboutPage />} />
                     <Route
                       path="akses"
                       element={

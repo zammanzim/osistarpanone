@@ -11,6 +11,7 @@ import {
   Crown,
   FolderOpen,
   History,
+  Info,
   LayoutGrid,
   Megaphone,
   MessagesSquare,
@@ -130,6 +131,17 @@ export const TEMA_ITEM: MenuItemDef = {
     "Atur mode terang/gelap, preset warna aksen, pola background, dan gaya UI.",
   icon: Palette,
   phase: 1,
+  legacyFile: "osis/index.html",
+};
+
+export const ABOUT_ITEM: MenuItemDef = {
+  id: "about",
+  path: "/about",
+  label: "Tentang Aplikasi",
+  description:
+    "Informasi OSIS TARPAN ONE, versi rilis web & APK, status sistem, teknologi, dan kredit.",
+  icon: Info,
+  phase: 5,
   legacyFile: "osis/index.html",
 };
 
@@ -402,6 +414,7 @@ export const ALL_MODULES: MenuItemDef[] = [
   DASHBOARD_ITEM,
   PROFIL_ITEM,
   TEMA_ITEM,
+  ABOUT_ITEM,
   ...SIDEBAR_MODULES,
 ];
 

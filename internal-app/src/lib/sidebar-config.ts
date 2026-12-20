@@ -1,5 +1,6 @@
 import { type LucideIcon } from "lucide-react";
 import {
+  ABOUT_ITEM,
   DASHBOARD_ITEM,
   DEFAULT_PINS,
   MAX_PINS,
@@ -133,14 +134,31 @@ const GROUP_NAME_TO_DEFAULT_ID: Record<MenuGroupName, string> = {
   "Super Admin": "super-admin",
 };
 
+export const OPTIONAL_BUILTIN_MODULES: MenuItemDef[] = [
+  PROFIL_ITEM,
+  TEMA_ITEM,
+  ABOUT_ITEM,
+];
+
+export const ALL_BUILTIN_MODULES: MenuItemDef[] = [
+  ...SIDEBAR_MODULES,
+  ...OPTIONAL_BUILTIN_MODULES,
+];
+
 const BUILTIN_BY_ID = new Map<string, MenuItemDef>(
-  SIDEBAR_MODULES.map((m) => [m.id, m]),
+  ALL_BUILTIN_MODULES.map((m) => [m.id, m]),
 );
+
+export function findBuiltinModuleById(
+  id: string | null | undefined,
+): MenuItemDef | undefined {
+  if (!id) return undefined;
+  return BUILTIN_BY_ID.get(id.trim().toLowerCase());
+}
 
 const STATIC_EXTRA_MODULES: ResolvedSidebarItem[] = [
   DASHBOARD_ITEM,
-  PROFIL_ITEM,
-  TEMA_ITEM,
+  ...OPTIONAL_BUILTIN_MODULES,
 ].map((m) => {
   const iconKey = BUILTIN_MODULE_ICON_KEYS[m.id] || "layout-grid";
   return {
@@ -486,7 +504,7 @@ export function getMissingBuiltinModules(
   items: SidebarItemConfig[],
 ): MenuItemDef[] {
   const existing = new Set(items.map((i) => i.id.trim().toLowerCase()));
-  return SIDEBAR_MODULES.filter((m) => !existing.has(m.id));
+  return ALL_BUILTIN_MODULES.filter((m) => !existing.has(m.id));
 }
 
 export function pickDefaultSidebarGroupId(
@@ -510,17 +528,18 @@ export function findResolvedModuleByPath(
   const matchExact = (p: string) => p === clean;
   const matchPrefix = (p: string) => p !== "/" && clean.startsWith(`${p}/`);
 
-  const staticHit =
-    STATIC_EXTRA_MODULES.find((m) => matchExact(m.path)) ||
-    STATIC_EXTRA_MODULES.find((m) => matchPrefix(m.path));
-  if (staticHit) return staticHit;
-
-  // Prioritaskan modul di sidebar (exact match dulu, lalu prefix terpanjang)
-  const inSidebar =
+  // Prioritaskan modul di sidebar agar rename/ikon/grup hasil kustomisasi ikut tampil di Header
+  const inSidebarExact =
     allItems.find((m) => m.kind === "builtin" && matchExact(m.path)) ||
     allItems.find(
       (m) => !m.external && matchExact(m.path.split("?")[0].split("#")[0]),
-    ) ||
+    );
+  if (inSidebarExact) return inSidebarExact;
+
+  const staticExact = STATIC_EXTRA_MODULES.find((m) => matchExact(m.path));
+  if (staticExact) return staticExact;
+
+  const inSidebarPrefix =
     allItems
       .filter((m) => m.kind === "builtin" && matchPrefix(m.path))
       .sort((a, b) => b.path.length - a.path.length)[0] ||
@@ -529,7 +548,10 @@ export function findResolvedModuleByPath(
         (m) => !m.external && matchPrefix(m.path.split("?")[0].split("#")[0]),
       )
       .sort((a, b) => b.path.length - a.path.length)[0];
-  if (inSidebar) return inSidebar;
+  if (inSidebarPrefix) return inSidebarPrefix;
+
+  const staticPrefix = STATIC_EXTRA_MODULES.find((m) => matchPrefix(m.path));
+  if (staticPrefix) return staticPrefix;
 
   const fallback =
     SIDEBAR_MODULES.find((m) => matchExact(m.path)) ||

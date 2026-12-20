@@ -9,6 +9,8 @@ const loaders = {
     import("@/pages/ProfilPage").then((m) => ({ default: m.ProfilPage })),
   "/tema": () =>
     import("@/pages/TemaPage").then((m) => ({ default: m.TemaPage })),
+  "/about": () =>
+    import("@/pages/AboutPage").then((m) => ({ default: m.AboutPage })),
   "/anggota": () =>
     import("@/pages/AnggotaPage").then((m) => ({ default: m.AnggotaPage })),
   "/informasi": () =>
@@ -83,6 +85,7 @@ export const LazyPages = {
   DashboardPage: React.lazy(loaders["/"]),
   ProfilPage: React.lazy(loaders["/profil"]),
   TemaPage: React.lazy(loaders["/tema"]),
+  AboutPage: React.lazy(loaders["/about"]),
   AnggotaPage: React.lazy(loaders["/anggota"]),
   InformasiPage: React.lazy(loaders["/informasi"]),
   KalenderPage: React.lazy(loaders["/kalender"]),
@@ -171,6 +174,7 @@ export function preloadAllActiveRoutesIdle(): void {
     "/quiz",
     "/profil",
     "/tema",
+    "/about",
   ];
 
   const runNext = (idx: number) => {

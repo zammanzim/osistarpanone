@@ -13,12 +13,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { SIDEBAR_MODULES, type MenuItemDef } from "@/lib/menu";
+import { type MenuItemDef } from "@/lib/menu";
 import {
   SIDEBAR_ICON_LIST,
   getSidebarIcon,
 } from "@/lib/sidebar-icons";
 import {
+  findBuiltinModuleById,
   normalizeCustomPath,
   pickDefaultSidebarGroupId,
   type ResolvedSidebarGroup,
@@ -129,9 +130,7 @@ export function SidebarItemSheet({
 
   const selectedGroup = groups.find((g) => g.id === groupId) || groups[0];
   const PreviewIcon = getSidebarIcon(iconKey);
-  const builtinBase = isBuiltin
-    ? SIDEBAR_MODULES.find((m) => m.id === item?.id)
-    : null;
+  const builtinBase = isBuiltin ? findBuiltinModuleById(item?.id) : null;
 
   const isExternalPath = /^https?:\/\//i.test(pathVal);
 
