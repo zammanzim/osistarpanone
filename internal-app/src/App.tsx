@@ -82,6 +82,7 @@ const MODULE_ROUTE_PATH_MAP: Record<string, string> = {
   notulensi: "notulensi/:id?",
   changelog: "changelog/:versi?",
   "absensi-panitia": "absensi-panitia/:acaraId?",
+  dokumen: "drive/*",
 };
 
 const queryClient = new QueryClient({
@@ -244,6 +245,10 @@ export function App() {
                     })}
 
                     {/* Clean sub-routes eksplisit agar sub-path ngawur langsung jatuh ke 404 */}
+                    <Route
+                      path="dokumen"
+                      element={<Navigate to="/drive" replace />}
+                    />
                     <Route
                       path="dokumen/view/:id"
                       element={<LazyPages.DokumenAcaraViewPage />}

@@ -14,6 +14,7 @@ import {
   extOfPath,
   kindOfDokumen,
   type DokumenAcaraRow,
+  type DokumenFolderRow,
   type DokumenKind,
   type DokumenRow,
 } from "@/api/dokumen";
@@ -337,7 +338,11 @@ export function createEmptyAcaraForm(divisi = "Umum"): {
 export function createEmptyDokumenForm(
   divisi = "Umum",
   acaraId: number | null = null,
-  defaults?: Partial<{ tahun: number; divisi: string }>,
+  defaults?: Partial<{
+    tahun: number;
+    divisi: string;
+    folderId: number | null;
+  }>,
 ): {
   nama: string;
   kategori: string;
@@ -345,6 +350,7 @@ export function createEmptyDokumenForm(
   divisi: string;
   deskripsi: string;
   acaraId: number | null;
+  folderId: number | null;
 } {
   return {
     nama: "",
@@ -353,5 +359,167 @@ export function createEmptyDokumenForm(
     divisi: defaults?.divisi || divisi || "Umum",
     deskripsi: "",
     acaraId,
+    folderId: defaults?.folderId ?? null,
   };
+}
+
+export interface FolderStats {
+  /** Jumlah subfolder langsung (direct child folders). */
+  childFolders: number;
+  /** Total seluruh subfolder turunan (recursive). */
+  totalFolders: number;
+  /** Total seluruh file di folder ini beserta seluruh turunannya. */
+  totalDocs: number;
+  /** Total ukuran seluruh file di folder ini beserta seluruh turunannya. */
+  totalBytes: number;
+}
+
+/** Bangun rantai breadcrumb dari root hingga folderId aktif. */
+export function buildFolderBreadcrumbs(
+  folders: DokumenFolderRow[],
+  folderId: number | null,
+): DokumenFolderRow[] {
+  if (!folderId) return [];
+  const byId = new Map<number, DokumenFolderRow>();
+  for (const f of folders) byId.set(f.id, f);
+  const trail: DokumenFolderRow[] = [];
+  const seen = new Set<number>();
+  let cur: DokumenFolderRow | undefined = byId.get(folderId);
+  while (cur && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    trail.unshift(cur);
+    cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
+  }
+  return trail;
+}
+
+/** Label path lengkap folder (mis. "Lomba Futsal / Foto / Hari 1"). */
+export function getFolderPathLabel(
+  folders: DokumenFolderRow[],
+  folderId: number | null,
+): string {
+  const trail = buildFolderBreadcrumbs(folders, folderId);
+  return trail.map((f) => f.nama).join(" / ");
+}
+
+/** Cek apakah folderId berada di dalam subtree ancestorId (atau sama dengannya). */
+export function isFolderInSubtree(
+  folders: DokumenFolderRow[],
+  folderId: number,
+  ancestorId: number,
+): boolean {
+  if (folderId === ancestorId) return true;
+  const byId = new Map<number, DokumenFolderRow>();
+  for (const f of folders) byId.set(f.id, f);
+  const seen = new Set<number>();
+  let cur = byId.get(folderId);
+  while (cur && !seen.has(cur.id)) {
+    if (cur.id === ancestorId) return true;
+    seen.add(cur.id);
+    cur = cur.parent_id ? byId.get(cur.parent_id) : undefined;
+  }
+  return false;
+}
+
+/** Hitung statistik rekursif (subfolder, file, ukuran) setiap folder. */
+export function computeFolderStatsMap(
+  folders: DokumenFolderRow[],
+  docs: DokumenRow[],
+): Map<number, FolderStats> {
+  const childrenMap = new Map<number, number[]>();
+  const directDocsMap = new Map<number, { count: number; bytes: number }>();
+
+  for (const f of folders) {
+    if (f.parent_id) {
+      const arr = childrenMap.get(f.parent_id);
+      if (arr) arr.push(f.id);
+      else childrenMap.set(f.parent_id, [f.id]);
+    }
+  }
+  for (const d of docs) {
+    if (!d.folder_id) continue;
+    const prev = directDocsMap.get(d.folder_id) || { count: 0, bytes: 0 };
+    prev.count += 1;
+    prev.bytes += Number(d.ukuran_bytes || 0);
+    directDocsMap.set(d.folder_id, prev);
+  }
+
+  const cache = new Map<number, FolderStats>();
+  const visiting = new Set<number>();
+
+  const dfs = (id: number): FolderStats => {
+    const hit = cache.get(id);
+    if (hit) return hit;
+    if (visiting.has(id)) {
+      return { childFolders: 0, totalFolders: 0, totalDocs: 0, totalBytes: 0 };
+    }
+    visiting.add(id);
+    const kids = childrenMap.get(id) || [];
+    const direct = directDocsMap.get(id) || { count: 0, bytes: 0 };
+    let totalFolders = kids.length;
+    let totalDocs = direct.count;
+    let totalBytes = direct.bytes;
+    for (const kidId of kids) {
+      const sub = dfs(kidId);
+      totalFolders += sub.totalFolders;
+      totalDocs += sub.totalDocs;
+      totalBytes += sub.totalBytes;
+    }
+    visiting.delete(id);
+    const res: FolderStats = {
+      childFolders: kids.length,
+      totalFolders,
+      totalDocs,
+      totalBytes,
+    };
+    cache.set(id, res);
+    return res;
+  };
+
+  for (const f of folders) dfs(f.id);
+  return cache;
+}
+
+/** Buat opsi dropdown folder (urut hierarki) untuk satu acara atau Drive. */
+export function buildFolderDropdownOptions(
+  folders: DokumenFolderRow[],
+  acaraId: number | null,
+  excludeSubtreeId?: number | null,
+): Array<{ value: string; label: string }> {
+  const scoped = folders.filter((f) =>
+    acaraId ? Number(f.acara_id) === Number(acaraId) : !f.acara_id,
+  );
+  const childrenMap = new Map<number | null, DokumenFolderRow[]>();
+  for (const f of scoped) {
+    if (excludeSubtreeId && isFolderInSubtree(scoped, f.id, excludeSubtreeId)) {
+      continue;
+    }
+    const pKey =
+      f.parent_id && scoped.some((x) => x.id === f.parent_id)
+        ? f.parent_id
+        : null;
+    const arr = childrenMap.get(pKey);
+    if (arr) arr.push(f);
+    else childrenMap.set(pKey, [f]);
+  }
+  for (const arr of childrenMap.values()) {
+    arr.sort((a, b) => a.nama.localeCompare(b.nama, "id"));
+  }
+
+  const out: Array<{ value: string; label: string }> = [
+    { value: "", label: acaraId ? "Root Acara (tanpa folder)" : "Root Drive" },
+  ];
+  const visited = new Set<number>();
+  const walk = (parentId: number | null, depth: number) => {
+    const kids = childrenMap.get(parentId) || [];
+    for (const f of kids) {
+      if (visited.has(f.id)) continue;
+      visited.add(f.id);
+      const prefix = depth > 0 ? `${"— ".repeat(Math.min(depth, 5))}` : "";
+      out.push({ value: String(f.id), label: `${prefix}${f.nama}` });
+      walk(f.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
 }

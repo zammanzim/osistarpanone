@@ -324,9 +324,9 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
   },
   {
     id: "dokumen",
-    path: "/dokumen",
-    label: "Dokumen",
-    description: "Arsip dokumen digital OSIS (upload R2, cari, preview PDF/gambar).",
+    path: "/drive",
+    label: "Drive",
+    description: "OSIS Drive — simpan, susun folder bebas, dan kelola dokumen OSIS.",
     icon: FolderOpen,
     group: "Sekretaris",
     permission: "dokumen",

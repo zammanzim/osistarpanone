@@ -27,6 +27,12 @@
   contain: layout style;
 }
 
+@media (min-width: 1024px) {
+  .osis-cmd-wrap {
+    display: none;
+  }
+}
+
 .osis-cmd-dock {
   pointer-events: auto;
   position: relative;

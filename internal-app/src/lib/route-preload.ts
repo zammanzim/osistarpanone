@@ -51,7 +51,7 @@ const loaders = {
     import("@/pages/PosterPage").then((m) => ({ default: m.PosterPage })),
   "/notulensi": () =>
     import("@/pages/NotulensiPage").then((m) => ({ default: m.NotulensiPage })),
-  "/dokumen": () =>
+  "/drive": () =>
     import("@/pages/DokumenPage").then((m) => ({ default: m.DokumenPage })),
   "/dokumen/view": () =>
     import("@/pages/DokumenAcaraViewPage").then((m) => ({
@@ -101,7 +101,7 @@ export const LazyPages = {
   ProgramTahunanPage: React.lazy(loaders["/program-tahunan"]),
   PosterPage: React.lazy(loaders["/poster"]),
   NotulensiPage: React.lazy(loaders["/notulensi"]),
-  DokumenPage: React.lazy(loaders["/dokumen"]),
+  DokumenPage: React.lazy(loaders["/drive"]),
   DokumenAcaraViewPage: React.lazy(loaders["/dokumen/view"]),
   WawancaraPage: React.lazy(loaders["/wawancara"]),
   QuizPage: React.lazy(loaders["/quiz"]),
@@ -167,7 +167,7 @@ export function preloadAllActiveRoutesIdle(): void {
     "/absensi-panitia",
     "/absensi-qr",
     "/notulensi",
-    "/dokumen",
+    "/drive",
     "/dokumen/view",
     "/poster",
     "/wawancara",

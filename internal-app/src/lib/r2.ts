@@ -437,3 +437,61 @@ export async function hapusMediaR2(path: string | null | undefined): Promise<voi
     // Best-effort hapus thumb pendamping.
   }
 }
+
+async function r2CopyKey(sourceKey: string, destKey: string): Promise<void> {
+  const src = String(sourceKey).replace(/^\/+/, "");
+  const dst = String(destKey).replace(/^\/+/, "");
+  if (!src || !dst) throw new Error("Path salin R2 tidak valid.");
+  if (src === dst) throw new Error("Path tujuan harus berbeda dari sumber.");
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token || "";
+  if (!token) {
+    throw new Error("Sesi habis — login ulang dulu.");
+  }
+
+  const res = await fetch(APP_CONFIG.R2_PRESIGN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ op: "copy", sourcePath: src, path: dst }),
+  });
+
+  let body: { ok?: boolean; error?: string } | null = null;
+  try {
+    body = (await res.json()) as { ok?: boolean; error?: string };
+  } catch {
+    body = null;
+  }
+
+  if (!res.ok) {
+    const pesan = body?.error || `Salin R2 gagal (${res.status})`;
+    throw new Error(
+      res.status === 401 ? "Sesi habis — login ulang dulu." : pesan,
+    );
+  }
+}
+
+/**
+ * Salin objek server-side di R2 (0 bandwidth browser).
+ * Membutuhkan Worker osis-media-presign versi terbaru (op: "copy").
+ */
+export async function copyMediaR2(
+  sourcePath: string,
+  destPath: string,
+): Promise<string> {
+  const src = String(sourcePath).replace(/^\/+/, "");
+  const dst = String(destPath).replace(/^\/+/, "");
+  await r2CopyKey(src, dst);
+  try {
+    const srcThumb = pathThumb(src);
+    const dstThumb = pathThumb(dst);
+    if (srcThumb && dstThumb && srcThumb !== src && dstThumb !== dst) {
+      await r2CopyKey(srcThumb, dstThumb);
+    }
+  } catch {
+    // Best-effort salin thumb pendamping (abaikan bila tidak ada).
+  }
+  return dst;
+}

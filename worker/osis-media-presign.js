@@ -212,6 +212,54 @@ async function hapusObjectR2(env, key) {
   });
 }
 
+// Salin objek langsung di dalam R2 (server-side CopyObject via SigV4 header auth).
+// 0 bandwidth ke browser — cepat untuk file besar sekalipun.
+async function copyObjectR2(env, sourceKey, destKey) {
+  const ep = String(env.R2_ENDPOINT).replace(/\/$/, "");
+  const host = new URL(ep).host;
+  const bucket = env.R2_BUCKET;
+  const region = env.R2_REGION || "auto";
+  const canonicalUri = "/" + bucket + "/" + encodeKey(destKey);
+  const copySource = "/" + bucket + "/" + encodeKey(sourceKey);
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const dateStamp = amzDate.slice(0, 8);
+  const credentialScope = `${dateStamp}/${region}/s3/aws4_request`;
+  const payloadHash = await sha256Hex("");
+  const canonicalHeaders =
+    `host:${host}\n` +
+    `x-amz-content-sha256:${payloadHash}\n` +
+    `x-amz-copy-source:${copySource}\n` +
+    `x-amz-date:${amzDate}\n`;
+  const signedHeaders = "host;x-amz-content-sha256;x-amz-copy-source;x-amz-date";
+  const canonicalRequest = [
+    "PUT",
+    canonicalUri,
+    "",
+    canonicalHeaders,
+    signedHeaders,
+    payloadHash,
+  ].join("\n");
+  const hashedCanonical = await sha256Hex(canonicalRequest);
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    credentialScope,
+    hashedCanonical,
+  ].join("\n");
+  const keyBuf = await signingKey(env.R2_SECRET_KEY, dateStamp, region, "s3");
+  const sig = toHex(await hmacBytes(keyBuf, stringToSign));
+  return fetch(`${ep}${canonicalUri}`, {
+    method: "PUT",
+    headers: {
+      "x-amz-date": amzDate,
+      "x-amz-content-sha256": payloadHash,
+      "x-amz-copy-source": copySource,
+      "Authorization": `AWS4-HMAC-SHA256 Credential=${env.R2_ACCESS_KEY}/${credentialScope}, SignedHeaders=${signedHeaders}, Signature=${sig}`,
+    },
+  });
+}
+
 // Upload jawaban form publik (responden tanpa login) memakai path berpola
 // formulir/f-<idform>-<timestamp>.<ext> — SATU-SATUNYA presign publik (PUT saja).
 // Hapus di folder itu + semua folder lain wajib JWT + akun OSIS + punya hak.
@@ -1273,11 +1321,20 @@ export default {
       return jsonResponse({ error: "Body harus JSON." }, 400, env, req);
     }
 
-    const op = body.op === "delete" ? "delete" : "put";
+    const op = body.op === "delete" ? "delete" : body.op === "copy" ? "copy" : "put";
     const path = String(body.path || "").replace(/^\/+/, "");
+    const sourcePath = op === "copy" ? String(body.sourcePath || "").replace(/^\/+/, "") : "";
 
     if (!validasiPath(path)) {
       return jsonResponse({ error: "Path tidak diizinkan." }, 400, env, req);
+    }
+    if (op === "copy") {
+      if (!validasiPath(sourcePath)) {
+        return jsonResponse({ error: "Path sumber tidak diizinkan." }, 400, env, req);
+      }
+      if (sourcePath === path) {
+        return jsonResponse({ error: "Path tujuan harus berbeda dari sumber." }, 400, env, req);
+      }
     }
 
     // Aturan auth:
@@ -1300,8 +1357,9 @@ export default {
       if (!osisId) {
         return jsonResponse({ error: "Akun ini tidak punya hak upload." }, 403, env, req);
       }
-      const bolehPath = await cekHakPath(env, osisId, path, op);
-      if (!bolehPath) {
+      const bolehPath = await cekHakPath(env, osisId, path, op === "copy" ? "put" : op);
+      const bolehSrc = op === "copy" ? await cekHakPath(env, osisId, sourcePath, "copy") : true;
+      if (!bolehPath || !bolehSrc) {
         return jsonResponse({ error: "Kamu tidak punya hak kelola media untuk modul ini." }, 403, env, req);
       }
     }
@@ -1326,6 +1384,18 @@ export default {
         });
         const publicUrl = `${String(env.PUBLIC_BASE_URL).replace(/\/$/, "")}/${encodeKey(path)}`;
         return jsonResponse({ url: signed, method: "PUT", publicUrl, path, expiresIn: UMUR_PRESIGN_DETIK }, 200, env, req);
+      }
+
+      if (op === "copy") {
+        const res = await copyObjectR2(env, sourcePath, path);
+        if (res.status === 404) {
+          return jsonResponse({ error: "File sumber tidak ditemukan di R2." }, 404, env, req);
+        }
+        if (!res.ok) {
+          return jsonResponse({ error: `Salin R2 gagal (${res.status}).` }, 502, env, req);
+        }
+        const publicUrl = `${String(env.PUBLIC_BASE_URL).replace(/\/$/, "")}/${encodeKey(path)}`;
+        return jsonResponse({ ok: true, sourcePath, path, publicUrl }, 200, env, req);
       }
 
       if (op === "delete") {

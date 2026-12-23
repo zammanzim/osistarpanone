@@ -17,6 +17,7 @@ import {
   DOKUMEN_ACCEPT,
   MAX_DOKUMEN_BYTES,
   kindOfFile,
+  type DokumenFolderRow,
   type DokumenFormPayload,
   type DokumenRow,
 } from "@/api/dokumen";
@@ -30,6 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  buildFolderDropdownOptions,
   formatBytes,
   kindMeta,
   kategoriLabel,
@@ -42,6 +44,7 @@ export interface DokumenFormSheetProps {
   form: DokumenFormPayload;
   setForm: React.Dispatch<React.SetStateAction<DokumenFormPayload>>;
   acaraOptions: Array<{ value: string; label: string }>;
+  allFolders?: DokumenFolderRow[];
   kategoriOptions: string[];
   divisiOptions: string[];
   tahunOptions: number[];
@@ -64,6 +67,7 @@ export function DokumenFormSheet({
   form,
   setForm,
   acaraOptions,
+  allFolders = [],
   kategoriOptions,
   divisiOptions,
   tahunOptions,
@@ -101,6 +105,11 @@ export function DokumenFormSheet({
   const existingMeta = existingKind ? kindMeta(existingKind) : null;
   const ExistingIcon = existingMeta?.icon || FileText;
 
+  const folderOptions = React.useMemo(
+    () => buildFolderDropdownOptions(allFolders, form.acaraId),
+    [allFolders, form.acaraId],
+  );
+
   function openPicker() {
     fileInputRef.current?.click();
   }
@@ -112,7 +121,7 @@ export function DokumenFormSheet({
         if (!o) onClose();
       }}
       title={editingItem ? "Edit Dokumen" : "Unggah Dokumen"}
-      subtitle="File disimpan aman di Cloudflare R2, metadata tercatat di arsip OSIS."
+      subtitle="File disimpan aman di Cloudflare R2, metadata tercatat di OSIS Drive."
       icon={FolderOpen}
       iconTone="blue"
       badge={editingItem ? "Edit" : "Baru"}
@@ -377,13 +386,30 @@ export function DokumenFormSheet({
                     setForm((p) => ({
                       ...p,
                       acaraId: v ? Number(v) || null : null,
+                      folderId: null,
                     }))
                   }
                   options={acaraOptions}
                 />
                 <p className="text-[11px] font-semibold text-[var(--gray)]">
-                  Pilih acara agar dokumen masuk ke arsip acara tersebut.
+                  Pilih acara agar dokumen masuk ke folder acara, atau kosongkan
+                  untuk Drive.
                 </p>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="dokFolder">Folder</Label>
+                <OsisDropdown
+                  id="dokFolder"
+                  value={form.folderId ? String(form.folderId) : ""}
+                  onChange={(v) =>
+                    setForm((p) => ({
+                      ...p,
+                      folderId: v ? Number(v) || null : null,
+                    }))
+                  }
+                  options={folderOptions}
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -481,8 +507,8 @@ export function DokumenFormSheet({
               <p className="flex items-start gap-1.5 text-[11px] font-semibold leading-relaxed text-[var(--gray)]">
                 <AlignLeft className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  Nama, acara, kategori, tahun, dan divisi membantu pencarian arsip
-                  lewat pencarian &amp; filter di halaman Dokumen.
+                  Nama, acara, kategori, tahun, dan divisi membantu pencarian
+                  lewat pencarian &amp; filter di halaman Drive.
                 </span>
               </p>
             </div>

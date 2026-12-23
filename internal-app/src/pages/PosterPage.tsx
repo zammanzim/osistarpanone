@@ -450,9 +450,9 @@ export function PosterPage() {
                 <CalendarDays className="h-3.5 w-3.5" />
                 <span>Agenda</span>
               </OsisGoPill>
-              <OsisGoPill to="/dokumen">
+              <OsisGoPill to="/drive">
                 <FolderOpen className="h-3.5 w-3.5" />
-                <span>Dokumen</span>
+                <span>Drive</span>
               </OsisGoPill>
             </div>
           </div>

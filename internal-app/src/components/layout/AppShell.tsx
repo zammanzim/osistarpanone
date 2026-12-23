@@ -75,7 +75,8 @@ export function AppShell() {
     // tidak perlu replay animasi satu halaman penuh.
     const animPath = location.pathname
       .replace(/^(\/quiz\/edit\/\d+)\/(?:soal|jawaban|pengaturan)$/, "$1")
-      .replace(/^\/wawancara\/(?:calon|hasil|pertanyaan)$/, "/wawancara");
+      .replace(/^\/wawancara\/(?:calon|hasil|pertanyaan)$/, "/wawancara")
+      .replace(/^\/(?:drive|dokumen)(?:\/.*)?$/, "/drive");
     const pathChanged = lastPathRef.current !== animPath;
     lastPathRef.current = animPath;
     if (!pathChanged) return;
