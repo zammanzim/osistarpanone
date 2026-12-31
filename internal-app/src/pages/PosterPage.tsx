@@ -438,8 +438,8 @@ export function PosterPage() {
         icon={Newspaper}
         iconTone="yellow"
         kicker="PROKER & MEDIA"
-        title="Galeri Poster OSIS"
-        subtitle="Poster peringatan, publikasi acara, dan arsip visual internal OSIS."
+        title="GALERI POSTER OSIS"
+        subtitle="Kumpulan poster informasi, pengumuman kegiatan, serta poster yang menjadi arsip dan sumber informasi bagi seluruh pengurus OSIS."
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">

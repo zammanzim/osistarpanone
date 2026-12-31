@@ -48,12 +48,18 @@ const LazyHasilWawancaraPublikPage = React.lazy(() =>
     default: m.HasilWawancaraPublikPage,
   })),
 );
+const LazyPemilihanPublikPage = React.lazy(() =>
+  import("@/pages/PemilihanPublikPage").then((m) => ({
+    default: m.PemilihanPublikPage,
+  })),
+);
 const LazyNotFoundPage = React.lazy(() =>
   import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
 
 const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   anggota: <LazyPages.AnggotaPage />,
+  rapor: <LazyPages.RaporPage />,
   informasi: <LazyPages.InformasiPage />,
   kalender: <LazyPages.KalenderPage />,
   agenda: <LazyPages.AgendaPage />,
@@ -66,11 +72,13 @@ const LIVE_PAGE_MAP: Record<string, React.ReactNode> = {
   "absensi-qr": <LazyPages.AbsensiQrPage />,
   notulensi: <LazyPages.NotulensiPage />,
   dokumen: <LazyPages.DokumenPage />,
+  inventaris: <LazyPages.InventarisPage />,
   "program-bulanan": <LazyPages.ProgramBulananPage />,
   "program-tahunan": <LazyPages.ProgramTahunanPage />,
   poster: <LazyPages.PosterPage />,
   wawancara: <LazyPages.WawancaraPage />,
   tes: <LazyPages.QuizPage />,
+  pemilihan: <LazyPages.PemilihanPage />,
   users: <LazyPages.SuperAdminUsersPage />,
   logs: <LazyPages.SuperAdminLogsPage />,
   notifikasi: <LazyPages.SuperAdminNotifikasiPage />,
@@ -198,6 +206,22 @@ export function App() {
                     element={
                       <React.Suspense fallback={<ShellBootSkeleton />}>
                         <LazyHasilWawancaraPublikPage />
+                      </React.Suspense>
+                    }
+                  />
+                  <Route
+                    path="/pilih/:kode"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyPemilihanPublikPage />
+                      </React.Suspense>
+                    }
+                  />
+                  <Route
+                    path="/pilih/:kode/hasil"
+                    element={
+                      <React.Suspense fallback={<ShellBootSkeleton />}>
+                        <LazyPemilihanPublikPage />
                       </React.Suspense>
                     }
                   />
@@ -336,6 +360,14 @@ export function App() {
                     <Route
                       path="quiz/edit/:id/:tab?"
                       element={<LazyPages.QuizPage />}
+                    />
+                    <Route
+                      path="pemilihan/edit/:id/:tab?"
+                      element={<LazyPages.PemilihanPage />}
+                    />
+                    <Route
+                      path="pemilihan/monitor/:id/:tab?"
+                      element={<LazyPages.PemilihanPage />}
                     />
                     <Route
                       path="notifikasi/status"

@@ -173,12 +173,76 @@
 .osis-side-group-body {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.2s cubic-bezier(0.34, 1.08, 0.64, 1);
+  visibility: visible;
+  transition:
+    grid-template-rows 0.2s cubic-bezier(0.34, 1.08, 0.64, 1),
+    visibility 0s linear 0s;
 }
 .osis-side-group-body.is-closed {
   grid-template-rows: 0fr;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.2s cubic-bezier(0.34, 1.08, 0.64, 1),
+    visibility 0s linear 0.2s;
 }
 .osis-side-group-inner {
   overflow: hidden;
   min-height: 0;
+}
+
+.osis-side-nav {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.osis-side-nav::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Desktop Sidebar Drag-Resize (0 React re-render per frame) */
+html[data-osis-sidebar-resizing="1"],
+html[data-osis-sidebar-resizing="1"] body {
+  cursor: col-resize !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+html[data-osis-sidebar-resizing="1"] .osis-app-shell-main,
+html[data-osis-sidebar-resizing="1"] [data-osis-sidebar="1"] nav {
+  pointer-events: none !important;
+}
+html[data-osis-sidebar-resizing="1"] [data-osis-sidebar="1"] {
+  transition: none !important;
+  will-change: width;
+}
+html[data-osis-sidebar-resizing="1"] [data-osis-sidebar="1"][data-snapping="1"] {
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+.osis-side-resize-pill {
+  width: 4px;
+  height: 48px;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--bd) 25%, transparent);
+  opacity: 0;
+  transition: height 0.14s ease, background-color 0.14s ease, opacity 0.14s ease, border-color 0.14s ease;
+}
+.osis-side-resize-handle:hover .osis-side-resize-pill,
+.osis-side-resize-handle:focus-visible .osis-side-resize-pill {
+  opacity: 1;
+  border-color: var(--bd);
+  background: var(--yellow);
+}
+.osis-side-resize-handle[data-resizing="1"] .osis-side-resize-pill {
+  height: 80px;
+  opacity: 1;
+  border-color: var(--bd);
+  background: var(--yellow);
+  box-shadow: 1.5px 1.5px 0 var(--sh);
+  transition: none;
+}
+.osis-side-resize-handle[data-resizing="1"][data-zone="collapse"] .osis-side-resize-pill {
+  height: 96px;
+  background: var(--red);
 }

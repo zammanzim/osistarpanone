@@ -17,6 +17,8 @@ export default defineConfig({
       includeAssets: [
         "favicon-32.png",
         "logo.png",
+        "logo-osis.svg",
+        "logo-sekolah.svg",
         "icons/icon-192.png",
         "icons/icon-512.png",
         "icons/icon-512-maskable.png",

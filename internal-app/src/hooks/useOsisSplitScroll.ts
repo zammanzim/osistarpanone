@@ -184,15 +184,13 @@ export function useOsisSplitScroll(routeKey: string) {
         0,
         Math.ceil(docEl.scrollHeight - window.innerHeight),
       );
-      const nav = document.querySelector("header[data-osis-header]");
-      const navH = nav ? nav.getBoundingClientRect().height : 76.4;
-      // Dock pas di bawah border header (pakai batas atas pane aktual yang sudah termasuk margin negatif)
+      // Header transparan Soft Fade: mentokkan section sampai ujung atas layar (top: 0)
       const paneTop = Math.min(
         cols.getBoundingClientRect().top,
         pane.getBoundingClientRect().top,
       );
       const paneDocTop = winY + paneTop;
-      const dockY = Math.max(0, Math.min(Math.ceil(paneDocTop - navH), maxWinY));
+      const dockY = Math.max(0, Math.min(Math.ceil(paneDocTop), maxWinY));
       const effWinY = rafId ? targetWinY : winY;
       const paneBisaScroll = pane.scrollHeight > pane.clientHeight + 1;
 

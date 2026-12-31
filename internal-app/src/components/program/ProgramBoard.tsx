@@ -58,8 +58,8 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
   const defaultSort: SortKey = isBulanan ? "tgl_desc" : "tgl_asc";
   const judulHalaman = isBulanan ? "Program Bulanan" : "Program Tahunan";
   const deskripsiHalaman = isBulanan
-    ? "Kegiatan operasional OSIS bulan per bulan lengkap dengan pantauan progres per sekbid."
-    : "Rencana besar program kerja OSIS selama satu tahun periode kepengurusan.";
+    ? "Rangkaian kegiatan OSIS yang disusun setiap bulan, dilengkapi dengan pantauan perkembangan program kerja dari masing-masing sekbid."
+    : "Rangkaian rencana dan kegiatan utama OSIS yang akan dilaksanakan selama satu periode kepengurusan.";
 
   // RBAC: global jika super atau punya hak "program"; selain itu hanya sekbid sendiri
   const bisaGlobal = isSuper || bisa("program");
@@ -531,7 +531,7 @@ export function ProgramBoard({ tipe }: ProgramBoardProps) {
         icon={isBulanan ? CalendarRange : Calendar}
         iconTone="yellow"
         kicker="PROKER & MEDIA"
-        title={judulHalaman}
+        title={isBulanan ? "PROGRAM BULANAN" : "PROGRAM TAHUNAN"}
         subtitle={deskripsiHalaman}
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

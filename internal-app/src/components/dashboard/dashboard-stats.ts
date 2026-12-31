@@ -61,6 +61,7 @@ export interface AgendaPribadiStats {
   targetHari30: number;
   rajinPct: number;
   rataPerHari: number;
+  counts30: Record<string, number>;
 }
 
 export interface AgendaGlobalStats {
@@ -72,6 +73,7 @@ export interface AgendaGlobalStats {
   rataPerHari: number;
   nSekbid: number;
   nOrang: number;
+  counts30: Record<string, number>;
 }
 
 export interface AbsensiPribadiStats {
@@ -413,7 +415,17 @@ export function computeDashboardStats(params: {
       .filter(Boolean),
   ).size;
 
+  const ag30SayaCounts: Record<string, number> = {};
+  for (const r of ag30SayaRows) {
+    const ymd = String(r.tanggal || r.created_at || "").slice(0, 10);
+    if (ymd) ag30SayaCounts[ymd] = (ag30SayaCounts[ymd] || 0) + 1;
+  }
+
   const ag30GlobalDates = data?.agendaGlobal30Dates || [];
+  const ag30GlobalCounts: Record<string, number> = {};
+  for (const ymd of ag30GlobalDates) {
+    if (ymd) ag30GlobalCounts[ymd] = (ag30GlobalCounts[ymd] || 0) + 1;
+  }
   const hariAktif30Global = new Set(ag30GlobalDates).size;
   const targetHari30Saya = Math.max(hariAktif30Global, 20);
   const agendaRajinSayaPct = Math.min(
@@ -582,6 +594,7 @@ export function computeDashboardStats(params: {
         targetHari30: targetHari30Saya,
         rajinPct: agendaRajinSayaPct,
         rataPerHari: agendaRataSaya,
+        counts30: ag30SayaCounts,
       },
       global: {
         total: agendaGlobalTotal,
@@ -592,6 +605,7 @@ export function computeDashboardStats(params: {
         rataPerHari: agendaRataGlobal,
         nSekbid: agendaGlobalSekbid,
         nOrang: agendaGlobalOrang,
+        counts30: ag30GlobalCounts,
       },
     },
     absensi: {

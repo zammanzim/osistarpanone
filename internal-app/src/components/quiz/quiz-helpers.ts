@@ -14,6 +14,10 @@ import {
   type QuizSummary,
   type QuizTipeSoal,
 } from "@/api/quiz";
+import {
+  OSIS_PRINT_HEADER_CSS,
+  renderOsisPrintHeaderHtml,
+} from "@/components/osis/OsisPrintHeader";
 
 export interface QuizTipeMeta {
   id: QuizTipeSoal;
@@ -1301,11 +1305,12 @@ export function printQuizRekapPdf(
       th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}
       th{background:#f3f3f3;font-size:11px;text-transform:uppercase}
       small{color:#555}
+      ${OSIS_PRINT_HEADER_CSS}
     </style></head><body>
-    <div class="kop">
-      <h1>REKAP HASIL QUIZ — ${escHtml(tes.judul)}</h1>
-      <p>OSIS SMK Taruna Harapan 1 Cipatat · Dicetak ${escHtml(fmtWaktu(new Date().toISOString()))}</p>
-    </div>
+    ${renderOsisPrintHeaderHtml({
+      title: "REKAP HASIL QUIZ",
+      lines: [tes.judul],
+    })}
     <div class="kpi">
       <div><small>Total Peserta</small><b>${stats.total}</b></div>
       <div><small>Rata-rata</small><b>${fmtAngka(stats.rataSkor)} (${stats.rataPct}%)</b></div>
@@ -1316,7 +1321,9 @@ export function printQuizRekapPdf(
     <table>
       <thead><tr><th>#</th><th>Peserta</th><th>Sumber</th><th>Skor</th><th>KKM</th><th>Durasi</th><th>Tab</th><th>Selesai</th></tr></thead>
       <tbody>${rowsHtml || '<tr><td colspan="8">Belum ada peserta.</td></tr>'}</tbody>
-    </table></body></html>`;
+    </table>
+    <p style="font-size:11px;color:#555;margin-top:12px">Dicetak ${escHtml(fmtWaktu(new Date().toISOString()))} dari Portal Internal OSIS Tarpan One.</p>
+    </body></html>`;
 
   printHtmlDocument(html);
 }
@@ -1362,8 +1369,12 @@ export function printQuizDetailPdf(
       .qa{white-space:pre-wrap}
       .qk{color:#166534;font-weight:bold;margin-top:2px}
       .qb{color:#555;font-style:italic;margin-top:2px}
+      ${OSIS_PRINT_HEADER_CSS}
     </style></head><body>
-    <div class="kop"><h1>HASIL QUIZ — ${escHtml(tes.judul)}</h1><p>OSIS SMK Taruna Harapan 1 Cipatat</p></div>
+    ${renderOsisPrintHeaderHtml({
+      title: "HASIL QUIZ",
+      lines: [tes.judul],
+    })}
     <div class="meta">
       <b>Peserta:</b> ${escHtml(peserta.nama)} ${peserta.kelas || peserta.jabatan ? `(${escHtml(peserta.kelas || peserta.jabatan)})` : ""}<br>
       <b>Waktu Selesai:</b> ${escHtml(fmtWaktu(hasil.selesai_at))} · <b>Durasi:</b> ${escHtml(fmtDurasiPanjang(hitungDurasiDetik(hasil.mulai_at, hasil.selesai_at)))}<br>

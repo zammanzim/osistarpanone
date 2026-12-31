@@ -46,6 +46,7 @@ import {
 } from "@/api/dokumen";
 import { fetchSekbidList } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
+import { useViewModePref } from "@/contexts/PreferencesContext";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { useDokumenFileActions } from "@/hooks/useDokumenFileActions";
 import { aktivitasCatat } from "@/lib/aktivitas";
@@ -150,22 +151,13 @@ export function DokumenDriveExplorer({
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // UI state
-  const [viewMode, setViewModeState] = React.useState<DriveViewMode>(() => {
-    try {
-      return localStorage.getItem(VIEW_MODE_KEY) === "grid" ? "grid" : "list";
-    } catch {
-      return "list";
-    }
-  });
-  const setViewMode = React.useCallback((next: DriveViewMode) => {
-    setViewModeState(next);
-    try {
-      localStorage.setItem(VIEW_MODE_KEY, next);
-    } catch {
-      // ignore
-    }
-  }, []);
+  // UI state (sinkron ke DB extra.driveView)
+  const [viewMode, setViewMode] = useViewModePref<DriveViewMode>(
+    "driveView",
+    ["list", "grid"],
+    "list",
+    VIEW_MODE_KEY,
+  );
 
   const [searchQuery, setSearchQuery] = React.useState("");
   const [filters, setFilters] = React.useState<DriveFilterState>({

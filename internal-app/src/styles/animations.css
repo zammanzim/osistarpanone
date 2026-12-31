@@ -17,6 +17,59 @@
   animation: osisViewIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
+/* Dashboard greeting: hilang di tempat (tanpa geser vertikal) + quotes fade-in per huruf dari kiri. */
+@keyframes dashGreetVanish {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dashGreetAppear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dashCharFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dash-greet-out,
+.dash-quote-out {
+  animation: dashGreetVanish 0.13s ease-out forwards;
+  will-change: opacity;
+}
+
+.dash-greet-in {
+  animation: dashGreetAppear 0.26s ease-out 0.06s both;
+  will-change: opacity;
+}
+
+.dash-quote-char {
+  display: inline;
+  animation: dashCharFadeIn 0.22s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-greet-out,
+  .dash-greet-in,
+  .dash-quote-out,
+  .dash-quote-char {
+    animation: none;
+  }
+}
+
 @keyframes driveItemFadeIn {
   from {
     opacity: 0;

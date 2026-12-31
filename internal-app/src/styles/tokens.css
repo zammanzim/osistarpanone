@@ -17,7 +17,9 @@
   --green: #1a7f37;
   --green-bg: #e7f8ec;
   --surface: #ffffff;
-  --gray: #6f6668;
+  --card-bg: rgba(255, 255, 255, 0.92);
+  --card-bg-hover: rgba(255, 255, 255, 0.97);
+  --gray: #595153;
   --line: #e8e0da;
 
   /* Semantic soft tint tokens (Light) */
@@ -73,7 +75,7 @@ html[data-theme="dark"],
   --red-dark: #ff6e7c;
   --red-deep: #b81526;
   --ink: #f4efe9;
-  --bd: #4a444d;
+  --bd: #2e2a32;
   --sh: #050406;
   --inv-bg: #0b0a0c;
   --inv-fg: #f4efe9;
@@ -84,8 +86,10 @@ html[data-theme="dark"],
   --green: #38d97c;
   --green-bg: #122d1f;
   --surface: #1b191d;
-  --gray: #a59d99;
-  --line: #302c33;
+  --card-bg: rgba(24, 21, 28, 0.86);
+  --card-bg-hover: rgba(32, 28, 39, 0.94);
+  --gray: #b3aba6;
+  --line: #252128;
 
   /* Semantic soft tint tokens (Dark — Warm Charcoal Neo-Brutalism) */
   --tone-red-bg: #34161e;

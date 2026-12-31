@@ -11,6 +11,10 @@ import type {
   WawancaraTemplates,
   WawancaraTurunan,
 } from "@/api/wawancara";
+import {
+  OSIS_PRINT_HEADER_CSS,
+  renderOsisPrintHeaderHtml,
+} from "@/components/osis/OsisPrintHeader";
 
 export const SESI_STATUS_META: Record<
   WawancaraSesiStatus,
@@ -344,13 +348,14 @@ export function exportWawancaraSessionPdf(params: {
       .nomor{font-weight:bold;margin-top:12px}.q{margin:2px 0 8px}.t{font-weight:bold}
       .j{white-space:pre-line;margin-top:2px}.j i{color:#555}
       .anak{margin-left:18px;border-left:3px solid #999;padding-left:10px}
-      .kop{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px}
-      .kop p{margin:2px 0;font-size:12px}
+      ${OSIS_PRINT_HEADER_CSS}
     </style></head><body>
-    <div class="kop">
-      <h1>HASIL WAWANCARA CALON OSIS</h1>
-      <p>OSIS SMK Taruna Harapan 1 Cipatat · osistarpanone.my.id</p>
-    </div>
+    ${renderOsisPrintHeaderHtml({
+      title: "HASIL WAWANCARA CALON OSIS",
+      lines: [
+        calon.nama ? `Calon Pengurus — ${calon.nama}` : "Seleksi Pengurus OSIS",
+      ],
+    })}
     <div class="meta">
       <b>Nama</b>: ${escapeHtml(calon.nama || "-")}<br>
       <b>Kelas</b>: ${escapeHtml(calon.kelas || "-")}

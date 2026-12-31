@@ -655,8 +655,8 @@ export function NotulensiPage() {
             icon={ClipboardList}
             iconTone="yellow"
             kicker="SEKRETARIS OSIS"
-            title="Notulensi Rapat"
-            subtitle="Rangkuman rapat, keputusan, tindak lanjut, dan lampiran dokumentasi — siap dibagikan ke grup atau cetak PDF."
+            title="NOTULENSI RAPAT"
+            subtitle="Catatan hasil rapat yang memuat pembahasan, keputusan, dan hal-hal yang perlu dilakukan selanjutnya, lengkap dengan dokumentasi yang dapat dibagikan kepada seluruh anggota kepengurusan."
           />
 
           {/* Workspace 70/30 Desktop + Sticky Mobile Tabs */}

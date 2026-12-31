@@ -21,6 +21,7 @@ import {
   type KalenderRow,
 } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
+import { useViewModePref } from "@/contexts/PreferencesContext";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { NotFoundPage } from "./NotFoundPage";
@@ -81,7 +82,11 @@ export function KalenderPage() {
   const [tahunAktif, setTahunAktif] = React.useState(initialDate.getFullYear());
   const [bulanAktif, setBulanAktif] = React.useState(initialDate.getMonth());
   const [tglPilih, setTglPilih] = React.useState(toYmd(initialDate));
-  const [viewMode, setViewMode] = React.useState<"month" | "list">("month");
+  const [viewMode, setViewMode] = useViewModePref<"month" | "list">(
+    "kalenderView",
+    ["month", "list"],
+    "month",
+  );
   const [sumberFilter, setSumberFilter] = React.useState<string>("");
   const [kategoriFilter, setKategoriFilter] = React.useState<string>("");
   const [q, setQ] = React.useState("");
@@ -728,8 +733,8 @@ export function KalenderPage() {
         icon={CalendarIcon}
         iconTone="yellow"
         kicker="JADWAL & PENGINGAT"
-        title="Kalender Internal OSIS"
-        subtitle="Gabungan jadwal & pengingat internal, program kerja bulanan/tahunan, dan dokumentasi agenda sekbid."
+        title="KALENDER INTERNAL OSIS"
+        subtitle="Kumpulan jadwal dan pengingat internal program kerja bulanan maupun tahunan serta dokumentasi kegiatan setiap sekbid."
       />
 
       <OsisFab

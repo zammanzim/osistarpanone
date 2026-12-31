@@ -1,7 +1,7 @@
+import * as React from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowUpRight,
-  Clock,
   Pencil,
   Pin,
   Plus,
@@ -9,11 +9,9 @@ import {
 } from "lucide-react";
 import { MAX_PINS } from "@/lib/menu";
 import type { ResolvedSidebarItem } from "@/lib/sidebar-config";
-import { getFoto } from "@/lib/r2";
 import { preloadRoute } from "@/lib/route-preload";
-import { cn, initialsName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { OsisUser } from "@/types/auth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   getGreetingFlagCode,
@@ -195,10 +193,180 @@ export function DashboardHubSection({
   bisa,
   onOpenFavSheet,
 }: DashboardHubSectionProps) {
+  const [swapPhase, setSwapPhase] = React.useState<"idle" | "out" | "in">(
+    "idle",
+  );
+  const [swapTick, setSwapTick] = React.useState(0);
+  const swapTimerRef = React.useRef<number | null>(null);
+  const swapPhaseRef = React.useRef<"idle" | "out" | "in">("idle");
+  const nameRef = React.useRef<HTMLSpanElement>(null);
+  const nameFlipRef = React.useRef<{ left: number; top: number } | null>(null);
+  const nameFlipAnimRef = React.useRef<Animation | null>(null);
+  const quoteRef = React.useRef<HTMLParagraphElement>(null);
+  const quoteFlipTopRef = React.useRef<number | null>(null);
+  const quoteFlipAnimRef = React.useRef<Animation | null>(null);
+  const timeRef = React.useRef<HTMLDivElement>(null);
+  const timeFlipTopRef = React.useRef<number | null>(null);
+  const timeFlipAnimRef = React.useRef<Animation | null>(null);
+  swapPhaseRef.current = swapPhase;
+
+  const clearSwapTimer = React.useCallback(() => {
+    if (swapTimerRef.current !== null) {
+      window.clearTimeout(swapTimerRef.current);
+      swapTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      clearSwapTimer();
+      nameFlipAnimRef.current?.cancel();
+      quoteFlipAnimRef.current?.cancel();
+      timeFlipAnimRef.current?.cancel();
+    };
+  }, [clearSwapTimer]);
+
+  const captureFlipRects = React.useCallback(() => {
+    if (nameRef.current) {
+      const r = nameRef.current.getBoundingClientRect();
+      nameFlipRef.current = { left: r.left, top: r.top };
+    } else {
+      nameFlipRef.current = null;
+    }
+    if (quoteRef.current) {
+      quoteFlipTopRef.current = quoteRef.current.getBoundingClientRect().top;
+    } else {
+      quoteFlipTopRef.current = null;
+    }
+    if (timeRef.current) {
+      timeFlipTopRef.current = timeRef.current.getBoundingClientRect().top;
+    } else {
+      timeFlipTopRef.current = null;
+    }
+  }, []);
+
+  // FLIP 2D untuk ", Nizam." dan baris quote agar meluncur mulus saat ganti lebar maupun turun baris.
+  React.useLayoutEffect(() => {
+    const prevName = nameFlipRef.current;
+    nameFlipRef.current = null;
+    const nameEl = nameRef.current;
+    if (prevName && nameEl && typeof nameEl.animate === "function") {
+      nameFlipAnimRef.current?.cancel();
+      const next = nameEl.getBoundingClientRect();
+      const dx = prevName.left - next.left;
+      const dy = prevName.top - next.top;
+      if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) {
+        nameFlipAnimRef.current = nameEl.animate(
+          [
+            {
+              transform: `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`,
+            },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: Math.abs(dy) > 8 ? 380 : 340,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        );
+      }
+    }
+
+    const prevQuoteTop = quoteFlipTopRef.current;
+    quoteFlipTopRef.current = null;
+    const quoteEl = quoteRef.current;
+    if (prevQuoteTop !== null && quoteEl && typeof quoteEl.animate === "function") {
+      quoteFlipAnimRef.current?.cancel();
+      const nextTop = quoteEl.getBoundingClientRect().top;
+      const dy = prevQuoteTop - nextTop;
+      if (Math.abs(dy) >= 0.5) {
+        quoteFlipAnimRef.current = quoteEl.animate(
+          [
+            { transform: `translate3d(0, ${dy.toFixed(2)}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: 380,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        );
+      }
+    }
+
+    const prevTimeTop = timeFlipTopRef.current;
+    timeFlipTopRef.current = null;
+    const timeEl = timeRef.current;
+    if (prevTimeTop !== null && timeEl && typeof timeEl.animate === "function") {
+      timeFlipAnimRef.current?.cancel();
+      const nextTop = timeEl.getBoundingClientRect().top;
+      const dy = prevTimeTop - nextTop;
+      if (Math.abs(dy) >= 0.5) {
+        timeFlipAnimRef.current = timeEl.animate(
+          [
+            { transform: `translate3d(0, ${dy.toFixed(2)}px, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          {
+            duration: 380,
+            easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          },
+        );
+      }
+    }
+  }, [sapaan.text, swapTick]);
+
+  const quoteWords = React.useMemo(() => {
+    const parts = santaiQuote.split(/(\s+)/);
+    const totalChars = Array.from(santaiQuote).length || 1;
+    const stepMs = Math.min(26, Math.max(8, 560 / totalChars));
+    let charIdx = 0;
+    return parts.map((part, pIdx) => {
+      const isSpace = /^\s+$/.test(part);
+      const chars = Array.from(part).map((ch, cIdx) => {
+        const delayMs = Math.round(charIdx * stepMs);
+        charIdx += 1;
+        return { ch, delayMs, key: `${pIdx}-${cIdx}` };
+      });
+      return { part, isSpace, chars, key: `p-${pIdx}` };
+    });
+  }, [santaiQuote]);
+
+  const handleCycle = React.useCallback(() => {
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      onCycleGreeting();
+      return;
+    }
+
+    clearSwapTimer();
+
+    const finishSwap = () => {
+      captureFlipRects();
+      onCycleGreeting();
+      setSwapTick((t) => t + 1);
+      setSwapPhase("in");
+      swapTimerRef.current = window.setTimeout(() => {
+        swapTimerRef.current = null;
+        setSwapPhase("idle");
+      }, 900);
+    };
+
+    // Kalau user klik lagi saat masih menghilang, langsung swap biar responsif.
+    if (swapPhaseRef.current === "out") {
+      finishSwap();
+      return;
+    }
+
+    setSwapPhase("out");
+    swapTimerRef.current = window.setTimeout(finishSwap, 130);
+  }, [captureFlipRects, clearSwapTimer, onCycleGreeting]);
+
   return (
-    <section className="w-full min-w-0 overflow-x-clip space-y-6 sm:space-y-8">
-      {/* Hero Giant Crest: Perisai raksasa samar + Emblem tajam di atas greeting */}
-      <div className="relative mx-auto flex min-h-[clamp(370px,54svh,490px)] sm:min-h-[clamp(420px,56svh,540px)] w-full max-w-[820px] min-w-0 flex-col items-center justify-center py-7 sm:py-11 text-center">
+    <section className="w-full min-w-0 space-y-6 sm:space-y-8">
+      {/* Hero Giant Crest: Anchor dari atas lebih lega supaya logo & elemen lain diam saat teks berubah panjang */}
+      <div className="relative mx-auto flex min-h-[420px] sm:min-h-[clamp(480px,58svh,560px)] w-full max-w-[820px] min-w-0 flex-col items-center justify-start overflow-x-clip pt-14 pb-8 sm:pt-20 sm:pb-10 lg:pt-24 text-center">
         {/* Layer belakang: Aura + Giant Crest Watermark */}
         <div
           aria-hidden="true"
@@ -239,109 +407,170 @@ export function DashboardHubSection({
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-2 text-[11px] sm:text-[11.5px] font-black uppercase tracking-[0.12em] text-[var(--red)]">
+            <span
+              aria-hidden="true"
+              className="h-[2px] w-4 sm:w-5 shrink-0 bg-current opacity-75"
+            />
             <Link
               to="/profil"
               onMouseEnter={() => preloadRoute("/profil")}
-              className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] py-1 pl-1.5 pr-3 text-[11.5px] font-extrabold text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] nb-interactive-sm"
+              className="truncate max-w-[200px] sm:max-w-[260px] hover:underline decoration-2 underline-offset-4"
             >
-              <Avatar className="h-5 w-5 shrink-0 border-[1.5px] border-[var(--bd)]">
-                {user?.foto && (
-                  <AvatarImage src={getFoto(user.foto)} alt={user.nama} />
-                )}
-                <AvatarFallback className="text-[9px] font-black">
-                  {initialsName(user?.nama)}
-                </AvatarFallback>
-              </Avatar>
-              <span className="truncate max-w-[160px]">
-                {user?.jabatan || "Pengurus OSIS"}
-              </span>
+              {user?.jabatan || "Pengurus OSIS"}
             </Link>
-
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-1 text-[11.5px] font-extrabold text-[var(--ink)] shadow-[2px_2px_0_var(--sh)]">
-              <Clock
-                className="h-3.5 w-3.5 text-[var(--red)]"
-                strokeWidth={2.5}
-              />
-              <span className="tabular font-black">{jakartaTime} WIB</span>
-              <span className="text-[var(--gray)]">· {jakartaDateShort}</span>
-            </span>
-
             {angkatanNama && (
-              <span className="inline-flex items-center rounded-full border-2 border-[var(--bd)] bg-[var(--yellow)] px-2.5 py-1 text-[11px] font-black text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]">
-                {angkatanNama}
-              </span>
+              <>
+                <span aria-hidden="true" className="text-[var(--gray)]">
+                  ·
+                </span>
+                <span className="text-[var(--ink)]/80">{angkatanNama}</span>
+              </>
             )}
+            <span
+              aria-hidden="true"
+              className="h-[2px] w-4 sm:w-5 shrink-0 bg-current opacity-75"
+            />
           </div>
 
-          <h1 className="mt-6 sm:mt-7 text-[clamp(2.4rem,9.2vw,3.5rem)] font-black leading-[1.04] tracking-[-0.03em] text-[var(--ink)] break-words [overflow-wrap:anywhere]">
-            <span
-              role="button"
-              tabIndex={0}
-              onClick={onCycleGreeting}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onCycleGreeting();
-                }
-              }}
-              title={`Bahasa ${sapaan.lang} · klik buat ganti`}
-              aria-label={`${sapaan.text} (Bahasa ${sapaan.lang}), klik untuk ganti sapaan`}
-              className="group relative inline-block cursor-pointer select-none"
-            >
-              <bdi>{sapaan.text}</bdi>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={handleCycle}
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                handleCycle();
+              }
+            }}
+            title={`Bahasa ${sapaan.lang} · klik untuk ganti sapaan & quotes`}
+            aria-label={`${sapaan.text}, ${namaDepan}. Klik untuk ganti sapaan dan quotes`}
+            className="group mt-5 sm:mt-7 flex w-fit max-w-full min-w-0 cursor-pointer select-none flex-col items-center rounded-[18px] px-2 py-1 outline-none transition-transform duration-150 active:scale-[0.988] focus-visible:ring-2 focus-visible:ring-[var(--red)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--paper)]"
+          >
+            <h1 className="w-full text-[clamp(2.25rem,8.8vw,3.5rem)] font-black leading-[1.06] tracking-[-0.03em] text-[var(--ink)] break-words [overflow-wrap:anywhere]">
               <span
-                aria-hidden="true"
-                className="pointer-events-none absolute -top-2.5 -right-1 sm:-top-3.5 sm:-right-1.5 inline-flex h-[14px] w-[21px] sm:h-[17px] sm:w-[25px] overflow-hidden rounded-[4px] border-[1.5px] border-[var(--bd)] bg-[var(--surface)] shadow-[1.5px_1.5px_0_var(--sh)] -rotate-3 transition-transform duration-150 group-hover:rotate-3 group-hover:scale-110"
+                key={swapPhase === "in" ? `g-${swapTick}` : "g-live"}
+                className={cn(
+                  "relative inline-block",
+                  swapPhase === "out" && "dash-greet-out",
+                  swapPhase === "in" && "dash-greet-in",
+                )}
               >
-                <GreetingFlagSvg code={getGreetingFlagCode(sapaan.lang)} />
-              </span>
-            </span>
-            , <span className="text-[var(--red)]">{namaDepan}</span>.
-          </h1>
-
-          <p className="mt-3 max-w-[52ch] text-[13.5px] sm:text-[15px] font-semibold leading-relaxed text-[var(--gray)]">
-            {firstToday ? (
-              <>
-                Hari ini ada{" "}
-                <a
-                  href="#fokus-hari-ini"
-                  className="font-extrabold text-[var(--ink)] underline decoration-[var(--red)] decoration-2 underline-offset-4 hover:text-[var(--red)]"
+                <bdi>{sapaan.text}</bdi>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute -top-2.5 -right-1 sm:-top-3.5 sm:-right-1.5 inline-flex h-[14px] w-[21px] sm:h-[17px] sm:w-[25px] overflow-hidden rounded-[4px] border-[1.5px] border-[var(--bd)] bg-[var(--surface)] shadow-[1.5px_1.5px_0_var(--sh)] -rotate-3 transition-transform duration-150 group-hover:rotate-3 group-hover:scale-110"
                 >
-                  {hariIniTotal} agenda
-                </a>{" "}
-                — mulai dari{" "}
-                <span className="font-extrabold text-[var(--ink)]">
-                  {firstToday.judul}
+                  <GreetingFlagSvg code={getGreetingFlagCode(sapaan.lang)} />
                 </span>
-                .
-              </>
-            ) : besokFirst ? (
-              <>
-                Besok ada{" "}
-                <a
-                  href="#fokus-hari-ini"
-                  className="font-extrabold text-[var(--ink)] underline decoration-[var(--red)] decoration-2 underline-offset-4 hover:text-[var(--red)]"
-                >
-                  {besokFirst.judul}
-                </a>{" "}
-                — siap-siap dari sekarang ya.
-              </>
-            ) : (
-              santaiQuote
-            )}
-            {canEditQuotes && (
-              <button
-                type="button"
-                onClick={onOpenQuotesSheet}
-                title="Edit quotes santai (Global)"
-                aria-label="Edit quotes santai"
-                className="ml-1.5 inline-flex h-6 w-6 align-middle items-center justify-center rounded-[8px] border-[1.5px] border-[var(--line)] bg-[var(--surface)] text-[var(--gray)] transition-colors hover:border-[var(--bd)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
+              </span>
+              <span
+                ref={nameRef}
+                className="inline-block whitespace-nowrap"
               >
-                <Pencil className="h-3 w-3" strokeWidth={2.5} />
-              </button>
-            )}
-          </p>
+                , <span className="text-[var(--red)]">{namaDepan}</span>.
+              </span>
+            </h1>
+
+            <p
+              ref={quoteRef}
+              className="mt-2.5 sm:mt-3 w-full max-w-[52ch] text-center text-[13.5px] sm:text-[15px] font-semibold leading-relaxed text-[var(--gray)]"
+            >
+              <span
+                key={
+                  !firstToday && !besokFirst && swapPhase === "in"
+                    ? `q-${swapTick}`
+                    : "q-live"
+                }
+                aria-label={!firstToday && !besokFirst ? santaiQuote : undefined}
+                className={cn(
+                  "inline align-middle",
+                  !firstToday &&
+                    !besokFirst &&
+                    swapPhase === "out" &&
+                    "dash-quote-out",
+                )}
+              >
+                {firstToday ? (
+                  <>
+                    Hari ini ada{" "}
+                    <a
+                      href="#fokus-hari-ini"
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-extrabold text-[var(--ink)] underline decoration-[var(--red)] decoration-2 underline-offset-4 hover:text-[var(--red)]"
+                    >
+                      {hariIniTotal} agenda
+                    </a>{" "}
+                    — mulai dari{" "}
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {firstToday.judul}
+                    </span>
+                    .
+                  </>
+                ) : besokFirst ? (
+                  <>
+                    Besok ada{" "}
+                    <a
+                      href="#fokus-hari-ini"
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-extrabold text-[var(--ink)] underline decoration-[var(--red)] decoration-2 underline-offset-4 hover:text-[var(--red)]"
+                    >
+                      {besokFirst.judul}
+                    </a>{" "}
+                    — siap-siap dari sekarang ya.
+                  </>
+                ) : swapPhase === "in" ? (
+                  <span aria-hidden="true">
+                    {quoteWords.map((w) =>
+                      w.isSpace ? (
+                        <React.Fragment key={w.key}>{w.part}</React.Fragment>
+                      ) : (
+                        <span key={w.key} className="inline-block whitespace-nowrap">
+                          {w.chars.map((c) => (
+                            <span
+                              key={c.key}
+                              className="dash-quote-char"
+                              style={{ animationDelay: `${c.delayMs}ms` }}
+                            >
+                              {c.ch}
+                            </span>
+                          ))}
+                        </span>
+                      ),
+                    )}
+                  </span>
+                ) : (
+                  santaiQuote
+                )}
+              </span>
+              {canEditQuotes && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenQuotesSheet();
+                  }}
+                  title="Edit quotes santai (Global)"
+                  aria-label="Edit quotes santai"
+                  className="ml-1.5 inline-flex h-6 w-6 align-middle items-center justify-center rounded-[8px] border-[1.5px] border-[var(--line)] bg-[var(--surface)] text-[var(--gray)] transition-colors hover:border-[var(--bd)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
+                >
+                  <Pencil className="h-3 w-3" strokeWidth={2.5} />
+                </button>
+              )}
+            </p>
+          </div>
+
+          <div
+            ref={timeRef}
+            className="mt-3 text-[11.5px] font-bold tracking-[0.02em] text-[var(--gray)]"
+          >
+            <span className="tabular font-extrabold text-[var(--ink)]">
+              {jakartaTime} WIB
+            </span>
+            <span className="mx-1.5 opacity-60">·</span>
+            <span>{jakartaDateShort}</span>
+          </div>
         </div>
       </div>
 
@@ -363,7 +592,7 @@ export function DashboardHubSection({
           <button
             type="button"
             onClick={onOpenFavSheet}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] transition-all hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] hover:shadow-[3.5px_3.5px_0_var(--sh)] cursor-pointer"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] nb-interactive-sm cursor-pointer"
           >
             <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--red)]" />
             <span>Atur Favorit</span>
@@ -371,7 +600,7 @@ export function DashboardHubSection({
         </div>
 
         {favoriteModules.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-[22px] border-[3px] border-dashed border-[var(--bd)]/55 bg-[var(--surface)] px-6 py-10 text-center">
+          <div className="flex flex-col items-center justify-center gap-3 rounded-[22px] border-[3px] border-dashed border-[var(--bd)]/55 osis-glass-card px-6 py-10 text-center">
             <span className="grid h-12 w-12 place-items-center rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--red)] shadow-[2.5px_2.5px_0_var(--sh)]">
               <Pin className="h-5 w-5" />
             </span>
@@ -405,7 +634,7 @@ export function DashboardHubSection({
                   : false;
 
               const cardClass =
-                "group flex min-h-[146px] sm:min-h-[168px] min-w-0 flex-col justify-between gap-4 rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] nb-interactive";
+                "group flex min-h-[146px] sm:min-h-[168px] min-w-0 flex-col justify-between gap-4 rounded-[22px] border-[3px] border-[var(--bd)] osis-glass-card hover:bg-[var(--card-bg-hover)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] nb-interactive";
               const cardBody = (
                 <>
                   <div className="flex items-start justify-between gap-2">

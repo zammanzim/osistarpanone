@@ -642,8 +642,8 @@ export function KeuanganPage() {
         icon={Wallet}
         iconTone="yellow"
         kicker="BENDAHARA OSIS"
-        title="Kas & Keuangan OSIS"
-        subtitle="Pencatatan arus kas masuk & keluar, bukti nota R2, dan sinkron otomatis blok Uang Kas mingguan."
+        title="KAS & KEUANGAN OSIS"
+        subtitle="Catatan seluruh pemasukan dan pengeluaran kas OSIS, dilengkapi dengan bukti transaksi serta terhubung secara otomatis dengan data uang kas mingguan."
       />
 
       <OsisFab

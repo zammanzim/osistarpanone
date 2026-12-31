@@ -13,6 +13,8 @@ const loaders = {
     import("@/pages/AboutPage").then((m) => ({ default: m.AboutPage })),
   "/anggota": () =>
     import("@/pages/AnggotaPage").then((m) => ({ default: m.AnggotaPage })),
+  "/rapor": () =>
+    import("@/pages/RaporPage").then((m) => ({ default: m.RaporPage })),
   "/informasi": () =>
     import("@/pages/InformasiPage").then((m) => ({ default: m.InformasiPage })),
   "/kalender": () =>
@@ -53,6 +55,10 @@ const loaders = {
     import("@/pages/NotulensiPage").then((m) => ({ default: m.NotulensiPage })),
   "/drive": () =>
     import("@/pages/DokumenPage").then((m) => ({ default: m.DokumenPage })),
+  "/inventaris": () =>
+    import("@/pages/InventarisPage").then((m) => ({
+      default: m.InventarisPage,
+    })),
   "/dokumen/view": () =>
     import("@/pages/DokumenAcaraViewPage").then((m) => ({
       default: m.DokumenAcaraViewPage,
@@ -61,6 +67,10 @@ const loaders = {
     import("@/pages/WawancaraPage").then((m) => ({ default: m.WawancaraPage })),
   "/quiz": () =>
     import("@/pages/QuizPage").then((m) => ({ default: m.QuizPage })),
+  "/pemilihan": () =>
+    import("@/pages/PemilihanPage").then((m) => ({
+      default: m.PemilihanPage,
+    })),
   "/users": () =>
     import("@/pages/SuperAdminUsersPage").then((m) => ({
       default: m.SuperAdminUsersPage,
@@ -87,6 +97,7 @@ export const LazyPages = {
   TemaPage: React.lazy(loaders["/tema"]),
   AboutPage: React.lazy(loaders["/about"]),
   AnggotaPage: React.lazy(loaders["/anggota"]),
+  RaporPage: React.lazy(loaders["/rapor"]),
   InformasiPage: React.lazy(loaders["/informasi"]),
   KalenderPage: React.lazy(loaders["/kalender"]),
   AgendaPage: React.lazy(loaders["/agenda"]),
@@ -102,9 +113,11 @@ export const LazyPages = {
   PosterPage: React.lazy(loaders["/poster"]),
   NotulensiPage: React.lazy(loaders["/notulensi"]),
   DokumenPage: React.lazy(loaders["/drive"]),
+  InventarisPage: React.lazy(loaders["/inventaris"]),
   DokumenAcaraViewPage: React.lazy(loaders["/dokumen/view"]),
   WawancaraPage: React.lazy(loaders["/wawancara"]),
   QuizPage: React.lazy(loaders["/quiz"]),
+  PemilihanPage: React.lazy(loaders["/pemilihan"]),
   SuperAdminUsersPage: React.lazy(loaders["/users"]),
   SuperAdminLogsPage: React.lazy(loaders["/logs"]),
   SuperAdminNotifikasiPage: React.lazy(loaders["/notifikasi"]),
@@ -161,6 +174,7 @@ export function preloadAllActiveRoutesIdle(): void {
     "/agenda",
     "/informasi",
     "/anggota",
+    "/rapor",
     "/program-bulanan",
     "/program-tahunan",
     "/absensi-kegiatan",
@@ -168,10 +182,12 @@ export function preloadAllActiveRoutesIdle(): void {
     "/absensi-qr",
     "/notulensi",
     "/drive",
+    "/inventaris",
     "/dokumen/view",
     "/poster",
     "/wawancara",
     "/quiz",
+    "/pemilihan",
     "/profil",
     "/tema",
     "/about",

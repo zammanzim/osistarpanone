@@ -4,6 +4,7 @@ import type { ThemePrefs } from "@/contexts/ThemeContext";
 export interface SidebarPrefs {
   collapsed?: boolean;
   closedGroups?: string[];
+  width?: number;
 }
 
 export interface DashboardPrefs {

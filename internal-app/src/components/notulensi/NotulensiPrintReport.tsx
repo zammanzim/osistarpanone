@@ -1,4 +1,5 @@
 import type { NotulensiRow } from "@/api/notulensi";
+import { OsisPrintHeader } from "@/components/osis/OsisPrintHeader";
 import { getFoto } from "@/lib/r2";
 import {
   fmtTanggalPanjang,
@@ -19,6 +20,8 @@ export const NOTULENSI_PRINT_CSS = `
       background: #ffffff !important;
       color: #111111 !important;
       padding: 20px !important;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
     }
   }
 `;
@@ -44,21 +47,14 @@ export function NotulensiPrintReport({
           margin: "0 auto",
         }}
       >
-        <div
-          style={{
-            textAlign: "center",
-            borderBottom: "3px solid #111111",
-            paddingBottom: "10px",
-            marginBottom: "16px",
-          }}
-        >
-          <div style={{ fontSize: "18px", fontWeight: 900 }}>
-            OSIS TARPAN ONE
-          </div>
-          <div style={{ fontSize: "12px", marginTop: "2px" }}>
-            SMK Taruna Harapan 1 Cipatat — Notulensi Rapat Resmi
-          </div>
-        </div>
+        <OsisPrintHeader
+          title="NOTULENSI RAPAT"
+          lines={[
+            item.divisi
+              ? `Divisi ${item.divisi}`
+              : "Dokumen Resmi Rapat OSIS",
+          ]}
+        />
 
         <h2 style={{ fontSize: "20px", fontWeight: 900, margin: "0 0 6px" }}>
           {item.judul || "Tanpa Judul"}

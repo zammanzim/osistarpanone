@@ -862,8 +862,8 @@ export function InformasiPage() {
             icon={Megaphone}
             iconTone="yellow"
             kicker="BROADCAST INTERNAL"
-            title="Informasi & Pengumuman OSIS"
-            subtitle="Pengumuman resmi pengurus — siap salin teks WA atau bagikan link kartu shareable."
+            title="INFORMASI & PENGUMUMAN OSIS"
+            subtitle="Tempat penyampaian informasi dan pengumuman resmi OSIS. Setiap informasi dilengkapi dengan keterangan yang jelas, dari tanggal, waktu, tempat, tujuan kegiatan, persiapan, sampai hal-hal yang penting lainnya."
           />
 
           <OsisFab

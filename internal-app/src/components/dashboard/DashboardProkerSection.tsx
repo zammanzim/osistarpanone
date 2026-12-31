@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import {
+  ArrowRight,
   ArrowUpRight,
   CalendarDays,
   Globe,
@@ -10,7 +11,7 @@ import {
 } from "lucide-react";
 import { preloadRoute } from "@/lib/route-preload";
 import { cn } from "@/lib/utils";
-import { OsisGoPill, useOsisTabGlider } from "@/components/osis/OsisKit";
+import { useOsisTabGlider } from "@/components/osis/OsisKit";
 import { Button } from "@/components/ui/button";
 import { fmtShortDate } from "./dashboard-helpers";
 import type { DashboardStats } from "./dashboard-stats";
@@ -131,7 +132,14 @@ export function DashboardProkerSection({
             </button>
           </div>
 
-          <OsisGoPill to="/program-bulanan">Semua →</OsisGoPill>
+          <Link
+            to="/program-bulanan"
+            onMouseEnter={() => preloadRoute("/program-bulanan")}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] nb-interactive-sm cursor-pointer"
+          >
+            <span>Semua</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </div>
 

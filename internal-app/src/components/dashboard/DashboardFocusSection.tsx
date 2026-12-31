@@ -1,12 +1,21 @@
 import { Link } from "react-router-dom";
-import { CalendarCheck, Megaphone, Sun, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarCheck,
+  CalendarDays,
+  Megaphone,
+  Sun,
+  Zap,
+} from "lucide-react";
 import type { InformasiRow } from "@/api/informasi";
 import { preloadRoute } from "@/lib/route-preload";
-import { OsisGoPill } from "@/components/osis/OsisKit";
 import { ListRowsSkeleton } from "@/components/osis/OsisSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { diffDays, fmtShortDate } from "./dashboard-helpers";
 import type { KalenderBannerData } from "./dashboard-stats";
+
+const ACTION_PILL_CLS =
+  "inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[var(--bd)] bg-[var(--surface)] px-3 py-1.5 text-xs font-extrabold text-[var(--ink)] shadow-[2.5px_2.5px_0_var(--sh)] hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] nb-interactive-sm cursor-pointer";
 
 export interface DashboardFocusSectionProps {
   isLoading: boolean;
@@ -32,12 +41,20 @@ export function DashboardFocusSection({
             Jadwal &amp; <span className="text-[var(--red)]">Informasi</span>
           </h2>
         </div>
-        <OsisGoPill to="/kalender">Kalender Lengkap →</OsisGoPill>
+        <Link
+          to="/kalender"
+          onMouseEnter={() => preloadRoute("/kalender")}
+          className={ACTION_PILL_CLS}
+        >
+          <CalendarDays className="h-3.5 w-3.5 text-[var(--red)]" />
+          <span>Kalender Lengkap</span>
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start min-w-0">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 items-stretch min-w-0">
         {/* Kiri: Jadwal Hari Ini & 7 Hari ke Depan */}
-        <div className="min-w-0 w-full rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] lg:col-span-7 space-y-4">
+        <div className="flex flex-col min-w-0 w-full rounded-[22px] border-[3px] border-[var(--bd)] bg-[var(--surface)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] space-y-4">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--yellow)] text-[var(--on-yellow)] shadow-[2px_2px_0_var(--sh)]">
@@ -65,7 +82,7 @@ export function DashboardFocusSection({
             <ListRowsSkeleton rows={2} compact />
           ) : kalenderBanner.hariIni.length === 0 &&
             kalenderBanner.mendatang.length === 0 ? (
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-[16px] border-2 border-dashed border-[var(--line)] bg-[var(--paper)] p-5">
+            <div className="flex flex-1 flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-[16px] border-2 border-dashed border-[var(--line)] bg-[var(--paper)] p-5">
               <div className="flex items-start gap-3 min-w-0">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)] text-[var(--tone-amber-fg)]">
                   <Sun className="h-5 w-5" strokeWidth={2.4} />
@@ -80,13 +97,20 @@ export function DashboardFocusSection({
                 </div>
               </div>
               <div className="shrink-0">
-                <OsisGoPill to="/kalender">Atur Jadwal →</OsisGoPill>
+                <Link
+                  to="/kalender"
+                  onMouseEnter={() => preloadRoute("/kalender")}
+                  className={ACTION_PILL_CLS}
+                >
+                  <span>Atur Jadwal</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
             </div>
           ) : (
-            <div className="space-y-4 min-w-0">
+            <div className="flex-1 space-y-4 min-w-0">
               {kalenderBanner.hariIni.length > 0 && (
-                <div className="min-w-0 rounded-[16px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)]/55 p-3.5 space-y-2.5">
+                <div className="space-y-2.5 min-w-0">
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--red)]">
                       <Zap className="h-3.5 w-3.5 shrink-0" strokeWidth={2.6} />
@@ -101,7 +125,7 @@ export function DashboardFocusSection({
                       <Link
                         key={it.id}
                         to={it.to}
-                        className="flex min-w-0 items-center justify-between gap-3 rounded-[13px] border-2 border-[var(--bd)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[2.5px_2.5px_0_var(--sh)] nb-interactive-sm"
+                        className="flex min-w-0 items-center justify-between gap-3 rounded-[15px] border-2 border-[var(--bd)] bg-[var(--tone-amber-bg)]/45 px-4 py-3 shadow-[2.5px_2.5px_0_var(--sh)] nb-interactive-sm"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm font-black">
@@ -133,7 +157,7 @@ export function DashboardFocusSection({
                         <Link
                           key={it.id}
                           to={it.to}
-                          className="flex min-w-0 items-center justify-between gap-3 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper)] px-3.5 py-2.5 shadow-[2px_2px_0_var(--sh)] nb-interactive-sm"
+                          className="flex min-w-0 items-center justify-between gap-3 rounded-[15px] border-2 border-[var(--bd)] bg-[var(--paper)] px-4 py-3 shadow-[2.5px_2.5px_0_var(--sh)] nb-interactive-sm"
                         >
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-xs sm:text-sm font-black">
@@ -161,7 +185,7 @@ export function DashboardFocusSection({
         </div>
 
         {/* Kanan: Pengumuman Internal Terbaru (maks 3 item lega) */}
-        <div className="osis-panel-amber min-w-0 w-full rounded-[22px] border-[3px] border-[var(--bd)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] lg:col-span-5 space-y-4">
+        <div className="osis-panel-amber flex flex-col min-w-0 w-full rounded-[22px] border-[3px] border-[var(--bd)] p-4 sm:p-6 shadow-[5px_5px_0_var(--sh)] space-y-4">
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--tone-red-bg)] text-[var(--tone-red-fg)] shadow-[2px_2px_0_var(--sh)]">
@@ -177,18 +201,25 @@ export function DashboardFocusSection({
               </div>
             </div>
             <div className="shrink-0">
-              <OsisGoPill to="/informasi">Semua →</OsisGoPill>
+              <Link
+                to="/informasi"
+                onMouseEnter={() => preloadRoute("/informasi")}
+                className={ACTION_PILL_CLS}
+              >
+                <span>Semua</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
 
           {isLoading ? (
             <ListRowsSkeleton rows={2} compact />
           ) : infoTerbaru.length === 0 ? (
-            <div className="rounded-[15px] border-2 border-dashed border-[var(--line)] bg-[var(--surface)]/80 p-5 text-center text-xs font-bold text-[var(--gray)]">
+            <div className="flex flex-1 items-center justify-center rounded-[15px] border-2 border-dashed border-[var(--line)] bg-[var(--surface)]/80 p-5 text-center text-xs font-bold text-[var(--gray)]">
               Belum ada pengumuman baru dalam 7 hari terakhir.
             </div>
           ) : (
-            <div className="space-y-2.5 min-w-0">
+            <div className="flex-1 space-y-2.5 min-w-0">
               {infoTerbaru.map((inf) => (
                 <Link
                   key={inf.id}

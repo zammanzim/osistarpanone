@@ -550,8 +550,8 @@ export function TabunganPage() {
         icon={PiggyBank}
         iconTone="yellow"
         kicker="BENDAHARA OSIS"
-        title="Tabungan Pengurus"
-        subtitle="Setoran & penarikan tabungan per pengurus, saldo jalan otomatis, dan verifikasi ceklis."
+        title="TABUNGAN PENGURUS"
+        subtitle="Data setoran dan penarikan tabungan setiap pengurus, dilengkapi dengan pembaruan saldo secara otomatis serta pengecekan untuk memastikan setiap transaksi tercatat dengan baik."
       />
 
       <OsisFab

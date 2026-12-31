@@ -1,0 +1,167 @@
+/* =====================================================================
+   PEMILIHAN PUBLIK — Kanvas, Kop Pemilu, Surat Suara, & Resi Resmi
+   Neo-Brutalism OSIS SMK Taruna Harapan 1 Cipatat (Light & Dark)
+   ===================================================================== */
+
+.pml-canvas {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(circle at 8% 6%, rgba(255, 209, 26, 0.28) 0, transparent 36%),
+    radial-gradient(circle at 92% 14%, rgba(225, 29, 46, 0.14) 0, transparent 34%),
+    radial-gradient(circle at 85% 90%, rgba(255, 209, 26, 0.18) 0, transparent 40%),
+    radial-gradient(circle at 12% 84%, rgba(225, 29, 46, 0.1) 0, transparent 38%),
+    radial-gradient(rgba(26, 19, 20, 0.12) 1.45px, transparent 1.45px);
+  background-size: auto, auto, auto, auto, 22px 22px;
+}
+
+html[data-theme="dark"] .pml-canvas,
+.dark .pml-canvas {
+  background-image:
+    radial-gradient(circle at 8% 6%, rgba(255, 209, 26, 0.14) 0, transparent 36%),
+    radial-gradient(circle at 92% 14%, rgba(240, 48, 66, 0.18) 0, transparent 34%),
+    radial-gradient(circle at 85% 90%, rgba(255, 209, 26, 0.09) 0, transparent 40%),
+    radial-gradient(circle at 12% 84%, rgba(147, 51, 234, 0.12) 0, transparent 38%),
+    radial-gradient(rgba(255, 244, 224, 0.11) 1.4px, transparent 1.4px);
+}
+
+/* Kop Resmi Gelap — Hard shadow merah khas OSIS */
+.pml-hero-kop {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--inv-bg);
+  color: #ffffff;
+  background-image:
+    radial-gradient(circle at 14% 18%, rgba(255, 209, 26, 0.2), transparent 40%),
+    radial-gradient(circle at 88% 82%, rgba(225, 29, 46, 0.24), transparent 42%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: auto, auto, 28px 28px, 28px 28px;
+  border: 3px solid var(--bd);
+  border-radius: 24px;
+  box-shadow: 6px 6px 0 var(--red);
+}
+
+/* Area potret / avatar bertekstur halftone */
+.pml-portrait-grid {
+  background-image: radial-gradient(rgba(22, 17, 18, 0.16) 1.3px, transparent 1.3px);
+  background-size: 12px 12px;
+}
+
+/* Garis sobekan kertas suara (foto | visi-misi) */
+.pml-perforation {
+  position: relative;
+  border-bottom: 3px dashed var(--bd);
+}
+
+@media (min-width: 768px) {
+  .pml-perforation {
+    border-bottom: 0;
+    border-right: 3px dashed var(--bd);
+  }
+  .pml-perforation::before,
+  .pml-perforation::after {
+    content: "";
+    position: absolute;
+    right: -13px;
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background-color: var(--paper);
+    border: 3px solid var(--bd);
+    z-index: 6;
+    pointer-events: none;
+  }
+  .pml-perforation::before {
+    top: -13px;
+  }
+  .pml-perforation::after {
+    bottom: -13px;
+  }
+}
+
+/* Garis sobekan horizontal kartu resi */
+.pml-receipt-tear {
+  position: relative;
+  border-top: 3px dashed var(--bd);
+}
+.pml-receipt-tear::before,
+.pml-receipt-tear::after {
+  content: "";
+  position: absolute;
+  top: -13px;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: var(--paper);
+  border: 3px solid var(--bd);
+  z-index: 6;
+  pointer-events: none;
+}
+.pml-receipt-tear::before {
+  left: -14px;
+}
+.pml-receipt-tear::after {
+  right: -14px;
+}
+
+/* Watermark angka urut raksasa di latar manifesto */
+.pml-watermark-num {
+  position: absolute;
+  right: 16px;
+  top: -10px;
+  font-size: clamp(5rem, 11vw, 8.5rem);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.06em;
+  color: var(--ink);
+  opacity: 0.055;
+  pointer-events: none;
+  user-select: none;
+}
+html[data-theme="dark"] .pml-watermark-num,
+.dark .pml-watermark-num {
+  opacity: 0.075;
+}
+
+/* Stempel DICOBLOS / SAH */
+@keyframes pmlStampPop {
+  0% {
+    opacity: 0;
+    transform: rotate(-16deg) scale(1.45);
+  }
+  70% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+
+.pml-stamp {
+  transform: rotate(-6deg);
+  animation: pmlStampPop 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Live dot berkedip */
+@keyframes pmlPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.82);
+  }
+}
+
+.pml-live-dot {
+  animation: pmlPulse 1.5s ease-in-out infinite;
+}
+
+/* Label kelas miring -2deg */
+.pml-tilt-badge {
+  transform: rotate(-2deg);
+}

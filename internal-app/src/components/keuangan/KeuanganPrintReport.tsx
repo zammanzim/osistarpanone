@@ -1,4 +1,5 @@
 import type { KasDisplayItem } from "@/api/keuangan";
+import { OsisPrintHeader } from "@/components/osis/OsisPrintHeader";
 import { formatRupiah } from "@/lib/utils";
 import { fmtTanggal, type KeuanganKpi } from "./keuangan-helpers";
 
@@ -30,6 +31,8 @@ export function KeuanganPrintReport({
             background: #ffffff !important;
             color: #111111 !important;
             padding: 18px !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>
@@ -43,23 +46,13 @@ export function KeuanganPrintReport({
             margin: "0 auto",
           }}
         >
-          <div
-            style={{
-              textAlign: "center",
-              borderBottom: "3px solid #111",
-              paddingBottom: "10px",
-              marginBottom: "14px",
-            }}
-          >
-            <div style={{ fontSize: "18px", fontWeight: 900 }}>
-              LAPORAN KEUANGAN OSIS
-            </div>
-            <div style={{ fontSize: "12px" }}>
-              SMK Taruna Harapan 1 Cipatat —{" "}
-              {periodeFilter ? `Periode ${periodeFilter}` : "Semua Periode"}
-              {angkatanNama ? ` (${angkatanNama})` : ""}
-            </div>
-          </div>
+          <OsisPrintHeader
+            title="LAPORAN KEUANGAN"
+            lines={[
+              periodeFilter ? `Periode ${periodeFilter}` : "Semua Periode",
+              angkatanNama || null,
+            ]}
+          />
 
           <table
             style={{ fontSize: "13px", marginBottom: "14px", width: "100%" }}

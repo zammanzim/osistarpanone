@@ -1,6 +1,51 @@
 /* =====================================================================
    HEADER 1:1 (top-nav, user-chip, visitor-trigger, titik-tiga menu)
    ===================================================================== */
+.osis-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: transparent;
+  border-bottom: 0;
+}
+.osis-header-scrim {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 86px;
+  z-index: 20;
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--paper) 45%, transparent 100%);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--paper) 94%, transparent) 0%,
+    color-mix(in srgb, var(--paper) 84%, transparent) 46%,
+    color-mix(in srgb, var(--paper) 40%, transparent) 78%,
+    transparent 100%
+  );
+  opacity: 0;
+  transform: translate3d(0, -8px, 0);
+  transition:
+    opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (min-width: 1024px) {
+  .osis-header-scrim {
+    height: 98.4px;
+  }
+}
+.osis-header-scrim.is-scrolled {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .osis-header-scrim {
+    transition: none;
+    transform: none;
+  }
+}
+
 .osis-top-ctrl {
   transition:
     transform 0.12s cubic-bezier(0.34, 1.4, 0.64, 1),

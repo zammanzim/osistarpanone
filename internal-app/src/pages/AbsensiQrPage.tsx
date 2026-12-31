@@ -1258,8 +1258,8 @@ export function AbsensiQrPage() {
         icon={QrCode}
         iconTone="yellow"
         kicker="SEKRETARIS OSIS · ABSENSI QR TERPADU"
-        title="Absensi QR"
-        subtitle="Satu QR & satu link tetap untuk rapat tatap muka maupun Google Meet, plus Kartu ID permanen pengurus."
+        title="ABSENSI QR"
+        subtitle="Satu kode QR dan satu tautan yang dapat digunakan untuk absensi rapat secara langsung maupun Google Meet, dilengkapi dengan kartu identitas tetap bagi setiap anggota."
         rightSlot={
           <div
             role="tablist"

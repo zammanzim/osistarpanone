@@ -8,7 +8,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-[22px] bg-[var(--surface)] text-[var(--ink)] border-[2.5px] border-[var(--bd)] shadow-[5px_5px_0_var(--sh)]",
+      "rounded-[22px] osis-glass-card text-[var(--ink)] border-[2.5px] border-[var(--bd)] shadow-[5px_5px_0_var(--sh)]",
       interactive && "nb-interactive cursor-pointer",
       className,
     )}

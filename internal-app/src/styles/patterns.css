@@ -17,15 +17,22 @@
   pointer-events: none;
 }
 
+@layer components {
+  /* Kartu semi-transparan ringan tanpa backdrop-filter blur (hemat GPU, tetap nyambung ke kanvas) */
+  .osis-glass-card {
+    background-color: var(--card-bg, var(--surface));
+  }
+}
+
 /* Permukaan Hero OSIS: dot-matrix + corner glow kuning & merah */
 .osis-hero-surface {
   position: relative;
   overflow: hidden;
-  background-color: var(--surface);
+  background-color: var(--card-bg, var(--surface));
   background-image:
     radial-gradient(circle at 96% 12%, rgba(255, 209, 26, 0.24), transparent 38%),
     radial-gradient(circle at 86% 108%, rgba(225, 29, 46, 0.09), transparent 44%),
-    radial-gradient(rgba(26, 19, 20, 0.08) 1.15px, transparent 1.15px);
+    radial-gradient(rgba(26, 19, 20, 0.06) 1.15px, transparent 1.15px);
   background-size: auto, auto, 14px 14px;
   border: 3px solid var(--bd);
   border-radius: 22px;
@@ -37,7 +44,7 @@ html[data-theme="dark"] .osis-hero-surface,
   background-image:
     radial-gradient(circle at 96% 12%, rgba(255, 209, 26, 0.12), transparent 38%),
     radial-gradient(circle at 86% 108%, rgba(240, 48, 66, 0.13), transparent 44%),
-    radial-gradient(rgba(255, 255, 255, 0.055) 1.15px, transparent 1.15px);
+    radial-gradient(rgba(255, 255, 255, 0.045) 1.15px, transparent 1.15px);
 }
 
 /* Kotak ikon miring -2deg khas Hero OSIS (lurus pas hover) */
@@ -60,20 +67,20 @@ html[data-theme="dark"] .osis-hero-surface,
 
 /* Panel tint hangat (khas Panel Informasi di Dashboard) */
 .osis-panel-amber {
-  background: linear-gradient(180deg, #fffbeb 0%, var(--surface) 96px);
+  background: linear-gradient(180deg, rgba(255, 251, 235, 0.88) 0%, var(--card-bg, var(--surface)) 96px);
 }
 html[data-theme="dark"] .osis-panel-amber,
 .dark .osis-panel-amber {
-  background: linear-gradient(180deg, rgba(255, 209, 26, 0.09) 0%, var(--surface) 96px);
+  background: linear-gradient(180deg, rgba(255, 209, 26, 0.1) 0%, var(--card-bg, var(--surface)) 96px);
 }
 
 /* Stat tint hijau mint (khas Saldo Kas stat di Dashboard) */
 .osis-stat-mint {
-  background: #edf9f0;
+  background: rgba(237, 249, 240, 0.84);
 }
 html[data-theme="dark"] .osis-stat-mint,
 .dark .osis-stat-mint {
-  background: #12261b;
+  background: rgba(18, 38, 27, 0.72);
 }
 
 /* Mobile Capsule Bottom Navbar (khas .osis-navbar di osis2.css) */

@@ -1,4 +1,5 @@
 import {
+  Award,
   Calendar,
   CalendarCheck,
   CalendarDays,
@@ -16,6 +17,7 @@ import {
   Megaphone,
   MessagesSquare,
   Newspaper,
+  Package,
   Palette,
   PiggyBank,
   QrCode,
@@ -25,6 +27,7 @@ import {
   UserCircle,
   UserCog,
   Users,
+  Vote,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -194,6 +197,18 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     legacyFile: "osis/anggota.html",
   },
   {
+    id: "rapor",
+    path: "/rapor",
+    label: "Rapor Keaktifan",
+    description:
+      "Rekap keaktifan pengurus lintas absensi, uang kas, dan kontribusi kegiatan.",
+    icon: Award,
+    group: "Utama",
+    permission: "evaluasi",
+    phase: 5,
+    legacyFile: "osis/index.html",
+  },
+  {
     id: "changelog",
     path: "/changelog",
     label: "Changelog",
@@ -264,6 +279,18 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     phase: 4,
     legacyFile: "osis/tes.html",
   },
+  {
+    id: "pemilihan",
+    path: "/pemilihan",
+    label: "Pemilihan",
+    description:
+      "E-voting fleksibel (Ketos, Waketos, paslon, multi-posisi), DPT/token, bilik TPS, & rekap suara.",
+    icon: Vote,
+    group: "Rekrutmen & Tes",
+    permission: "pemilihan",
+    phase: 5,
+    legacyFile: "osis/index.html",
+  },
 
   // Sekretaris
   {
@@ -332,6 +359,17 @@ export const SIDEBAR_MODULES: MenuItemDef[] = [
     permission: "dokumen",
     phase: 3,
     legacyFile: "osis/dokumen.html",
+  },
+  {
+    id: "inventaris",
+    path: "/inventaris",
+    label: "Inventaris",
+    description: "Katalog barang OSIS lintas angkatan dan pencatatan peminjaman.",
+    icon: Package,
+    group: "Sekretaris",
+    permission: "inventaris",
+    phase: 5,
+    legacyFile: "osis/index.html",
   },
 
   // Bendahara

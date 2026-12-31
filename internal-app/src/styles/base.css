@@ -168,10 +168,30 @@
   }
   html[data-theme="dark"] ::-webkit-scrollbar-thumb,
   .dark ::-webkit-scrollbar-thumb {
-    background: rgba(255, 253, 250, 0.18);
+    background: rgba(255, 253, 250, 0.1);
   }
   html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover,
   .dark ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 253, 250, 0.34);
+    background: rgba(255, 253, 250, 0.24);
+  }
+
+  /* Global keyboard focus ring bergaya Neo-Brutalism */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [role="button"]:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2.5px solid var(--red);
+    outline-offset: 2px;
+  }
+
+  /* Hormati preferensi Reduce Motion di /tema secara menyeluruh */
+  html[data-reduce-motion="1"] *,
+  html[data-reduce-motion="1"] *::before,
+  html[data-reduce-motion="1"] *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

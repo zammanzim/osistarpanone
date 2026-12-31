@@ -26,6 +26,7 @@ import {
   type AnggotaRow,
 } from "@/api/anggota";
 import { useAuth } from "@/contexts/AuthContext";
+import { useViewModePref } from "@/contexts/PreferencesContext";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
 import { makeDraftKey } from "@/lib/form-draft";
@@ -100,7 +101,11 @@ export function AnggotaPage() {
   const [sortBy, setSortBy] = React.useState<
     "nama" | "nama-desc" | "kelas" | "jabatan"
   >("nama");
-  const [viewMode, setViewMode] = React.useState<"card" | "table">("card");
+  const [viewMode, setViewMode] = useViewModePref<"card" | "table">(
+    "anggotaView",
+    ["card", "table"],
+    "card",
+  );
 
   const [detailItem, setDetailItem] = React.useState<AnggotaRow | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
@@ -537,8 +542,8 @@ export function AnggotaPage() {
         icon={Users}
         iconTone="yellow"
         kicker="DATA PENGURUS"
-        title="Roster Anggota OSIS"
-        subtitle="Daftar pengurus per periode — sumber roster absensi & penautan akun OSIS."
+        title="ROSTER ANGGOTA OSIS"
+        subtitle="Daftar anggota dan pengurus OSIS yang disusun berdasarkan kelas dan sekbid, untuk memudahkan pendataan serta mengetahui tanggung jawab anggota dalam setiap bidang."
       />
 
       <OsisFab

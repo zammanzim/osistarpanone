@@ -266,3 +266,185 @@ export async function deleteAgendaWithFotos(params: {
     await hapusMediaR2(f.path).catch(() => {});
   }
 }
+
+export interface AgendaRecentSourceRow {
+  id: number;
+  sekbid_id: number;
+  judul: string;
+  deskripsi: string | null;
+  tanggal: string | null;
+  lokasi: string | null;
+  created_at: string;
+}
+
+export interface AgendaQuickEventItem {
+  key: string;
+  judul: string;
+  tanggal: string;
+  lokasi: string;
+  deskripsi: string;
+  source: "kalender" | "panitia" | "absensi" | "proker" | "rekan";
+  sourceLabel: string;
+  sekbidId: number | null;
+  kalenderId: number | null;
+  count: number;
+}
+
+export interface AgendaQuickData {
+  recentAgendas: AgendaRecentSourceRow[];
+  kalender: Array<{
+    id: number;
+    sekbid_id: number | null;
+    agenda_id: number | null;
+    judul: string;
+    deskripsi: string | null;
+    tanggal: string;
+    lokasi: string | null;
+  }>;
+  panitiaAcara: Array<{
+    id: number;
+    nama_acara: string;
+    tanggal: string;
+    lokasi: string | null;
+    catatan: string | null;
+  }>;
+  absensiKegiatan: Array<{
+    tanggal: string;
+    kegiatan: string;
+  }>;
+  programs: Array<{
+    id: number;
+    sekbid_id: number | null;
+    nama: string;
+    deskripsi: string | null;
+    tgl_mulai: string | null;
+    tgl_selesai: string | null;
+    lokasi: string | null;
+    status: string | null;
+  }>;
+}
+
+async function safeQuick<T>(promise: PromiseLike<T>, fallback: T): Promise<T> {
+  try {
+    return await promise;
+  } catch {
+    return fallback;
+  }
+}
+
+function shiftLocalYmd(baseYmd: string, deltaDays: number): string {
+  const [y, m, d] = baseYmd.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  dt.setDate(dt.getDate() + deltaDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function todayLocalYmd(): string {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+
+export async function fetchAgendaQuickData(
+  angkatanId: number | null,
+): Promise<AgendaQuickData> {
+  const today = todayLocalYmd();
+  const since90 = shiftLocalYmd(today, -90);
+  const since1 = shiftLocalYmd(today, -1);
+  const until1 = shiftLocalYmd(today, 1);
+  const hasAng = Boolean(angkatanId && angkatanId > 0);
+
+  let qAgenda = supabase
+    .from("sekbid_agenda")
+    .select("id, sekbid_id, judul, deskripsi, tanggal, lokasi, created_at")
+    .gte("tanggal", since90)
+    .order("tanggal", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(400);
+  if (hasAng) qAgenda = qAgenda.eq("angkatan_id", angkatanId!);
+
+  let qKal = supabase
+    .from("osis_kalender")
+    .select("id, sekbid_id, agenda_id, judul, deskripsi, tanggal, lokasi")
+    .gte("tanggal", since1)
+    .lte("tanggal", until1)
+    .order("tanggal", { ascending: false })
+    .limit(30);
+  if (hasAng) qKal = qKal.eq("angkatan_id", angkatanId!);
+
+  let qPan = supabase
+    .from("osis_absensi_acara")
+    .select("id, nama_acara, tanggal, lokasi, catatan")
+    .gte("tanggal", since1)
+    .lte("tanggal", until1)
+    .order("tanggal", { ascending: false })
+    .limit(20);
+  if (hasAng) qPan = qPan.eq("angkatan_id", angkatanId!);
+
+  let qAbsKeg = supabase
+    .from("osis_absensi_kegiatan")
+    .select("tanggal, kegiatan")
+    .gte("tanggal", since1)
+    .lte("tanggal", until1)
+    .order("tanggal", { ascending: false })
+    .limit(200);
+  if (hasAng) qAbsKeg = qAbsKeg.eq("angkatan_id", angkatanId!);
+
+  let qProg = supabase
+    .from("program")
+    .select(
+      "id, sekbid_id, nama, deskripsi, tgl_mulai, tgl_selesai, lokasi, status",
+    )
+    .neq("status", "batal")
+    .order("created_at", { ascending: false })
+    .limit(60);
+  if (hasAng) qProg = qProg.eq("angkatan_id", angkatanId!);
+
+  const [agRes, kalRes, panRes, absKegRes, progRes] = await Promise.all([
+    safeQuick(
+      qAgenda.then(({ data, error }) =>
+        error ? [] : ((data || []) as AgendaRecentSourceRow[]),
+      ),
+      [],
+    ),
+    safeQuick(
+      qKal.then(({ data, error }) =>
+        error
+          ? []
+          : ((data || []) as AgendaQuickData["kalender"]),
+      ),
+      [],
+    ),
+    safeQuick(
+      qPan.then(({ data, error }) =>
+        error
+          ? []
+          : ((data || []) as AgendaQuickData["panitiaAcara"]),
+      ),
+      [],
+    ),
+    safeQuick(
+      qAbsKeg.then(({ data, error }) =>
+        error
+          ? []
+          : ((data || []) as AgendaQuickData["absensiKegiatan"]),
+      ),
+      [],
+    ),
+    safeQuick(
+      qProg.then(({ data, error }) =>
+        error
+          ? []
+          : ((data || []) as AgendaQuickData["programs"]),
+      ),
+      [],
+    ),
+  ]);
+
+  return {
+    recentAgendas: agRes,
+    kalender: kalRes,
+    panitiaAcara: panRes,
+    absensiKegiatan: absKegRes,
+    programs: progRes,
+  };
+}

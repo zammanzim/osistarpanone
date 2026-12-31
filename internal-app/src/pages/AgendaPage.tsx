@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import {
   deleteAgendaWithFotos,
   fetchAgendaList,
+  fetchAgendaQuickData,
   fetchAgendaRingkas,
   fetchNamaPengurusList,
   normalizeAgendaFotos,
@@ -20,7 +21,7 @@ import {
 } from "@/api/agenda";
 import { fetchSekbidList, tautkanKalenderAgenda } from "@/api/kalender";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePreferences } from "@/contexts/PreferencesContext";
+import { useViewModePref } from "@/contexts/PreferencesContext";
 import { useAutoLoadMore } from "@/hooks/useAutoLoadMore";
 import { useFormDraft } from "@/hooks/useFormDraft";
 import { aktivitasCatat } from "@/lib/aktivitas";
@@ -47,6 +48,7 @@ import {
 } from "@/components/agenda/agenda-helpers";
 import { AgendaDetailDialog } from "@/components/agenda/AgendaDetailDialog";
 import { AgendaFormSheet } from "@/components/agenda/AgendaFormSheet";
+import type { AgendaQuickPreset } from "@/components/agenda/agenda-presets";
 import { AgendaSidebarSummary } from "@/components/agenda/AgendaSidebarSummary";
 import { AgendaTimelinePanel } from "@/components/agenda/AgendaTimelinePanel";
 
@@ -61,7 +63,6 @@ export function AgendaPage() {
   const sekbidSaya = akses?.sekbid_id || null;
   const bolehTambah = bisaGlobal || Boolean(sekbidSaya);
 
-  const { extra, setExtraPref } = usePreferences();
   const [filterSekbid, setFilterSekbid] = React.useState<number | null>(() =>
     sekbidSaya ? Number(sekbidSaya) : null,
   );
@@ -85,22 +86,12 @@ export function AgendaPage() {
   const [filterNama, setFilterNama] = React.useState<string>("");
   const [filterQ, setFilterQ] = React.useState("");
   const [filterFoto, setFilterFoto] = React.useState(false);
-  const [viewMode, setViewMode] = React.useState<AgendaViewMode>(() => {
-    if (extra.agendaView === "list" || extra.agendaView === "grid") {
-      return extra.agendaView;
-    }
-    try {
-      return localStorage.getItem(VIEW_STORAGE_KEY) === "list" ? "list" : "grid";
-    } catch {
-      return "grid";
-    }
-  });
-
-  React.useEffect(() => {
-    if (extra.agendaView === "list" || extra.agendaView === "grid") {
-      setViewMode(extra.agendaView);
-    }
-  }, [extra.agendaView]);
+  const [viewMode, handleChangeView] = useViewModePref<AgendaViewMode>(
+    "agendaView",
+    ["grid", "list"],
+    "grid",
+    VIEW_STORAGE_KEY,
+  );
   const [openKebabId, setOpenKebabId] = React.useState<number | null>(null);
 
   const [detailItem, setDetailItem] = React.useState<AgendaRow | null>(null);
@@ -121,17 +112,9 @@ export function AgendaPage() {
   const [pendingFiles, setPendingFiles] = React.useState<PendingFotoFile[]>([]);
   const [uploadStatus, setUploadStatus] = React.useState<string>("");
   const [deleteTarget, setDeleteTarget] = React.useState<AgendaRow | null>(null);
-
-  // Simpan preferensi viewMode ke localStorage + DB (extra.agendaView)
-  function handleChangeView(mode: AgendaViewMode) {
-    setViewMode(mode);
-    setExtraPref("agendaView", mode);
-    try {
-      localStorage.setItem(VIEW_STORAGE_KEY, mode);
-    } catch {
-      // Abaikan
-    }
-  }
+  const [activePresetId, setActivePresetId] = React.useState<string | null>(
+    null,
+  );
 
   // Tutup kebab menu saat klik di luar atau tekan Esc
   React.useEffect(() => {
@@ -192,6 +175,13 @@ export function AgendaPage() {
         angkatanId: angkatanAktif,
       }),
     enabled: Boolean(user?.id),
+  });
+
+  const quickDataQuery = useQuery({
+    queryKey: ["agenda", "quick-data", angkatanAktif],
+    queryFn: () => fetchAgendaQuickData(angkatanAktif),
+    enabled: formOpen && !editingItem && Boolean(user?.id),
+    staleTime: 2 * 60_000,
   });
 
   const sekbidList = sekbidQuery.data || [];
@@ -388,6 +378,7 @@ export function AgendaPage() {
 
   function discardAgendaDraft() {
     agendaDraft.clearDraft();
+    setActivePresetId(null);
     pendingFiles.forEach((p) => URL.revokeObjectURL(p.previewUrl));
     setPendingFiles([]);
     setRemovedPaths([]);
@@ -423,8 +414,29 @@ export function AgendaPage() {
     setRemovedPaths([]);
     setEditingItem(null);
     setFromKalenderId(null);
+    setActivePresetId(null);
     setUploadStatus("");
     setFormOpen(false);
+  }
+
+  function handleApplyPreset(preset: AgendaQuickPreset) {
+    setForm((prev) => ({
+      ...prev,
+      sekbid_id:
+        bisaGlobal && !prev.sekbid_id && preset.sekbidId
+          ? String(preset.sekbidId)
+          : prev.sekbid_id,
+      judul: preset.judul.slice(0, 80),
+      tanggal: preset.tanggal || localTodayYmd(),
+      lokasi: preset.lokasi.slice(0, 80),
+      deskripsi: preset.deskripsi.slice(0, 500),
+    }));
+    if (preset.kalenderId) {
+      setFromKalenderId(preset.kalenderId);
+    } else {
+      setFromKalenderId(null);
+    }
+    setActivePresetId(preset.id);
   }
 
   function openCreate() {
@@ -434,6 +446,7 @@ export function AgendaPage() {
     }
     setEditingItem(null);
     setFromKalenderId(null);
+    setActivePresetId(null);
     setExistingFotos([]);
     setRemovedPaths([]);
     setPendingFiles([]);
@@ -735,8 +748,8 @@ export function AgendaPage() {
       <OsisHero
         icon={CalendarDays}
         iconTone="yellow"
-        title="AGENDA OSIS"
-        subtitle="Rekam jejak kegiatan yang sudah dilaksanakan — dikelompokkan per hari, lengkap dengan lokasi, pengunggah, dan dokumentasi."
+        title="AGENDA"
+        subtitle="Catatan kegiatan yang telah dilaksanakan, disusun berdasarkan hari dan dilengkapi dengan informasi lokasi, nama pengunggah, serta dokumentasi kegiatan."
       />
 
       {/* Smart FAB melayang kanan bawah */}
@@ -852,6 +865,10 @@ export function AgendaPage() {
         draftSavedAt={agendaDraft.savedAt}
         draftFileCount={agendaDraft.restoredFileCount}
         onDiscardDraft={discardAgendaDraft}
+        quickData={quickDataQuery.data}
+        quickLoading={quickDataQuery.isLoading}
+        activePresetId={activePresetId}
+        onApplyPreset={handleApplyPreset}
       />
 
       <ConfirmDialog

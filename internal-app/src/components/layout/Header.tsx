@@ -148,8 +148,21 @@ export function Header({ onOpenMobile }: HeaderProps) {
   const [simDialogOpen, setSimDialogOpen] = React.useState(false);
   const [simMounted, setSimMounted] = React.useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = React.useState(false);
+  const [headerScrolled, setHeaderScrolled] = React.useState(false);
   const logoutConfirmRef = React.useRef<HTMLButtonElement>(null);
   const logoutCancelRef = React.useRef<HTMLButtonElement>(null);
+
+  // Munculkan gradasi header secara halus begitu halaman di-scroll
+  React.useEffect(() => {
+    const sync = () => {
+      const y = window.scrollY || document.documentElement.scrollTop || 0;
+      const next = y > 8;
+      setHeaderScrolled((prev) => (prev === next ? prev : next));
+    };
+    sync();
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => window.removeEventListener("scroll", sync);
+  }, [location.pathname]);
 
   // Tombol Back HP / browser menutup menu titik-tiga
   useOverlayBackClose(moreOpen, () => setMoreOpen(false));
@@ -335,9 +348,16 @@ export function Header({ onOpenMobile }: HeaderProps) {
 
   return (
     <>
+      <div
+        aria-hidden="true"
+        className={cn(
+          "osis-header-scrim print:hidden",
+          headerScrolled && "is-scrolled",
+        )}
+      />
       <header
         data-osis-header="1"
-        className="sticky top-0 z-30 print:hidden flex h-16 lg:h-[76.4px] items-center justify-between gap-2.5 border-b-[3px] border-[var(--bd)] bg-[var(--surface)] px-3 sm:px-5"
+        className="osis-header print:hidden flex h-16 lg:h-[76.4px] items-center justify-between gap-2.5 px-3 sm:px-5"
       >
         {/* KIRI: Mobile = Hamburger + Brand; Desktop = Ikon Merah + Judul Halaman Besar */}
         <div className="flex items-center gap-2 min-w-0 flex-1">

@@ -130,7 +130,7 @@ export function AppShell() {
         />
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="osis-app-shell-main flex min-w-0 flex-1 flex-col">
         <Header onOpenMobile={() => setMobileOpen(true)} />
         <main className="osis-app-main mx-auto w-full max-w-[1280px] min-w-0 flex-1 px-3.5 pt-4 pb-28 sm:px-5 sm:pt-5 lg:pb-24">
           {/* Banner permanen saat Mode Uji OSIS aktif (Mobile & Desktop) */}

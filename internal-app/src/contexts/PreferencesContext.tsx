@@ -20,11 +20,43 @@ import {
 
 const RAIL_STORAGE_KEY = "osis_internal_sidebar_collapsed";
 const CLOSED_GROUPS_KEY = "osis_internal_closed_groups";
+const SIDEBAR_WIDTH_KEY = "osis_internal_sidebar_width";
 const DASH_PREFS_KEY = "osis_internal_dash_prefs_v1";
+const EXTRA_PREFS_KEY = "osis_internal_extra_prefs_v1";
+
+function clampSidebarWidth(val: unknown): number | undefined {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return undefined;
+  return Math.min(440, Math.max(216, Math.round(n)));
+}
+
+function readLocalExtra(): Record<string, unknown> {
+  try {
+    const raw = localStorage.getItem(EXTRA_PREFS_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw) as unknown;
+      if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+        return obj as Record<string, unknown>;
+      }
+    }
+  } catch {
+    // Abaikan
+  }
+  return {};
+}
+
+function writeLocalExtra(next: Record<string, unknown>) {
+  try {
+    localStorage.setItem(EXTRA_PREFS_KEY, JSON.stringify(next));
+  } catch {
+    // Abaikan
+  }
+}
 
 function readLocalSidebar(): SidebarPrefs {
   let collapsed = false;
   let closedGroups: string[] = [];
+  let width: number | undefined;
   try {
     collapsed = localStorage.getItem(RAIL_STORAGE_KEY) === "1";
     const raw = localStorage.getItem(CLOSED_GROUPS_KEY);
@@ -32,10 +64,14 @@ function readLocalSidebar(): SidebarPrefs {
       const arr = JSON.parse(raw) as unknown;
       if (Array.isArray(arr)) closedGroups = arr.map(String);
     }
+    const rawWidth = localStorage.getItem(SIDEBAR_WIDTH_KEY);
+    if (rawWidth !== null) {
+      width = clampSidebarWidth(rawWidth);
+    }
   } catch {
     // Abaikan
   }
-  return { collapsed, closedGroups };
+  return { collapsed, closedGroups, ...(width !== undefined ? { width } : {}) };
 }
 
 function writeLocalSidebar(next: SidebarPrefs) {
@@ -48,6 +84,10 @@ function writeLocalSidebar(next: SidebarPrefs) {
         CLOSED_GROUPS_KEY,
         JSON.stringify(next.closedGroups),
       );
+    }
+    const clampedWidth = clampSidebarWidth(next.width);
+    if (clampedWidth !== undefined) {
+      localStorage.setItem(SIDEBAR_WIDTH_KEY, String(clampedWidth));
     }
   } catch {
     // Abaikan
@@ -124,28 +164,55 @@ export function PreferencesProvider({
   const [dashboard, setDashboardState] = React.useState<DashboardPrefs>(
     readLocalDashboard,
   );
-  const [extra, setExtraState] = React.useState<Record<string, unknown>>({});
+  const [extra, setExtraState] = React.useState<Record<string, unknown>>(
+    readLocalExtra,
+  );
   const [isSaving, setIsSaving] = React.useState(false);
   const [lastSyncedAt, setLastSyncedAt] = React.useState<string | null>(null);
 
-  // Batch & debounce penyimpanan ke DB biar tidak spam saat user klik cepat
+  // Batch, debounce 600ms & single-flight queue biar klik cepat tidak balapan / mental B -> A -> B
   const pendingPatchRef = React.useRef<UserPreferencesPatch | null>(null);
   const flushTimerRef = React.useRef<number | null>(null);
+  const inFlightRef = React.useRef(false);
+  const localMutationSeqRef = React.useRef(0);
+  const hydratedUserIdRef = React.useRef<number | null>(null);
+  const activeUserIdRef = React.useRef<number | null>(userId);
+  activeUserIdRef.current = userId;
   const errorNotifiedRef = React.useRef(false);
 
   const flushToDb = React.useCallback(
-    async (targetUserId: number, patch: UserPreferencesPatch) => {
+    async (targetUserId: number) => {
+      if (
+        inFlightRef.current ||
+        !pendingPatchRef.current ||
+        activeUserIdRef.current !== targetUserId
+      ) {
+        return;
+      }
+
+      const toSend = pendingPatchRef.current;
+      pendingPatchRef.current = null;
+      const seqAtSend = localMutationSeqRef.current;
+
+      inFlightRef.current = true;
       setIsSaving(true);
       try {
-        const saved = await saveUserPreferences(targetUserId, patch);
-        setLastSyncedAt(saved.updated_at || new Date().toISOString());
+        const saved = await saveUserPreferences(targetUserId, toSend);
+        if (activeUserIdRef.current !== targetUserId) return;
+
+        // Kunci hydratedUserId sebelum setQueryData agar echo hasil save sendiri tidak pernah re-hydrate UI
+        hydratedUserIdRef.current = targetUserId;
         errorNotifiedRef.current = false;
-        queryClient.setQueryData<UserPreferencesData>(
-          ["user-preferences", targetUserId],
-          saved,
-        );
+
+        if (localMutationSeqRef.current === seqAtSend) {
+          setLastSyncedAt(saved.updated_at || new Date().toISOString());
+          queryClient.setQueryData<UserPreferencesData>(
+            ["user-preferences", targetUserId],
+            saved,
+          );
+        }
       } catch (err) {
-        if (!errorNotifiedRef.current) {
+        if (activeUserIdRef.current === targetUserId && !errorNotifiedRef.current) {
           errorNotifiedRef.current = true;
           toast.error(
             err instanceof Error
@@ -154,7 +221,20 @@ export function PreferencesProvider({
           );
         }
       } finally {
-        setIsSaving(false);
+        inFlightRef.current = false;
+        if (
+          activeUserIdRef.current === targetUserId &&
+          pendingPatchRef.current
+        ) {
+          if (flushTimerRef.current === null) {
+            flushTimerRef.current = window.setTimeout(() => {
+              flushTimerRef.current = null;
+              void flushToDb(targetUserId);
+            }, 250);
+          }
+        } else {
+          setIsSaving(false);
+        }
       }
     },
     [queryClient],
@@ -164,6 +244,8 @@ export function PreferencesProvider({
     (patch: UserPreferencesPatch) => {
       // Jangan pernah menimpa preferensi DB akun target saat Mode Uji Super Admin
       if (!userId || isSimulasi) return;
+
+      localMutationSeqRef.current += 1;
 
       const cur = pendingPatchRef.current || {};
       const merged: UserPreferencesPatch = { ...cur };
@@ -204,19 +286,41 @@ export function PreferencesProvider({
       const uidSnapshot = userId;
       flushTimerRef.current = window.setTimeout(() => {
         flushTimerRef.current = null;
-        const toSend = pendingPatchRef.current;
-        pendingPatchRef.current = null;
-        if (toSend) void flushToDb(uidSnapshot, toSend);
-      }, 350);
+        void flushToDb(uidSnapshot);
+      }, 600);
     },
     [userId, isSimulasi, flushToDb],
   );
 
-  // Bersihkan timer pending saat ganti akun / unmount
+  // Flush segera jika tab disembunyikan atau halaman ditutup agar perubahan terakhir dalam jendela 600ms tidak hilang
   React.useEffect(() => {
+    const flushNow = () => {
+      const uid = activeUserIdRef.current;
+      if (!uid || !pendingPatchRef.current || inFlightRef.current) return;
+      if (flushTimerRef.current !== null) {
+        window.clearTimeout(flushTimerRef.current);
+        flushTimerRef.current = null;
+      }
+      void flushToDb(uid);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flushNow();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flushNow);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flushNow);
+    };
+  }, [flushToDb]);
+
+  // Reset bersih saat ganti akun
+  React.useEffect(() => {
+    localMutationSeqRef.current = 0;
+    hydratedUserIdRef.current = null;
+    pendingPatchRef.current = null;
     setMenuFavoritState(readUserPins(userId));
     setLastSyncedAt(null);
-    pendingPatchRef.current = null;
     if (flushTimerRef.current !== null) {
       window.clearTimeout(flushTimerRef.current);
       flushTimerRef.current = null;
@@ -239,14 +343,23 @@ export function PreferencesProvider({
     staleTime: 5 * 60_000,
   });
 
-  // Hydrate semua preferensi dari DB begitu data tiba
-  const hydratedKeyRef = React.useRef<string>("");
+  // Hydrate sekali per userId agar hasil save sendiri atau refetch lambat tidak pernah membalikkan state UI
   React.useEffect(() => {
     if (!userId || !prefsQuery.data) return;
+    if (hydratedUserIdRef.current === userId) return;
+
+    // Jika user sudah mengubah preferensi lokal sebelum fetch awal selesai, jangan timpa
+    if (
+      localMutationSeqRef.current > 0 ||
+      pendingPatchRef.current !== null ||
+      inFlightRef.current
+    ) {
+      hydratedUserIdRef.current = userId;
+      return;
+    }
+
     const remote = prefsQuery.data;
-    const key = `${userId}:${remote.updated_at || "empty"}`;
-    if (hydratedKeyRef.current === key) return;
-    hydratedKeyRef.current = key;
+    hydratedUserIdRef.current = userId;
 
     // 1. Menu Favorit
     if (remote.menu_favorit !== null) {
@@ -266,6 +379,7 @@ export function PreferencesProvider({
     // 3. Sidebar
     if (remote.sidebar && Object.keys(remote.sidebar).length > 0) {
       setSidebarState((prev) => {
+        const nextWidth = clampSidebarWidth(remote.sidebar.width) ?? prev.width;
         const next: SidebarPrefs = {
           collapsed:
             typeof remote.sidebar.collapsed === "boolean"
@@ -274,6 +388,7 @@ export function PreferencesProvider({
           closedGroups: Array.isArray(remote.sidebar.closedGroups)
             ? remote.sidebar.closedGroups.map(String)
             : prev.closedGroups,
+          ...(nextWidth !== undefined ? { width: nextWidth } : {}),
         };
         if (!isSimulasi) writeLocalSidebar(next);
         return next;
@@ -302,7 +417,11 @@ export function PreferencesProvider({
 
     // 5. Extra
     if (remote.extra && Object.keys(remote.extra).length > 0) {
-      setExtraState(remote.extra);
+      setExtraState((prev) => {
+        const next = { ...prev, ...remote.extra };
+        if (!isSimulasi) writeLocalExtra(next);
+        return next;
+      });
     }
 
     setLastSyncedAt(remote.updated_at);
@@ -379,10 +498,14 @@ export function PreferencesProvider({
 
   const setExtraPref = React.useCallback(
     (key: string, value: unknown) => {
-      setExtraState((prev) => ({ ...prev, [key]: value }));
+      setExtraState((prev) => {
+        const next = { ...prev, [key]: value };
+        if (!isSimulasi) writeLocalExtra(next);
+        return next;
+      });
       enqueuePatch({ extra: { [key]: value } });
     },
-    [enqueuePatch],
+    [isSimulasi, enqueuePatch],
   );
 
   const value = React.useMemo<PreferencesContextValue>(
@@ -433,4 +556,67 @@ export function usePreferences(): PreferencesContextValue {
     );
   }
   return ctx;
+}
+
+/**
+ * Preferensi mode tampilan (grid/list/table/month) yang sinkron ke DB (`extra[prefKey]`)
+ * dengan cache `localStorage` instan 0ms dan kompatibel dengan key lokal lama.
+ */
+export function useViewModePref<T extends string>(
+  prefKey: string,
+  allowed: readonly T[],
+  fallback: T,
+  legacyLocalKey?: string,
+): readonly [T, (next: T) => void] {
+  const { extra, setExtraPref } = usePreferences();
+  const allowedRef = React.useRef(allowed);
+  allowedRef.current = allowed;
+
+  const isAllowed = (val: unknown): val is T =>
+    typeof val === "string" && (allowedRef.current as readonly string[]).includes(val);
+
+  const remoteVal = extra[prefKey];
+
+  const [mode, setModeState] = React.useState<T>(() => {
+    if (isAllowed(remoteVal)) return remoteVal;
+    if (legacyLocalKey) {
+      try {
+        const raw = localStorage.getItem(legacyLocalKey);
+        if (isAllowed(raw)) return raw;
+      } catch {
+        // Abaikan
+      }
+    }
+    return fallback;
+  });
+
+  React.useEffect(() => {
+    if (isAllowed(remoteVal)) {
+      setModeState(remoteVal);
+      if (legacyLocalKey) {
+        try {
+          localStorage.setItem(legacyLocalKey, remoteVal);
+        } catch {
+          // Abaikan
+        }
+      }
+    }
+  }, [remoteVal, legacyLocalKey]);
+
+  const setMode = React.useCallback(
+    (next: T) => {
+      setModeState(next);
+      setExtraPref(prefKey, next);
+      if (legacyLocalKey) {
+        try {
+          localStorage.setItem(legacyLocalKey, next);
+        } catch {
+          // Abaikan
+        }
+      }
+    },
+    [prefKey, legacyLocalKey, setExtraPref],
+  );
+
+  return [mode, setMode] as const;
 }

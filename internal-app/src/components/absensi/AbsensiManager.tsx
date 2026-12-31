@@ -101,8 +101,8 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
   const isKegiatan = mode === "kegiatan";
   const pageTitle = isKegiatan ? "Absensi Kegiatan" : "Absensi Pengurus";
   const pageSub = isKegiatan
-    ? "Pantau kehadiran kegiatan OSIS, izin, sakit, alpha, hingga Absen QR dinamis dengan draft terjadwal."
-    : "Pantau kehadiran rapat, izin, sakit, alpha, hingga Absen QR dinamis dengan draft terjadwal.";
+    ? "Catatan kehadiran anggota OSIS dalam setiap kegiatan, termasuk keterangan izin, sakit dan tanpa keterangan melalui sistem absensi QR yang dapat dijadwalkan."
+    : "Catatan kehadiran pengurus dalam setiap kumpulan rutin, termasuk keterangan izin, sakit dan tanpa keterangan melalui sistem absensi QR yang dapat dijadwalkan.";
   const focusStorageKey = `${isKegiatan ? "absensi_kegiatan_tahun_fokus" : "absensi_tahun_fokus"}${angkatanAktif ? `_ang_${angkatanAktif}` : ""}`;
   const logAction = isKegiatan ? "simpan_absensi_kegiatan" : "simpan_absensi";
 
@@ -1373,7 +1373,7 @@ export function AbsensiManager({ mode }: AbsensiManagerProps) {
         icon={ClipboardCheck}
         iconTone="yellow"
         kicker="SEKRETARIS OSIS"
-        title={pageTitle}
+        title={isKegiatan ? "ABSENSI KEGIATAN" : "ABSENSI PENGURUS"}
         subtitle={pageSub}
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">

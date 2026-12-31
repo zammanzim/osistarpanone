@@ -214,7 +214,7 @@ export function OsisDetailDialog({
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <span
               className={cn(
-                "flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[11px] border-2 border-[var(--bd)] shadow-[2px_2px_0_var(--sh)]",
+                "flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[11px] border-[1.5px] border-[var(--bd)]",
                 ICON_TONE_CLS[view.iconTone],
               )}
             >
@@ -244,7 +244,7 @@ export function OsisDetailDialog({
             onClick={() => onOpenChange(false)}
             aria-label="Tutup"
             title="Tutup (Esc)"
-            className="inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--red)] hover:text-white active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer"
+            className="inline-flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-[10px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--red)] hover:text-white active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={2.5} />
           </button>

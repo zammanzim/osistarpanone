@@ -2,6 +2,7 @@ import {
   isTabunganKeluar,
   type TabunganPersonGroup,
 } from "@/api/tabungan";
+import { OsisPrintHeader } from "@/components/osis/OsisPrintHeader";
 import { formatRupiah } from "@/lib/utils";
 import { fmtTanggalPendek } from "./tabungan-helpers";
 
@@ -25,6 +26,8 @@ export function TabunganPrintReport({ printGroup }: TabunganPrintReportProps) {
             background: #ffffff !important;
             color: #111111 !important;
             padding: 18px !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>
@@ -56,21 +59,10 @@ export function TabunganPrintReport({ printGroup }: TabunganPrintReportProps) {
                   margin: "0 auto",
                 }}
               >
-                <div
-                  style={{
-                    textAlign: "center",
-                    borderBottom: "3px solid #111",
-                    paddingBottom: "10px",
-                    marginBottom: "14px",
-                  }}
-                >
-                  <div style={{ fontSize: "18px", fontWeight: 900 }}>
-                    TABUNGAN PENGURUS OSIS
-                  </div>
-                  <div style={{ fontSize: "12px" }}>
-                    SMK Taruna Harapan 1 Cipatat — {printGroup.nama}
-                  </div>
-                </div>
+                <OsisPrintHeader
+                  title="LAPORAN TABUNGAN PENGURUS"
+                  lines={[printGroup.nama]}
+                />
                 <table
                   style={{
                     fontSize: "13px",

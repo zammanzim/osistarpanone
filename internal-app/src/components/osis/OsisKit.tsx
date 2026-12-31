@@ -59,7 +59,7 @@ export function OsisHero({
           </div>
           <div className="min-w-0 flex-1">
             {kicker && (
-              <div className="text-[10.5px] font-black uppercase tracking-[0.1em] text-[var(--red)] mb-0.5">
+              <div className="text-[11px] font-black uppercase tracking-[0.1em] text-[var(--red)] mb-0.5">
                 {kicker}
               </div>
             )}
@@ -67,7 +67,7 @@ export function OsisHero({
               {title}
             </h2>
             {subtitle && (
-              <p className="mt-1 text-xs sm:text-[13px] font-semibold leading-relaxed text-[var(--gray)] max-w-[64ch]">
+              <p className="mt-1 text-xs sm:text-[13.5px] font-semibold leading-relaxed text-[var(--gray)] max-w-[64ch]">
                 {subtitle}
               </p>
             )}
@@ -127,7 +127,7 @@ export function OsisStatCard({
         ? "bg-[#fffbeb] dark:bg-[#2a2112]"
         : surface === "yellow"
           ? "bg-[var(--yellow)] text-[var(--on-yellow)]"
-          : "bg-[var(--surface)]";
+          : "osis-glass-card";
 
   const interactive = Boolean(onClick || to);
 
@@ -135,7 +135,7 @@ export function OsisStatCard({
     <div
       onClick={onClick}
       className={cn(
-        "flex h-full flex-col justify-between gap-2 rounded-[18px] border-[2.5px] border-[var(--bd)] p-3.5 sm:p-4 shadow-[3.5px_3.5px_0_var(--sh)]",
+        "flex h-full flex-col justify-between gap-2 rounded-[18px] border-[2.5px] border-[var(--bd)] p-3.5 sm:p-4 shadow-[3px_3px_0_var(--sh)]",
         surfaceClass,
         interactive && "nb-interactive-sm cursor-pointer",
         active && "ring-2 ring-[var(--red)] ring-offset-2 ring-offset-[var(--paper)]",
@@ -145,7 +145,7 @@ export function OsisStatCard({
       <div className="flex items-center justify-between gap-2">
         <span
           className={cn(
-            "text-[10.5px] font-black uppercase tracking-[0.07em] truncate",
+            "text-[11px] font-black uppercase tracking-[0.07em] truncate",
             surface === "yellow"
               ? "text-[var(--on-yellow)]/80"
               : "text-[var(--gray)]",
@@ -155,7 +155,7 @@ export function OsisStatCard({
         </span>
         <span
           className={cn(
-            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-2 border-[var(--bd)] shadow-[1.5px_1.5px_0_var(--sh)]",
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-[1.5px] border-[var(--bd)]",
             ICON_TONE_CLASS[tone],
           )}
         >
@@ -175,7 +175,7 @@ export function OsisStatCard({
         {sub && (
           <div
             className={cn(
-              "mt-1 text-[11px] font-bold leading-snug",
+              "mt-1 text-[11.5px] font-bold leading-snug",
               surface === "yellow"
                 ? "text-[var(--on-yellow)]/80"
                 : "text-[var(--gray)]",
@@ -227,7 +227,7 @@ export function OsisPanel({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-col rounded-[20px] border-[3px] border-[var(--bd)] bg-[var(--surface)] shadow-[4px_4px_0_var(--sh)] overflow-hidden",
+        "flex shrink-0 flex-col rounded-[20px] border-[3px] border-[var(--bd)] osis-glass-card shadow-[4px_4px_0_var(--sh)] overflow-hidden",
         variant === "amber" && "osis-panel-amber",
         className,
       )}
@@ -238,7 +238,7 @@ export function OsisPanel({
             {Icon && (
               <span
                 className={cn(
-                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-2 border-[var(--bd)] shadow-[1.5px_1.5px_0_var(--sh)]",
+                  "flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] border-[1.5px] border-[var(--bd)]",
                   ICON_TONE_CLASS[iconTone],
                 )}
               >
@@ -252,7 +252,7 @@ export function OsisPanel({
                 </h3>
               )}
               {subtitle && (
-                <p className="truncate text-[11px] font-semibold text-[var(--gray)]">
+                <p className="truncate text-[11.5px] font-semibold text-[var(--gray)]">
                   {subtitle}
                 </p>
               )}
@@ -281,7 +281,7 @@ export function OsisGoPill({
   children: React.ReactNode;
 }) {
   const cls =
-    "inline-flex items-center gap-1 rounded-full border-2 border-[var(--bd)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] shadow-[1.5px_1.5px_0_var(--sh)] transition-colors hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]";
+    "inline-flex items-center gap-1 rounded-full border-[1.5px] border-[var(--bd)] bg-[var(--paper-2)] px-3 py-1 text-[11.5px] font-extrabold text-[var(--ink)] transition-colors hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)]";
   if (href) {
     return (
       <a href={href} target="_blank" rel="noreferrer" className={cls}>
@@ -365,7 +365,7 @@ export function OsisKvTile({
   return (
     <div
       className={cn(
-        "min-w-0 rounded-[14px] border-2 border-[var(--bd)] bg-[var(--paper)] p-3 shadow-[2px_2px_0_rgba(15,10,11,0.12)]",
+        "min-w-0 rounded-[14px] border-[1.5px] border-[var(--line)] bg-[var(--paper)] p-3.5",
         wide && "col-span-2",
       )}
     >
@@ -378,11 +378,11 @@ export function OsisKvTile({
         >
           <Icon className="h-3.5 w-3.5" />
         </span>
-        <span className="truncate text-[10px] font-black uppercase tracking-[0.06em] text-[var(--gray)]">
+        <span className="truncate text-[11px] font-black uppercase tracking-[0.06em] text-[var(--gray)]">
           {label}
         </span>
       </div>
-      <div className="mt-1.5 text-xs sm:text-[13px] font-extrabold text-[var(--ink)] break-words">
+      <div className="mt-1.5 text-[13px] font-extrabold text-[var(--ink)] break-words">
         {value || "-"}
       </div>
     </div>
@@ -543,7 +543,7 @@ export function OsisWorkspace({
             aria-selected={activeTab === "main"}
             onClick={() => selectTab("main")}
             className={cn(
-              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2 text-xs font-black transition-colors cursor-pointer",
+              "relative z-10 flex min-w-0 min-h-[40px] items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2.5 text-xs font-black transition-colors cursor-pointer",
               activeTab === "main"
                 ? "text-[var(--on-yellow)]"
                 : "text-[var(--gray)] hover:text-[var(--ink)]",
@@ -573,7 +573,7 @@ export function OsisWorkspace({
             aria-selected={activeTab === "side"}
             onClick={() => selectTab("side")}
             className={cn(
-              "relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2 text-xs font-black transition-colors cursor-pointer",
+              "relative z-10 flex min-w-0 min-h-[40px] items-center justify-center gap-1.5 rounded-[11px] border-2 border-transparent px-2.5 py-2.5 text-xs font-black transition-colors cursor-pointer",
               activeTab === "side"
                 ? "text-[var(--on-yellow)]"
                 : "text-[var(--gray)] hover:text-[var(--ink)]",

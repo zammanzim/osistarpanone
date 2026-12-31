@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { KasJenis, KasRingkasBulan } from "@/api/keuangan";
 import { cn, formatRupiah } from "@/lib/utils";
+import { OsisSparkline } from "@/components/osis/OsisCharts";
 import { OsisPanel, OsisStatCard } from "@/components/osis/OsisKit";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -161,6 +162,20 @@ export function KeuanganSidebarSummary({
     () => [...perBulan].slice(0, 6).reverse(),
     [perBulan],
   );
+
+  const saldoSparkPoints = React.useMemo(() => {
+    let running = 0;
+    return chartMonths.map((b) => {
+      const delta = b.masuk - b.keluar;
+      running += delta;
+      return {
+        key: b.ym,
+        label: fmtBulanSingkat(b.ym),
+        value: running,
+        delta,
+      };
+    });
+  }, [chartMonths]);
 
   const activeMonth = React.useMemo(() => {
     if (perBulan.length === 0) return null;
@@ -539,6 +554,16 @@ export function KeuanganSidebarSummary({
                 })}
               </div>
             </div>
+
+            {/* Area Sparkline Tren Saldo Kumulatif */}
+            {saldoSparkPoints.length >= 2 && (
+              <OsisSparkline
+                points={saldoSparkPoints}
+                formatValue={fmtRupiahSingkat}
+                activeKey={activeMonth?.ym || null}
+                onSelect={(key) => setSelectedYm(key)}
+              />
+            )}
 
             {/* Sorotan Bulan Terpilih */}
             {activeMonth &&

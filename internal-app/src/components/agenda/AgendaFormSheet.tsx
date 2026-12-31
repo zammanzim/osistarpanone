@@ -8,7 +8,7 @@ import {
   Save,
   X,
 } from "lucide-react";
-import type { AgendaFoto } from "@/api/agenda";
+import type { AgendaFoto, AgendaQuickData } from "@/api/agenda";
 import type { SekbidRow } from "@/api/kalender";
 import { getThumb } from "@/lib/r2";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgendaFormState, PendingFotoFile } from "./agenda-helpers";
+import type { AgendaQuickPreset } from "./agenda-presets";
+import { AgendaQuickPick } from "./AgendaQuickPick";
 
 export interface AgendaFormSheetProps {
   open: boolean;
@@ -42,6 +44,10 @@ export interface AgendaFormSheetProps {
   draftSavedAt?: number | null;
   draftFileCount?: number;
   onDiscardDraft?: () => void;
+  quickData?: AgendaQuickData;
+  quickLoading?: boolean;
+  activePresetId?: string | null;
+  onApplyPreset?: (preset: AgendaQuickPreset) => void;
 }
 
 export function AgendaFormSheet({
@@ -64,9 +70,21 @@ export function AgendaFormSheet({
   draftSavedAt = null,
   draftFileCount = 0,
   onDiscardDraft,
+  quickData,
+  quickLoading = false,
+  activePresetId = null,
+  onApplyPreset,
 }: AgendaFormSheetProps) {
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [dragOver, setDragOver] = React.useState(false);
+
+  const activeSekbidId = form.sekbid_id ? Number(form.sekbid_id) : null;
+  const activeSekbidNama = React.useMemo(() => {
+    if (!activeSekbidId) return "";
+    return (
+      sekbidList.find((s) => Number(s.id) === activeSekbidId)?.nama || ""
+    );
+  }, [activeSekbidId, sekbidList]);
 
   return (
     <OsisSheet
@@ -114,6 +132,20 @@ export function AgendaFormSheet({
           fileCount={draftFileCount}
           onDiscard={onDiscardDraft}
           className="mb-4"
+        />
+      )}
+      {!isEditing && onApplyPreset && (
+        <AgendaQuickPick
+          open={open}
+          sekbidId={activeSekbidId}
+          sekbidNama={activeSekbidNama}
+          quickData={quickData}
+          quickLoading={quickLoading}
+          activePresetId={activePresetId}
+          isSaving={isSaving}
+          canQuickSave={Boolean(form.judul.trim())}
+          onApplyPreset={onApplyPreset}
+          onQuickSave={onSave}
         />
       )}
       <div className="osis-fcols">

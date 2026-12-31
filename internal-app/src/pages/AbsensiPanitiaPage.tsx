@@ -987,8 +987,8 @@ export function AbsensiPanitiaPage() {
         icon={UserCheck}
         iconTone="yellow"
         kicker="SEKRETARIS · KEPANITIAAN"
-        title="Absen Khusus Panitia"
-        subtitle="Tetapkan siapa saja pengurus yang bertugas jadi panitia di hari acara, lalu cek cepat kehadirannya di lapangan."
+        title="ABSEN KHUSUS PANITIA"
+        subtitle="Tentukan pengurus yang bertugas sebagai panitia dalam setiap kegiatan, lalu catat kehadiran mereka untuk memastikan tugas berjalan dengan baik."
         footer={
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold uppercase tracking-[0.06em] text-[var(--gray)]">

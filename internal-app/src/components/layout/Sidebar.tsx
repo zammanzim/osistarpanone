@@ -4,8 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ChevronDown,
-  ChevronsLeft,
-  ChevronsRight,
   ExternalLink,
   Flame,
   FolderPlus,
@@ -69,6 +67,16 @@ import {
 
 const SIDEBAR_SCROLL_KEY = "osis_internal_sidebar_scroll";
 const MAX_UNDO_STEPS = 30;
+const SIDEBAR_DEFAULT_WIDTH = 280;
+const SIDEBAR_RAIL_WIDTH = 72;
+const SIDEBAR_MIN_WIDTH = 216;
+const SIDEBAR_MAX_WIDTH = 440;
+const SIDEBAR_COLLAPSE_THRESHOLD = 144;
+const SIDEBAR_EXPAND_THRESHOLD = 184;
+
+function clampDesktopSidebarWidth(val: number): number {
+  return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, Math.round(val)));
+}
 
 function readSavedSidebarScroll(): number {
   try {
@@ -137,6 +145,9 @@ export function Sidebar({
   const desktopNavRef = React.useRef<HTMLElement>(null);
   const mobileNavRef = React.useRef<HTMLElement>(null);
   const drawerPanelRef = React.useRef<HTMLDivElement>(null);
+  const desktopAsideRef = React.useRef<HTMLElement>(null);
+  const resizeHandleRef = React.useRef<HTMLDivElement>(null);
+  const liveWidthRef = React.useRef<number | null>(null);
   const savedScrollTopRef = React.useRef<number>(readSavedSidebarScroll());
 
   const [query, setQuery] = React.useState("");
@@ -326,6 +337,247 @@ export function Sidebar({
   });
 
   const closedGroups = sidebarPrefs.closedGroups || [];
+  const savedWidth = React.useMemo(() => {
+    const n = Number(sidebarPrefs.width);
+    return Number.isFinite(n)
+      ? clampDesktopSidebarWidth(n)
+      : SIDEBAR_DEFAULT_WIDTH;
+  }, [sidebarPrefs.width]);
+
+  // --- Desktop Drag Resize State (direct DOM + rAF, 0 re-render per frame) ---
+  const [dragCollapsed, setDragCollapsed] = React.useState<boolean | null>(null);
+  const focusSearchAfterExpandRef = React.useRef(false);
+  const snapTimerRef = React.useRef<number | null>(null);
+  const dragSessionRef = React.useRef<{
+    cleanup: () => void;
+  } | null>(null);
+
+  const triggerSnap = React.useCallback((aside: HTMLElement) => {
+    aside.dataset.snapping = "1";
+    if (snapTimerRef.current !== null) {
+      window.clearTimeout(snapTimerRef.current);
+    }
+    snapTimerRef.current = window.setTimeout(() => {
+      snapTimerRef.current = null;
+      delete aside.dataset.snapping;
+    }, 260);
+  }, []);
+
+  React.useEffect(() => {
+    if (!collapsed && focusSearchAfterExpandRef.current) {
+      focusSearchAfterExpandRef.current = false;
+      desktopSearchRef.current?.focus();
+    }
+  }, [collapsed]);
+
+  React.useEffect(() => {
+    return () => {
+      dragSessionRef.current?.cleanup();
+      dragSessionRef.current = null;
+      if (snapTimerRef.current !== null) {
+        window.clearTimeout(snapTimerRef.current);
+        snapTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const effectiveCollapsed = dragCollapsed !== null ? dragCollapsed : collapsed;
+  const isDesktopRail = effectiveCollapsed && !editMode;
+  const effectiveDesktopWidth = editMode
+    ? 380
+    : isDesktopRail
+      ? SIDEBAR_RAIL_WIDTH
+      : liveWidthRef.current ?? savedWidth;
+
+  const handleResizePointerDown = React.useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0 || editMode) return;
+      const aside = desktopAsideRef.current;
+      const handleEl = resizeHandleRef.current;
+      if (!aside || !handleEl) return;
+
+      e.preventDefault();
+      e.stopPropagation();
+
+      dragSessionRef.current?.cleanup();
+
+      const pointerId = e.pointerId;
+      try {
+        handleEl.setPointerCapture(pointerId);
+      } catch {
+        // Fallback ke window listeners
+      }
+
+      const startLeft = aside.getBoundingClientRect().left;
+      const rootEl = document.documentElement;
+      rootEl.dataset.osisSidebarResizing = "1";
+      handleEl.dataset.resizing = "1";
+      handleEl.dataset.zone = collapsed ? "collapse" : "active";
+
+      let curCollapsed = collapsed;
+      let lastWidth = savedWidth;
+      let appliedWidth = collapsed ? SIDEBAR_RAIL_WIDTH : savedWidth;
+      let appliedZone = collapsed ? "collapse" : "active";
+      let latestClientX = e.clientX;
+      let rafId = 0;
+      let moved = false;
+
+      const setZone = (zone: "active" | "collapse") => {
+        if (appliedZone !== zone) {
+          appliedZone = zone;
+          handleEl.dataset.zone = zone;
+        }
+      };
+
+      const applyWidth = (w: number) => {
+        if (appliedWidth !== w) {
+          appliedWidth = w;
+          aside.style.width = `${w}px`;
+        }
+      };
+
+      const applyFrame = () => {
+        rafId = 0;
+        const rawW = latestClientX - startLeft;
+
+        if (!curCollapsed) {
+          if (rawW < SIDEBAR_COLLAPSE_THRESHOLD) {
+            curCollapsed = true;
+            liveWidthRef.current = SIDEBAR_RAIL_WIDTH;
+            triggerSnap(aside);
+            applyWidth(SIDEBAR_RAIL_WIDTH);
+            setZone("collapse");
+            setDragCollapsed(true);
+            return;
+          }
+          if (rawW < SIDEBAR_MIN_WIDTH) {
+            const rubberW = Math.round(
+              SIDEBAR_MIN_WIDTH - (SIDEBAR_MIN_WIDTH - rawW) * 0.25,
+            );
+            lastWidth = SIDEBAR_MIN_WIDTH;
+            liveWidthRef.current = rubberW;
+            applyWidth(rubberW);
+            setZone(rawW < SIDEBAR_MIN_WIDTH - 24 ? "collapse" : "active");
+            return;
+          }
+          const nextW = clampDesktopSidebarWidth(rawW);
+          lastWidth = nextW;
+          liveWidthRef.current = nextW;
+          applyWidth(nextW);
+          setZone("active");
+        } else {
+          if (rawW > SIDEBAR_EXPAND_THRESHOLD) {
+            curCollapsed = false;
+            const nextW = clampDesktopSidebarWidth(rawW);
+            lastWidth = nextW;
+            liveWidthRef.current = nextW;
+            triggerSnap(aside);
+            applyWidth(nextW);
+            setZone("active");
+            setDragCollapsed(false);
+          } else {
+            setZone("collapse");
+          }
+        }
+      };
+
+      const finish = (commit: boolean) => {
+        if (rafId !== 0) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        window.removeEventListener("pointermove", onMove);
+        window.removeEventListener("pointerup", onUp);
+        window.removeEventListener("pointercancel", onCancel);
+        try {
+          if (handleEl.hasPointerCapture(pointerId)) {
+            handleEl.releasePointerCapture(pointerId);
+          }
+        } catch {
+          // Abaikan
+        }
+        delete rootEl.dataset.osisSidebarResizing;
+        delete handleEl.dataset.resizing;
+        delete handleEl.dataset.zone;
+        dragSessionRef.current = null;
+        liveWidthRef.current = null;
+        setDragCollapsed(null);
+
+        if (!commit || !moved) {
+          aside.style.width = `${collapsed ? SIDEBAR_RAIL_WIDTH : savedWidth}px`;
+          return;
+        }
+        if (curCollapsed) {
+          aside.style.width = `${SIDEBAR_RAIL_WIDTH}px`;
+          setSidebarPrefs({ collapsed: true });
+        } else {
+          if (appliedWidth < SIDEBAR_MIN_WIDTH) {
+            triggerSnap(aside);
+          }
+          aside.style.width = `${lastWidth}px`;
+          setSidebarPrefs({ collapsed: false, width: lastWidth });
+        }
+      };
+
+      const onMove = (ev: PointerEvent) => {
+        latestClientX = ev.clientX;
+        moved = true;
+        if (rafId === 0) {
+          rafId = window.requestAnimationFrame(applyFrame);
+        }
+      };
+
+      const onUp = () => finish(true);
+      const onCancel = () => finish(false);
+
+      dragSessionRef.current = {
+        cleanup: () => finish(false),
+      };
+
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onCancel);
+    },
+    [collapsed, editMode, savedWidth, setSidebarPrefs, triggerSnap],
+  );
+
+  const handleResizeDoubleClick = React.useCallback(() => {
+    if (editMode) return;
+    setSidebarPrefs({ collapsed: false, width: SIDEBAR_DEFAULT_WIDTH });
+  }, [editMode, setSidebarPrefs]);
+
+  const handleResizeKeyDown = React.useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      if (editMode) return;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        if (collapsed) return;
+        const nextW = savedWidth - 16;
+        if (nextW < SIDEBAR_MIN_WIDTH) {
+          setSidebarPrefs({ collapsed: true });
+        } else {
+          setSidebarPrefs({ collapsed: false, width: nextW });
+        }
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        if (collapsed) {
+          setSidebarPrefs({ collapsed: false, width: savedWidth });
+        } else {
+          setSidebarPrefs({
+            collapsed: false,
+            width: clampDesktopSidebarWidth(savedWidth + 16),
+          });
+        }
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setSidebarPrefs({ collapsed: true });
+      } else if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        setSidebarPrefs({ collapsed: false, width: SIDEBAR_DEFAULT_WIDTH });
+      }
+    },
+    [collapsed, editMode, savedWidth, setSidebarPrefs],
+  );
 
   // Shortcut "/" fokus search & "[" toggle rail desktop
   React.useEffect(() => {
@@ -925,8 +1177,8 @@ export function Sidebar({
         rel="noreferrer"
         onClick={() => handleExternalClick(item)}
         className={cn(
-          "group relative flex items-center gap-2.5 rounded-[12px] border-2 border-transparent px-2.5 py-2 text-[0.84rem] font-bold text-[var(--ink)] transition-all duration-150 hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px]",
-          isRailView && "justify-center px-0 h-[42px] w-[42px] mx-auto",
+          "group relative flex h-[42px] items-center gap-2.5 rounded-[12px] border-[2.5px] border-transparent text-[0.84rem] font-bold text-[var(--ink)] transition-[background-color,color,border-color,box-shadow,transform] duration-150 hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px]",
+          isRailView ? "w-[42px] pl-[5.5px] pr-[5.5px]" : "w-full pl-[5.5px] pr-2.5",
         )}
       >
         {buildInner(false)}
@@ -941,11 +1193,11 @@ export function Sidebar({
         onTouchStart={() => preloadRoute(item.path)}
         className={({ isActive }) =>
           cn(
-            "group relative flex items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-[0.84rem] font-bold transition-all duration-150",
-            isRailView && "justify-center px-0 h-[42px] w-[42px] mx-auto",
+            "group relative flex h-[42px] items-center gap-2.5 rounded-[12px] border-[2.5px] text-[0.84rem] transition-[background-color,color,border-color,box-shadow,transform] duration-150",
+            isRailView ? "w-[42px] pl-[5.5px] pr-[5.5px]" : "w-full pl-[5.5px] pr-2.5",
             isActive
-              ? "bg-[var(--red)] text-white font-extrabold border-[2.5px] border-[var(--bd)] shadow-[3px_3px_0_var(--sh)]"
-              : "text-[var(--ink)] border-2 border-transparent hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px]",
+              ? "bg-[var(--red)] text-white font-extrabold border-[var(--bd)] shadow-[3px_3px_0_var(--sh)]"
+              : "text-[var(--ink)] font-bold border-transparent hover:bg-[var(--paper-2)] active:translate-x-[1px] active:translate-y-[1px]",
           )
         }
       >
@@ -956,7 +1208,9 @@ export function Sidebar({
     if (isRailView) {
       return (
         <Tooltip key={linkKey}>
-          <TooltipTrigger asChild>{linkEl}</TooltipTrigger>
+          <TooltipTrigger asChild>
+            <span className="block w-[42px]">{linkEl}</span>
+          </TooltipTrigger>
           <TooltipContent side="right">{item.label}</TooltipContent>
         </Tooltip>
       );
@@ -988,32 +1242,55 @@ export function Sidebar({
   );
 
   const renderAside = (isMobileDrawer: boolean) => {
-    const isRailView = !isMobileDrawer && collapsed && !editMode;
+    const isRailView = !isMobileDrawer && effectiveCollapsed && !editMode;
     const navRef = isMobileDrawer ? mobileNavRef : desktopNavRef;
     const searchRef = isMobileDrawer ? mobileSearchRef : desktopSearchRef;
 
     return (
       <aside
+        ref={!isMobileDrawer ? desktopAsideRef : undefined}
         data-osis-sidebar="1"
+        style={
+          !isMobileDrawer
+            ? { width: `${effectiveDesktopWidth}px` }
+            : undefined
+        }
         className={cn(
-          "flex h-full flex-col bg-[var(--surface)] border-r-[3px] border-[var(--bd)] transition-[width] duration-200 ease-out",
-          editMode
-            ? isMobileDrawer
-              ? "w-[308px] max-w-[92vw]"
-              : "w-[380px]"
-            : isRailView
-              ? "w-[72px]"
-              : "w-[280px]",
+          "flex h-full flex-col transition-[width] duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+          isMobileDrawer
+            ? "bg-[var(--surface)] border-r-[3px] border-[var(--bd)]"
+            : "osis-glass-card rounded-[22px] border-[2.5px] border-[var(--bd)] shadow-[5px_5px_0_var(--sh)] overflow-hidden [contain:layout_style]",
+          isMobileDrawer && (editMode ? "w-[308px] max-w-[92vw]" : "w-[280px]"),
         )}
       >
         {/* Brand Header */}
         <div
           className={cn(
-            "flex h-16 lg:h-[76.4px] shrink-0 items-center gap-2.5 border-b-[2.5px] border-[var(--bd)] bg-[var(--surface)] px-3.5",
-            isRailView && "justify-center px-2",
+            "flex h-16 lg:h-[76.4px] shrink-0 items-center gap-2.5",
+            isMobileDrawer
+              ? "px-3.5 border-b-[2.5px] border-[var(--bd)] bg-[var(--surface)]"
+              : "px-[13.5px] bg-transparent",
           )}
         >
-          {!isRailView && (
+          {isRailView ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onToggleCollapse}
+                  aria-label="Buka Sidebar"
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer"
+                >
+                  <img
+                    src="/logo.png"
+                    alt="Logo OSIS TARPAN ONE"
+                    className="h-10 w-10 shrink-0 object-contain"
+                  />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Buka Sidebar [</TooltipContent>
+            </Tooltip>
+          ) : (
             <Link
               to="/"
               onClick={(e) => {
@@ -1050,26 +1327,6 @@ export function Sidebar({
             </Link>
           )}
 
-          {/* Desktop Collapse Rail Button (sembunyi saat Edit Mode) */}
-          {!isMobileDrawer && !editMode && (
-            <button
-              type="button"
-              onClick={onToggleCollapse}
-              title={collapsed ? "Lebarkan Sidebar [" : "Kecilkan Sidebar ["}
-              aria-label={collapsed ? "Lebarkan Sidebar" : "Kecilkan Sidebar"}
-              className={cn(
-                "hidden lg:grid shrink-0 place-items-center rounded-[9px] border-2 border-[var(--bd)] bg-[var(--paper-2)] text-[var(--ink)] shadow-[1.5px_1.5px_0_var(--sh)] transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] hover:shadow-[2.5px_2.5px_0_var(--sh)] active:translate-x-0.5 active:translate-y-0.5 active:shadow-none cursor-pointer",
-                isRailView ? "h-[38px] w-[38px]" : "h-8 w-8",
-              )}
-            >
-              {collapsed ? (
-                <ChevronsRight className="h-4 w-4" strokeWidth={2.5} />
-              ) : (
-                <ChevronsLeft className="h-4 w-4" strokeWidth={2.5} />
-              )}
-            </button>
-          )}
-
           {isMobileDrawer && (
             <button
               type="button"
@@ -1084,7 +1341,14 @@ export function Sidebar({
 
         {/* Mode Normal: Quick Search | Mode Edit: Toolbar Tambah Menu/Grup & Undo */}
         {editMode ? (
-          <div className="shrink-0 space-y-2 border-b-2 border-dashed border-[var(--line)] bg-[var(--paper)] px-3 py-2.5">
+          <div
+            className={cn(
+              "shrink-0 space-y-2 border-dashed border-[var(--line)] px-3 py-2.5",
+              isMobileDrawer
+                ? "border-b-2 bg-[var(--paper)]"
+                : "border-b bg-transparent",
+            )}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10.5px] font-black uppercase tracking-wider text-[var(--gray)]">
                 Seret grip · klik item untuk edit
@@ -1145,17 +1409,42 @@ export function Sidebar({
             )}
           </div>
         ) : (
-          !isRailView && (
-            <div className="px-3 pt-2.5 pb-1.5">
-              <div className="relative flex items-center">
-                <Search className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[var(--gray)]" />
+          <div className="shrink-0 px-[12.5px] pt-2 pb-1.5">
+            {isRailView ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      focusSearchAfterExpandRef.current = true;
+                      onToggleCollapse();
+                    }}
+                    aria-label="Cari modul"
+                    className="grid h-[42px] w-[42px] place-items-center rounded-[12px] border-[2px] border-[var(--bd)] bg-[var(--surface)]/75 text-[var(--ink)] transition-colors hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
+                  >
+                    <Search className="h-4 w-4" strokeWidth={2.4} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">Cari modul (/)</TooltipContent>
+              </Tooltip>
+            ) : (
+              <div className="relative flex h-[42px] items-center">
+                <Search
+                  className="pointer-events-none absolute left-[11px] h-4 w-4 text-[var(--gray)]"
+                  strokeWidth={2.4}
+                />
                 <input
                   ref={searchRef}
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Cari modul..."
-                  className="h-9 w-full rounded-[11px] border-2 border-[var(--line)] bg-[var(--paper-2)] pl-8 pr-8 text-xs font-bold text-[var(--ink)] placeholder:text-[var(--gray)] transition-all focus:border-[var(--bd)] focus:bg-[var(--surface)] focus:shadow-[2px_2px_0_var(--sh)] focus:outline-none"
+                  className={cn(
+                    "h-[42px] w-full rounded-[12px] border-2 pl-9 pr-8 text-xs font-bold text-[var(--ink)] placeholder:text-[var(--gray)] transition-all focus:border-[var(--bd)] focus:bg-[var(--surface)] focus:shadow-[2px_2px_0_var(--sh)] focus:outline-none",
+                    isMobileDrawer
+                      ? "border-[var(--line)] bg-[var(--paper-2)]"
+                      : "border-[var(--bd)] bg-[var(--surface)]/75",
+                  )}
                 />
                 {query ? (
                   <button
@@ -1172,8 +1461,8 @@ export function Sidebar({
                   </kbd>
                 )}
               </div>
-            </div>
-          )
+            )}
+          </div>
         )}
 
         {/* Navigation List */}
@@ -1186,7 +1475,7 @@ export function Sidebar({
             savedScrollTopRef.current = e.currentTarget.scrollTop;
             writeSavedSidebarScroll(e.currentTarget.scrollTop);
           }}
-          className="flex-1 overflow-y-auto px-2.5 py-2 space-y-2.5"
+          className="osis-side-nav flex-1 overflow-y-auto px-[12.5px] py-2 space-y-2.5"
         >
           {editMode ? (
             <SidebarEditList
@@ -1206,34 +1495,48 @@ export function Sidebar({
           ) : (
             <>
               {/* Dashboard Utama (selalu di atas) */}
-              <div>
+              <div className="pb-0.5">
                 {renderNormalNavLink(dashboardItemResolved, isRailView)}
               </div>
 
               {/* Menu Populer (Smart Trending: pengurus unik + recency + aksi nyata) */}
-              {!isRailView && popularModules.length > 0 && (
+              {popularModules.length > 0 && (
                 <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1.5 px-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffe8ea] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#9f1239] dark:bg-[#34161e] dark:text-[#ff8c99]">
-                      <Flame className="h-3 w-3" strokeWidth={2.5} />
-                      <span>Populer</span>
-                    </span>
+                  {isRailView ? (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <span className="cursor-help rounded-full border border-[var(--line)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--gray)]">
-                          Aktif
-                        </span>
+                        <div className="flex h-[26px] w-[42px] items-center justify-center">
+                          <Flame
+                            className="h-3.5 w-3.5 text-[var(--red)]"
+                            strokeWidth={2.5}
+                          />
+                        </div>
                       </TooltipTrigger>
-                      <TooltipContent side="right" className="max-w-[230px]">
-                        Otomatis masuk saat ramai (≥3 pengurus/hari), dan lepas
-                        sendiri kalau sepi (≤1 pengurus/hari) selama 3 hari
-                        berturut-turut.
-                      </TooltipContent>
+                      <TooltipContent side="right">Menu Populer</TooltipContent>
                     </Tooltip>
-                  </div>
-                  <div className="space-y-0.5">
+                  ) : (
+                    <div className="flex h-[26px] items-center justify-between gap-1.5 px-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffe8ea] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#9f1239] dark:bg-[#34161e] dark:text-[#ff8c99]">
+                        <Flame className="h-3 w-3" strokeWidth={2.5} />
+                        <span>Populer</span>
+                      </span>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="cursor-help rounded-full border border-[var(--line)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-[var(--gray)]">
+                            Aktif
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-[230px]">
+                          Otomatis masuk saat ramai (≥3 pengurus/hari), dan lepas
+                          sendiri kalau sepi (≤1 pengurus/hari) selama 3 hari
+                          berturut-turut.
+                        </TooltipContent>
+                      </Tooltip>
+                    </div>
+                  )}
+                  <div className="space-y-0.5 pb-0.5">
                     {popularModules.map(({ item, stats }) =>
-                      renderNormalNavLink(item, false, stats),
+                      renderNormalNavLink(item, isRailView, stats),
                     )}
                   </div>
                 </div>
@@ -1259,7 +1562,7 @@ export function Sidebar({
                         type="button"
                         onClick={() => toggleGroup(group.id)}
                         aria-expanded={!isClosed}
-                        className="flex w-full items-center justify-between rounded-[9px] px-2 py-1 text-left transition-colors hover:bg-[var(--paper-2)] cursor-pointer"
+                        className="flex h-[26px] w-full items-center justify-between rounded-[9px] px-2 text-left transition-colors hover:bg-[var(--paper-2)] cursor-pointer"
                       >
                         <span
                           className={cn(
@@ -1278,19 +1581,24 @@ export function Sidebar({
                         />
                       </button>
                     ) : (
-                      <div className="mx-auto my-1.5 h-[2px] w-6 rounded-full bg-[var(--line)]" />
+                      <div className="flex h-[26px] w-[42px] items-center justify-center">
+                        <span className="h-[2px] w-5 rounded-full bg-[var(--line)]" />
+                      </div>
                     )}
 
                     <div
+                      aria-hidden={isClosed}
                       className={cn(
                         "osis-side-group-body",
-                        !isRailView && isClosed && "is-closed",
+                        isClosed && "is-closed",
                       )}
                     >
-                      <div className="osis-side-group-inner space-y-0.5 pb-1">
-                        {items.map((item) =>
-                          renderNormalNavLink(item, isRailView),
-                        )}
+                      <div className="osis-side-group-inner">
+                        <div className="space-y-0.5 pb-1.5">
+                          {items.map((item) =>
+                            renderNormalNavLink(item, isRailView),
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -1307,7 +1615,14 @@ export function Sidebar({
         </nav>
 
         {/* Bottom Dock: Mode Edit (Simpan/Batal/Reset) atau User Dock Normal */}
-        <div className="shrink-0 border-t-[2.5px] border-[var(--bd)] bg-[var(--paper)] p-2.5">
+        <div
+          className={cn(
+            "shrink-0 p-2.5",
+            isMobileDrawer
+              ? "border-t-[2.5px] border-[var(--bd)] bg-[var(--paper)]"
+              : "border-t border-dashed border-[var(--line)] bg-transparent",
+          )}
+        >
           {editMode ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -1358,28 +1673,7 @@ export function Sidebar({
               </div>
             </div>
           ) : isRailView ? (
-            <div className="flex flex-col items-center gap-2">
-              {canEditSidebar && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={enterEditMode}
-                      aria-label="Atur Menu Sidebar"
-                      className="grid h-10 w-10 place-items-center rounded-[12px] border-2 border-[var(--bd)] bg-[var(--surface)] text-[var(--ink)] shadow-[2px_2px_0_var(--sh)] transition-all hover:bg-[var(--yellow)] hover:text-[var(--on-yellow)] cursor-pointer"
-                    >
-                      <SlidersHorizontal
-                        className="h-4 w-4"
-                        strokeWidth={2.5}
-                      />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="right">
-                    Atur Menu Sidebar (Global)
-                  </TooltipContent>
-                </Tooltip>
-              )}
-
+            <div className="flex justify-center">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Link to="/profil">
@@ -1448,9 +1742,28 @@ export function Sidebar({
 
   return (
     <>
-      {/* Desktop Sticky Sidebar */}
-      <div className="hidden lg:block lg:sticky lg:top-0 lg:h-screen lg:shrink-0">
+      {/* Desktop Sticky Sidebar (Floating Glass) */}
+      <div className="hidden lg:block lg:sticky lg:top-0 lg:z-[25] lg:h-screen lg:shrink-0 lg:p-3 lg:pr-1 relative">
         {renderAside(false)}
+        {!editMode && (
+          <div
+            ref={resizeHandleRef}
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Ubah lebar sidebar"
+            aria-valuemin={SIDEBAR_RAIL_WIDTH}
+            aria-valuemax={SIDEBAR_MAX_WIDTH}
+            aria-valuenow={effectiveDesktopWidth}
+            title="Tarik untuk ubah lebar · tarik ke kiri untuk ciutkan · klik 2x untuk reset"
+            onPointerDown={handleResizePointerDown}
+            onDoubleClick={handleResizeDoubleClick}
+            onKeyDown={handleResizeKeyDown}
+            className="osis-side-resize-handle group absolute top-5 bottom-5 right-0 z-30 flex w-3 -translate-x-1/2 cursor-col-resize items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--red)]"
+          >
+            <span className="osis-side-resize-pill" />
+          </div>
+        )}
       </div>
 
       {/* Mobile Drawer Overlay dengan animasi slide-in & slide-out */}

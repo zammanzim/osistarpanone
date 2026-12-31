@@ -820,8 +820,8 @@ export function UangKasPage() {
         icon={Coins}
         iconTone="yellow"
         kicker="BENDAHARA OSIS"
-        title="Uang Kas Mingguan"
-        subtitle="Alokasi FIFO otomatis ke minggu aktif terlama & sinkron 1:1 ke Buku Kas Keuangan."
+        title="UANG KAS MINGGUAN"
+        subtitle="Pengelolaan uang kas mingguan yang dilakukan secara otomatis, dengan mendahulukan pembayaran pada minggu yang belum terselesaikan serta terhubung langsung dengan buku kas keuangan."
       />
 
       <OsisFab
