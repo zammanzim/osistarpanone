@@ -1,5 +1,6 @@
 import * as React from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Archive, ArrowUpRight, Asterisk, ChevronLeft, ChevronRight, Headphones, Images, LayoutGrid, MessageSquareText, Users } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -13,21 +14,20 @@ import {
   type PengurusRow,
   type PimpinanRow,
 } from "@/api/home";
+import { getInformasiPublikList } from "@/api/komunitas";
 import { KegiatanSection } from "@/components/home/KegiatanSection";
 import { PrestasiSection } from "@/components/home/PrestasiSection";
 import { StrukturModal } from "@/components/home/StrukturModal";
 import { useAuth } from "@/contexts/AuthContext";
-import { EditableText, useSiteEdit } from "@/contexts/SiteEditContext";
+import { EditableText, FOTO_DEFAULT, useSiteEdit } from "@/contexts/SiteEditContext";
 import { extDariFile, getFoto, hapusMediaR2, uploadMediaR2 } from "@/lib/r2";
 
-interface ShellOutletContext {
-  visitorTodayCount?: number;
-}
-
+// Jalur sorotan mengikuti logo Tarpan di bidang 100 × 100.
 const MAKNA_LOGO_ITEMS = [
   {
     area: "perisai",
     num: "01",
+    focus: "M50 1 Q33 9 2 8 Q0 30 5 47 Q13 80 50 99 Q87 80 95 47 Q100 30 98 8 Q67 9 50 1 Z",
     titleKey: "logo_1_title",
     titleFallback: "Perisai",
     descKey: "logo_1_desc",
@@ -38,6 +38,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "osis",
     num: "02",
+    focus: "M17 10 Q17 8 19 8 H81 Q83 8 83 10 V29 Q83 31 81 31 H19 Q17 31 17 29 Z",
     titleKey: "logo_2_title",
     titleFallback: "Tulisan OSIS",
     descKey: "logo_2_desc",
@@ -48,6 +49,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "bintang",
     num: "03",
+    focus: "M45.5 44.4 a4.5 4.5 0 1 0 9 0 a4.5 4.5 0 1 0 -9 0",
     titleKey: "logo_3_title",
     titleFallback: "Bintang",
     descKey: "logo_3_desc",
@@ -58,6 +60,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "padi",
     num: "04",
+    focus: "M43 48 Q19 55 28 77 Q32 86 39 84 Q43 82 36 74 Q30 60 45 54 Z",
     titleKey: "logo_4_title",
     titleFallback: "Padi",
     descKey: "logo_4_desc",
@@ -68,6 +71,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "kapas",
     num: "05",
+    focus: "M57 48 Q81 55 72 77 Q68 86 61 84 Q57 82 64 74 Q70 60 55 54 Z",
     titleKey: "logo_5_title",
     titleFallback: "Kapas",
     descKey: "logo_5_desc",
@@ -78,6 +82,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "obor",
     num: "06",
+    focus: "M50 53 Q58 59 54 68 L54 79 L61 91 L50 95 L39 91 L46 79 L46 68 Q42 59 50 53 Z",
     titleKey: "logo_6_title",
     titleFallback: "Obor",
     descKey: "logo_6_desc",
@@ -88,6 +93,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "sekolah",
     num: "07",
+    focus: "M14 66 C20 24 80 24 86 66 L79 67 C74 33 26 33 21 67 Z",
     titleKey: "logo_7_title",
     titleFallback: "Nama Sekolah",
     descKey: "logo_7_desc",
@@ -98,6 +104,7 @@ const MAKNA_LOGO_ITEMS = [
   {
     area: "sayap",
     num: "08",
+    focus: "M35 62 Q40 64 45 65 L46 79 Q34 78 35 62 Z M65 62 Q60 64 55 65 L54 79 Q66 78 65 62 Z",
     titleKey: "logo_8_title",
     titleFallback: "Sayap",
     descKey: "logo_8_desc",
@@ -108,19 +115,143 @@ const MAKNA_LOGO_ITEMS = [
   },
 ] as const;
 
+function LogoMeaning({ logoSrc }: { logoSrc: string }) {
+  const { editMode, getText, pickWebFoto } = useSiteEdit();
+  const [index, setIndex] = React.useState(0);
+  const selected = MAKNA_LOGO_ITEMS[index];
+  const clipId = React.useId();
+
+  return (
+    <section className="logo-makna" aria-labelledby="logo-heading">
+      <div className="wrap">
+        <div className="sec-head">
+          <div>
+            <div className="sec-tag">Identitas Kami</div>
+            <h2 className="sec-title" id="logo-heading">
+              Makna <span className="red">Logo OSIS</span>
+            </h2>
+            <EditableText
+              as="p"
+              className="sec-sub"
+              editKey="logo_makna_desc"
+              fallback="Pilih salah satu unsur untuk melihat letak dan maknanya."
+            />
+          </div>
+        </div>
+        <div className="logo-guide">
+          <div className="logo-plate">
+            <div className="logo-figure" data-part={selected.area}>
+              <img src={logoSrc} data-foto="logo1" alt="Logo OSIS SMK Taruna Harapan 1 Cipatat" />
+              <svg className="logo-focus" viewBox="0 0 100 100" aria-hidden="true">
+                <defs>
+                  <clipPath id={clipId}><path d={selected.focus} /></clipPath>
+                </defs>
+                <image href={logoSrc} width="100" height="100" clipPath={`url(#${clipId})`} />
+                <path d={selected.focus} fill="none" stroke="var(--yellow)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+              </svg>
+            </div>
+            {editMode && (
+              <button type="button" className="photo-edit-btn" title="Ganti logo OSIS" onClick={() => pickWebFoto("logo1")}>
+                <i className="fa-solid fa-camera" />
+              </button>
+            )}
+          </div>
+          <div className="logo-key">
+            <div id="logo-detail" aria-live="polite" aria-atomic="true">
+              <div className="logo-definition" key={selected.area}>
+                <span className="logo-number">{selected.num}</span>
+                <EditableText as="h3" editKey={selected.titleKey} fallback={selected.titleFallback} />
+                <EditableText as="p" editKey={selected.descKey} fallback={selected.descFallback} />
+                {editMode && (
+                  <div className="logo-summary">
+                    Ringkasan di tombol
+                    <EditableText as="p" editKey={selected.mdescKey} fallback={selected.mdescFallback} />
+                  </div>
+                )}
+              </div>
+            </div>
+            <div className="logo-choices" role="group" aria-label="Unsur logo">
+              {MAKNA_LOGO_ITEMS.map((item, i) => (
+                <button
+                  key={item.area}
+                  type="button"
+                  aria-pressed={i === index}
+                  aria-controls="logo-detail"
+                  title={getText(item.mdescKey, item.mdescFallback)}
+                  onClick={() => setIndex(i)}
+                >
+                  <span>{item.num}</span>{getText(item.titleKey, item.titleFallback)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const KABAR_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+
+function HomeNews() {
+  const { data = [], dataUpdatedAt, refetch } = useQuery({
+    queryKey: ["informasi_publik", "beranda", KABAR_MAX_AGE],
+    queryFn: () => getInformasiPublikList(3, 0, KABAR_MAX_AGE),
+  });
+  // Cek ulang cache saat beranda dibuka dan saat kabar pertama kedaluwarsa.
+  const [checkedAt, setCheckedAt] = React.useState(Date.now);
+  const now = Math.max(checkedAt, dataUpdatedAt);
+  const recent = data.filter((item) => {
+    const createdAt = Date.parse(item.created_at);
+    return createdAt > now - KABAR_MAX_AGE && createdAt <= now;
+  });
+  const expiresAt = Math.min(...recent.map((item) => Date.parse(item.created_at))) + KABAR_MAX_AGE;
+
+  React.useEffect(() => {
+    if (!Number.isFinite(expiresAt)) return;
+    const timer = window.setTimeout(() => {
+      setCheckedAt(Date.now());
+      void refetch();
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, refetch]);
+
+  if (!recent.length) return null;
+  return (
+    <section className="wrap home-news" aria-labelledby="home-news-title">
+      <div className="sec-head">
+        <h2 className="sec-title" id="home-news-title">Kabar <span className="red">Tarpan</span></h2>
+        <Link to="/informasi" className="news-link">Semua info <ArrowUpRight size={18} /></Link>
+      </div>
+      {recent.map((item) => (
+        <Link className="news-row" key={item.id} to={`/informasi?id=${encodeURIComponent(item.slug?.trim() || item.id)}`}>
+          <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleDateString("id-ID", {
+            day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta",
+          })}</time>
+          <strong>{item.judul}</strong>
+          <ArrowUpRight aria-hidden="true" />
+        </Link>
+      ))}
+    </section>
+  );
+}
+
 export default function HomePage() {
-  const outletCtx = useOutletContext<ShellOutletContext | null>();
   const { user, isOsis } = useAuth();
-  const { editMode, getWebFotoUrl, pickWebFoto } = useSiteEdit();
+  const { editMode, photos, getWebFotoUrl, pickWebFoto } = useSiteEdit();
   const queryClient = useQueryClient();
 
   const [activeTahun, setActiveTahun] = React.useState<number | null>(null);
   const [addTahunOpen, setAddTahunOpen] = React.useState(false);
   const [addTahunVal, setAddTahunVal] = React.useState("");
   const [yearImgState, setYearImgState] = React.useState<Record<number, "ok" | "err">>({});
+  const [jejakIdx, setJejakIdx] = React.useState(0);
 
   const yearPhotoInputRef = React.useRef<HTMLInputElement>(null);
   const pendingYearRef = React.useRef<number | null>(null);
+  const jejakStripRef = React.useRef<HTMLDivElement>(null);
+  const jejakRailRef = React.useRef<HTMLDivElement>(null);
+  const jejakRafRef = React.useRef(0);
 
   const pimpinanQuery = useQuery<PimpinanRow[]>({
     queryKey: ["pimpinan"],
@@ -282,60 +413,171 @@ export default function HomePage() {
     }
   };
 
-  const logoSrc = getWebFotoUrl("logo1") || "/logo.png";
+  const [failedLogo, setFailedLogo] = React.useState("");
+  const [failedHero, setFailedHero] = React.useState({ left: false, right: false });
+  const siteLogo = photos.logo1 === FOTO_DEFAULT.logo1 ? "/logo-osis.svg" : getWebFotoUrl("logo1");
+  const logoSrc = siteLogo && siteLogo !== failedLogo ? siteLogo : "/logo.png";
   const pembinaSrc = getWebFotoUrl("pembina");
-  const visitorToday = outletCtx?.visitorTodayCount;
-  const sekbidCount = sekbidQuery.data?.length || 15;
+  const sekbidCount = sekbidQuery.data?.length;
 
-  const tickerItems = (
-    <>
-      <span>
-        <i className="fa-solid fa-bolt" /> GENERASI EMAS PENUH AKSI{" "}
-        <i className="fa-solid fa-bolt" />
-      </span>
-      <span className="red">MAKRAB OSIS 2026</span>
-      <span className="yellow">PESAK — PENTAS SENI ANTAR KELAS</span>
-      <span>TAKJILIN &amp; KEMAH TANGKAS 1.0</span>
-      <span className="red">
-        BERSATU KITA TEGUH <i className="fa-solid fa-hand-fist" />
-      </span>
-    </>
-  );
+  const defaultHeroPhotos = React.useMemo(() => {
+    const urls: string[] = [];
+    for (const thn of tahunList) {
+      const p = pimpinanMap[String(thn)];
+      const path = p?.foto_angkatan || `angkatan/foto-${thn}.jpg`;
+      urls.push(getFoto(path));
+      if (urls.length >= 2) break;
+    }
+    return urls;
+  }, [tahunList, pimpinanMap]);
+
+  const heroPhotoLeft = getWebFotoUrl("hero1") || defaultHeroPhotos[0] || "";
+  const heroPhotoRight = getWebFotoUrl("hero2") || defaultHeroPhotos[1] || "";
+
+  React.useEffect(() => {
+    setFailedHero((prev) => (prev.left ? { ...prev, left: false } : prev));
+  }, [heroPhotoLeft]);
+  React.useEffect(() => {
+    setFailedHero((prev) => (prev.right ? { ...prev, right: false } : prev));
+  }, [heroPhotoRight]);
+
+  React.useEffect(() => {
+    if (tahunList.length > 0 && jejakIdx >= tahunList.length) {
+      setJejakIdx(tahunList.length - 1);
+    }
+  }, [tahunList.length, jejakIdx]);
+
+  React.useEffect(() => {
+    const rail = jejakRailRef.current;
+    const btn = rail?.querySelectorAll<HTMLButtonElement>(".jejak-rail-btn")[jejakIdx];
+    if (!rail || !btn) return;
+    const x = btn.offsetLeft;
+    const w = btn.offsetWidth;
+    if (x < rail.scrollLeft + 12 || x + w > rail.scrollLeft + rail.clientWidth - 12) {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      rail.scrollTo({
+        left: Math.max(0, x - (rail.clientWidth - w) / 2),
+        behavior: reduced ? "instant" : "smooth",
+      });
+    }
+  }, [jejakIdx, tahunList.length]);
+
+  React.useEffect(() => () => {
+    if (jejakRafRef.current) cancelAnimationFrame(jejakRafRef.current);
+  }, []);
+
+  const scrollToJejak = (idx: number) => {
+    if (!tahunList.length) return;
+    const next = Math.max(0, Math.min(tahunList.length - 1, idx));
+    setJejakIdx(next);
+    const strip = jejakStripRef.current;
+    const slide = strip?.children[next] as HTMLElement | undefined;
+    if (!strip || !slide) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    strip.scrollTo({
+      left: Math.max(0, slide.offsetLeft - 2),
+      behavior: reduced ? "instant" : "smooth",
+    });
+  };
+
+  const handleJejakScroll = () => {
+    if (jejakRafRef.current) return;
+    jejakRafRef.current = requestAnimationFrame(() => {
+      jejakRafRef.current = 0;
+      const strip = jejakStripRef.current;
+      if (!strip || !strip.children.length) return;
+      if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 8) {
+        setJejakIdx(strip.children.length - 1);
+        return;
+      }
+      let best = 0;
+      let bestDist = Infinity;
+      for (let i = 0; i < strip.children.length; i++) {
+        const el = strip.children[i] as HTMLElement;
+        const d = Math.abs(el.offsetLeft - strip.scrollLeft);
+        if (d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      }
+      setJejakIdx(best);
+    });
+  };
+
+  const tickerItems = ["Generasi Emas Penuh Aksi", "SMK Taruna Harapan 1 Cipatat", "Bersatu Kita Teguh", "OSIS Tarpan One"];
 
   return (
     <section className="view active" data-view="home">
-      {/* HERO */}
       <section className="hero">
         <div className="hero-inner">
+          <div className="hero-crest">
+            <img className="crest-watermark" src={logoSrc} alt="" draggable={false} />
+            {(heroPhotoLeft || editMode) && (
+              <figure className="hero-float hero-float-left">
+                {heroPhotoLeft && !failedHero.left && (
+                  <img
+                    src={heroPhotoLeft}
+                    data-foto="hero1"
+                    alt="Foto kebersamaan OSIS Tarpan One"
+                    draggable={false}
+                    onError={() => setFailedHero((prev) => ({ ...prev, left: true }))}
+                  />
+                )}
+                {editMode && (
+                  <button
+                    type="button"
+                    className="photo-edit-btn"
+                    title="Ganti foto hero kiri"
+                    onClick={() => pickWebFoto("hero1")}
+                  >
+                    <i className="fa-solid fa-camera" />
+                  </button>
+                )}
+              </figure>
+            )}
+            <img
+              className="crest-logo"
+              src={logoSrc}
+              data-foto="logo1"
+              alt="Logo OSIS SMK Taruna Harapan 1 Cipatat"
+              draggable={false}
+              fetchPriority="high"
+              onError={() => setFailedLogo(siteLogo)}
+            />
+            {(heroPhotoRight || editMode) && (
+              <figure className="hero-float hero-float-right">
+                {heroPhotoRight && !failedHero.right && (
+                  <img
+                    src={heroPhotoRight}
+                    data-foto="hero2"
+                    alt="Foto bareng pengurus OSIS Tarpan One"
+                    draggable={false}
+                    onError={() => setFailedHero((prev) => ({ ...prev, right: true }))}
+                  />
+                )}
+                {editMode && (
+                  <button
+                    type="button"
+                    className="photo-edit-btn"
+                    title="Ganti foto hero kanan"
+                    onClick={() => pickWebFoto("hero2")}
+                  >
+                    <i className="fa-solid fa-camera" />
+                  </button>
+                )}
+              </figure>
+            )}
+          </div>
           <div className="hero-content">
-            <span className="hero-badge">
-              <i className="fa-solid fa-bolt" />{" "}
-              <EditableText
-                as="span"
-                editKey="hero_badge"
-                fallback="Est. 2010 — Satu Keluarga"
-              />
-            </span>
             <h1>
-              <EditableText as="span" editKey="hero_line1" fallback="OSIS" />
-              <br />
-              <EditableText
-                as="span"
-                className="outline"
-                editKey="hero_line2"
-                fallback="TARPAN"
-              />
-              <br />
-              <EditableText
-                as="span"
-                className="red"
-                editKey="hero_line3"
-                fallback="ONE"
-              />
-              <span className="sr-only">
-                {" "}
-                - SMK Taruna Harapan 1 Cipatat, Web OSIS Tarpan, Web OSIS Tarhap
+              <span className="cover-line">
+                <EditableText editKey="hero_line1" fallback="OSIS" />
+              </span>{" "}
+              <EditableText className="cover-red" editKey="hero_line2" fallback="TARPAN" />{" "}
+              <span className="cover-line cover-yellow">
+                <EditableText editKey="hero_line3" fallback="ONE" />
               </span>
+              <span className="sr-only"> — SMK Taruna Harapan 1 Cipatat</span>
             </h1>
             <EditableText
               as="p"
@@ -344,57 +586,49 @@ export default function HomePage() {
               fallback="Organisasi kepemimpinan siswa yang berintegritas, beretika mulia, dan berdampak nyata untuk sekolah."
             />
             <div className="hero-cta">
-              <Link to="/sekbid" className="btn btn-red">
-                Lihat Sekbid →
-              </Link>
-              <Link to="/aspirasi" className="btn btn-white">
-                Sampaikan Aspirasi
-              </Link>
+              <Link to="/sekbid" className="btn btn-red">Lihat Sekbid <ArrowUpRight size={19} /></Link>
+              <Link to="/aspirasi" className="btn btn-white"><MessageSquareText size={18} /> Sampaikan Aspirasi</Link>
             </div>
-            <div className="hero-chip">
-              <span className="chip">
-                <b id="chipTahun">{labelRentang}</b>&nbsp;Jejak Angkatan
-              </span>
-              <span className="chip">
-                <b id="chipSekbid">{sekbidCount}</b>&nbsp;Seksi Bidang
-              </span>
-              <span className="chip">
-                <b id="chipVisitor">
-                  {visitorToday !== undefined ? visitorToday.toLocaleString("id-ID") : "-"}
-                </b>
-                &nbsp;Pengunjung Hari Ini
-              </span>
-            </div>
-          </div>
-
-          <div className="hero-logo">
-            <img
-              src={logoSrc}
-              data-foto="logo1"
-              alt="Logo OSIS Tarpan One - OSIS SMK Taruna Harapan 1 Cipatat"
-            />
-            {editMode && (
-              <button
-                type="button"
-                className="photo-edit-btn"
-                title="Ganti logo OSIS"
-                onClick={() => pickWebFoto("logo1")}
-              >
-                <i className="fa-solid fa-camera" />
-              </button>
-            )}
           </div>
         </div>
-        <div className="hero-stripes" />
       </section>
 
-      {/* TICKER (duplikasi 2x agar seamless loop) */}
       <div className="ticker" aria-hidden="true">
-        <div className="ticker-track" id="tickerTrack">
-          {tickerItems}
-          {tickerItems}
+        <div className="ticker-track">
+          {[...tickerItems, ...tickerItems].map((item, i) => (
+            <span key={i}><Asterisk strokeWidth={3.5} />{item}</span>
+          ))}
         </div>
       </div>
+
+      <section className="wrap home-explore" aria-labelledby="home-explore-title">
+        <div className="sec-head">
+          <div>
+            <div className="sec-tag">Pintasan</div>
+            <h2 className="sec-title" id="home-explore-title">
+              Jelajah <span className="red">Tarpan</span>
+            </h2>
+          </div>
+        </div>
+        <nav className="home-links" aria-label="Jelajah Tarpan">
+          <Link to="/galeri"><Images />Galeri<ArrowUpRight /></Link>
+          <Link to="/arsip"><Archive />Arsip<ArrowUpRight /></Link>
+          <Link to="/pengurus"><Users />Pengurus<ArrowUpRight /></Link>
+          <Link to="/musik"><Headphones />Radio Tarpan<ArrowUpRight /></Link>
+        </nav>
+        <div className="home-explore-more">
+          <button
+            type="button"
+            className="home-more-btn"
+            aria-controls="navSheet"
+            onClick={() => window.dispatchEvent(new CustomEvent("osis:open-more-sheet"))}
+          >
+            <LayoutGrid size={18} aria-hidden="true" />
+            <span>Lihat menu lain</span>
+            <ArrowUpRight size={17} aria-hidden="true" />
+          </button>
+        </div>
+      </section>
 
       {/* VISI MISI */}
       <section className="visimisi">
@@ -452,7 +686,7 @@ export default function HomePage() {
                   </span>
                 </div>
                 <Link className="vm-visi-link" to="/sekbid">
-                  Jelajahi Program Sekbid <i className="fa-solid fa-arrow-right" />
+                  {sekbidCount ? `Jelajahi ${sekbidCount} Sekbid` : "Jelajahi Sekbid"} <i className="fa-solid fa-arrow-right" />
                 </Link>
               </div>
             </div>
@@ -535,60 +769,11 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* MAKNA LOGO */}
-      <section className="logo-makna">
-        <div className="wrap">
-          <div className="sec-head">
-            <div>
-              <div className="sec-tag">Identitas Kami</div>
-              <h2 className="sec-title">
-                Makna di Balik <span className="red">Logo OSIS</span>
-              </h2>
-              <EditableText
-                as="p"
-                className="sec-sub"
-                editKey="logo_makna_desc"
-                fallback="Setiap elemen dalam logo OSIS Tarpan One memiliki makna yang mencerminkan nilai, semangat, dan identitas organisasi."
-              />
-            </div>
-          </div>
+      <HomeNews />
+      <KegiatanSection />
+      <PrestasiSection />
 
-          <div className="logo-makna-grid">
-            <div className="logo-makna-logo">
-              <img
-                src={logoSrc}
-                data-foto="logo1"
-                alt="Logo OSIS Tarpan One - SMK Taruna Harapan 1 Cipatat"
-              />
-            </div>
-
-            {MAKNA_LOGO_ITEMS.map((item) => (
-              <article key={item.area} className="logo-makna-card" data-area={item.area}>
-                <span className="logo-makna-num">{item.num}</span>
-                <div>
-                  <EditableText
-                    as="h4"
-                    editKey={item.titleKey}
-                    fallback={item.titleFallback}
-                  />
-                  <EditableText
-                    as="p"
-                    className="lm-t-full"
-                    editKey={item.descKey}
-                    fallback={item.descFallback}
-                  />
-                  <EditableText
-                    as="p"
-                    className="lm-t-short"
-                    editKey={item.mdescKey}
-                    fallback={item.mdescFallback}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <LogoMeaning logoSrc={logoSrc} />
 
       {/* PEMBINA */}
       <section className="pembina-section">
@@ -640,24 +825,16 @@ export default function HomePage() {
       </section>
 
       {/* JEJAK ORGANISASI */}
-      <section className="wrap" style={{ paddingTop: 8 }}>
-        <div className="sec-head">
+      <section className="wrap jejak-section" aria-labelledby="jejak-title">
+        <div className="sec-head jejak-head">
           <div>
             <div className="sec-tag">Arsip</div>
-            <h2 className="sec-title">
+            <h2 className="sec-title" id="jejak-title">
               Jejak <span className="red">Organisasi</span>
             </h2>
           </div>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              flexWrap: "wrap",
-              justifyContent: "flex-end",
-            }}
-          >
-            <span className="chip" style={{ transform: "rotate(2deg)" }}>
+          <div className="jejak-head-right">
+            <span className="chip">
               <b id="chipJejak">{labelRentang}</b>
             </span>
             {editMode && (
@@ -670,128 +847,171 @@ export default function HomePage() {
                 <i className="fa-solid fa-plus" /> Tambah
               </button>
             )}
+            {tahunList.length > 1 && (
+              <div className="jejak-arrows">
+                <button
+                  type="button"
+                  className="jejak-arrow"
+                  aria-label="Angkatan lebih baru"
+                  disabled={jejakIdx <= 0}
+                  onClick={() => scrollToJejak(jejakIdx - 1)}
+                >
+                  <ChevronLeft size={20} strokeWidth={2.75} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="jejak-arrow"
+                  aria-label="Angkatan lebih lama"
+                  disabled={jejakIdx >= tahunList.length - 1}
+                  onClick={() => scrollToJejak(jejakIdx + 1)}
+                >
+                  <ChevronRight size={20} strokeWidth={2.75} aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="year-grid" id="yearGrid">
-          {(pimpinanQuery.isLoading || pengurusQuery.isLoading) && tahunList.length === 0 ? (
+        {(pimpinanQuery.isLoading || pengurusQuery.isLoading) && tahunList.length === 0 ? (
+          <div className="jejak-state">
+            <div className="spinner" />
+            Memuat jejak organisasi...
+          </div>
+        ) : (pimpinanQuery.isError || pengurusQuery.isError) && tahunList.length === 0 ? (
+          <div className="jejak-state">Gagal memuat data. Cek koneksi &amp; konfigurasi.</div>
+        ) : tahunList.length === 0 ? (
+          <div className="jejak-state">Belum ada data angkatan.</div>
+        ) : (
+          <>
             <div
-              className="year-card"
-              style={{ gridColumn: "1 / -1", aspectRatio: "auto", cursor: "default" }}
+              className="jejak-rail"
+              ref={jejakRailRef}
+              role="region"
+              aria-label="Garis waktu tahun angkatan"
             >
-              <div className="year-loading">
-                <div className="spinner" />
-                Memuat jejak organisasi...
+              <div className="jejak-rail-track">
+                {tahunList.map((thn, idx) => (
+                  <button
+                    key={thn}
+                    type="button"
+                    className={`jejak-rail-btn${thn >= 2023 ? " era-adiabi" : ""}${jejakIdx === idx ? " active" : ""}`}
+                    aria-current={jejakIdx === idx ? "true" : undefined}
+                    onClick={() => scrollToJejak(idx)}
+                  >
+                    {thn}
+                  </button>
+                ))}
               </div>
             </div>
-          ) : (pimpinanQuery.isError || pengurusQuery.isError) && tahunList.length === 0 ? (
+
             <div
-              className="year-card"
-              style={{ gridColumn: "1 / -1", aspectRatio: "auto", cursor: "default" }}
+              className="jejak-strip"
+              id="yearGrid"
+              ref={jejakStripRef}
+              onScroll={handleJejakScroll}
             >
-              <div className="year-loading">Gagal memuat data. Cek koneksi &amp; konfigurasi.</div>
-            </div>
-          ) : tahunList.length === 0 ? (
-            <div className="pesan-empty" style={{ gridColumn: "1 / -1" }}>
-              Belum ada data angkatan.
-            </div>
-          ) : (
-            tahunList.map((thn, idx) => {
-              const p = pimpinanMap[String(thn)];
-              const foto = p?.foto_angkatan || `angkatan/foto-${thn}.jpg`;
-              const era = thn >= 2023 ? "era-adiabi" : "era-angkatan";
-              const st = yearImgState[thn];
-              return (
-                <div
-                  key={thn}
-                  className={`year-item ${era}`}
-                  style={{ ["--i" as string]: idx }}
-                >
-                  <span className="year-dot" aria-hidden="true" />
-                  <div
-                    className={`year-card media-muat${st ? " sudah-muat" : ""}`}
-                    style={{ position: "relative" }}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Lihat angkatan ${thn}`}
-                    onClick={() => setActiveTahun(thn)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setActiveTahun(thn);
-                      }
-                    }}
-                  >
-                    {editMode && (
-                      <>
-                        <button
-                          type="button"
-                          className="year-del-btn"
-                          title={`Hapus angkatan ${thn}`}
-                          aria-label={`Hapus angkatan ${thn}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleHapusAngkatan(thn);
-                          }}
-                        >
-                          &times;
-                        </button>
-                        <button
-                          type="button"
-                          className="photo-edit-btn"
-                          title={`Ganti foto angkatan ${thn}`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            pendingYearRef.current = thn;
-                            if (yearPhotoInputRef.current) {
-                              yearPhotoInputRef.current.value = "";
-                              yearPhotoInputRef.current.click();
-                            }
-                          }}
-                        >
-                          <i className="fa-solid fa-camera" />
-                        </button>
-                      </>
-                    )}
+              {tahunList.map((thn) => {
+                const p = pimpinanMap[String(thn)];
+                const anggotaCount = (anggotaMap[String(thn)] || []).length;
+                const foto = p?.foto_angkatan || `angkatan/foto-${thn}.jpg`;
+                const isAdiabi = thn >= 2023;
+                const st = yearImgState[thn];
+                const leaderParts: string[] = [];
+                if (p?.ketua_nama?.trim()) leaderParts.push(`Ketua: ${p.ketua_nama.trim()}`);
+                if (p?.wakil_nama?.trim()) leaderParts.push(`Wakil: ${p.wakil_nama.trim()}`);
+                const subText = leaderParts.length
+                  ? leaderParts.join(" · ")
+                  : anggotaCount > 0
+                    ? `${anggotaCount} pengurus terdaftar`
+                    : "Klik untuk lihat struktur lengkap";
+                return (
+                  <article key={thn} className={`jejak-slide${isAdiabi ? " era-adiabi" : ""}`}>
+                    <div
+                      className={`jejak-photo media-muat${st ? " sudah-muat" : ""}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`Lihat struktur angkatan ${thn}`}
+                      onClick={() => setActiveTahun(thn)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setActiveTahun(thn);
+                        }
+                      }}
+                    >
+                      {editMode && (
+                        <>
+                          <button
+                            type="button"
+                            className="year-del-btn"
+                            title={`Hapus angkatan ${thn}`}
+                            aria-label={`Hapus angkatan ${thn}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleHapusAngkatan(thn);
+                            }}
+                          >
+                            &times;
+                          </button>
+                          <button
+                            type="button"
+                            className="photo-edit-btn"
+                            title={`Ganti foto angkatan ${thn}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              pendingYearRef.current = thn;
+                              if (yearPhotoInputRef.current) {
+                                yearPhotoInputRef.current.value = "";
+                                yearPhotoInputRef.current.click();
+                              }
+                            }}
+                          >
+                            <i className="fa-solid fa-camera" />
+                          </button>
+                        </>
+                      )}
 
-                    {st !== "err" && (
-                      <img
-                        src={getFoto(foto)}
-                        alt={`Angkatan ${thn}`}
-                        loading="lazy"
-                        onLoad={() => setYearImgState((s) => ({ ...s, [thn]: "ok" }))}
-                        onError={() => setYearImgState((s) => ({ ...s, [thn]: "err" }))}
-                      />
-                    )}
-                    <span className="media-muat-loading" aria-hidden="true">
-                      <span className="spinner" />
-                    </span>
-
-                    <div className="year-overlay">
-                      <div className="year-bottom">
-                        <div className="year-text">
-                          <span className="year-num">{thn}</span>
-                          <span className="year-label">{labelTahun(thn)}</span>
-                        </div>
-                        <span className="year-more">
-                          Lihat selengkapnya{" "}
-                          <i className="fa-solid fa-chevron-right" aria-hidden="true" />
-                        </span>
-                      </div>
+                      {st !== "err" ? (
+                        <img
+                          src={getFoto(foto)}
+                          alt={`Angkatan ${thn}`}
+                          loading="lazy"
+                          onLoad={() => setYearImgState((s) => ({ ...s, [thn]: "ok" }))}
+                          onError={() => setYearImgState((s) => ({ ...s, [thn]: "err" }))}
+                        />
+                      ) : (
+                        <div className="jejak-photo-fallback">Foto angkatan {thn} belum tersedia</div>
+                      )}
+                      <span className="media-muat-loading" aria-hidden="true">
+                        <span className="spinner" />
+                      </span>
                     </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+
+                    <div className="jejak-meta">
+                      <div className="jejak-meta-main">
+                        <div className="jejak-year-row">
+                          <span className="jejak-year">{thn}</span>
+                          <span className={`jejak-era${isAdiabi ? " era-adiabi" : ""}`}>
+                            {labelTahun(thn)}
+                          </span>
+                        </div>
+                        <p className="jejak-sub">{subText}</p>
+                      </div>
+                      <button
+                        type="button"
+                        className="jejak-more"
+                        onClick={() => setActiveTahun(thn)}
+                      >
+                        Lihat struktur <ArrowUpRight size={15} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </>
+        )}
       </section>
-
-      {/* PRESTASI */}
-      <PrestasiSection />
-
-      {/* KEGIATAN */}
-      <KegiatanSection />
 
       {/* Hidden input ganti foto kartu angkatan */}
       <input

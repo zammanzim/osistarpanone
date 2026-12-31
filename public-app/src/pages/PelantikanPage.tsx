@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -45,7 +45,6 @@ interface PelantikanDraft {
 }
 
 export default function PelantikanPage() {
-  const navigate = useNavigate();
   const { user, isOsis, bisa, butuh } = useAuth();
   const queryClient = useQueryClient();
 
@@ -121,15 +120,6 @@ export default function PelantikanPage() {
       window.removeEventListener("keydown", onKey);
     };
   }, [reqModalOpen]);
-
-  const keLogin = () => {
-    try {
-      sessionStorage.setItem("osis_login_back", "/pelantikan");
-    } catch {
-      // ignore
-    }
-    navigate("/login");
-  };
 
   const handleKirimMinta = async () => {
     const trimmed = alasan.trim();
@@ -378,15 +368,12 @@ export default function PelantikanPage() {
               {penjelasanCard}
               <div className="vault-card">
                 <div className="vault-ico">
-                  <i className="fa-solid fa-right-to-bracket" />
+                  <i className="fa-solid fa-lock" />
                 </div>
                 <div className="vault-txt">
-                  <b>Ruang ini khusus — login dulu</b>
-                  <p>Daftar / masuk sebagai akun biasa, baru bisa minta akses ke pemilik arsip.</p>
+                  <b>Ruang ini khusus</b>
+                  <p>Sistem login sedang dirombak. Akses permintaan sementara ditutup.</p>
                 </div>
-                <button type="button" className="btn btn-red btn-sm" onClick={keLogin}>
-                  <i className="fa-solid fa-right-to-bracket" /> Login / Daftar
-                </button>
               </div>
             </>
           ) : status === "pending" ? (

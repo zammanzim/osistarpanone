@@ -1,0 +1,410 @@
+/* ============================================================
+   BOTTOM DOCK — Split Dock + Tombol Menu Lain
+   Ukuran, spring glider & compact-on-scroll selaras internal-app
+   (100% GPU transform & opacity — 0 layout reflow saat scroll)
+   ============================================================ */
+
+.bottom-dock-wrap,
+.bottom-dock-wrap * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bottom-dock-wrap {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  width: 100%;
+  max-width: 416px;
+  margin: 0 auto;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transform-origin: center bottom;
+  will-change: transform;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  contain: layout style;
+}
+
+/* Compact state saat scroll ke bawah (identik MobileBottomNav internal-app) */
+.bottom-dock-wrap.is-compact {
+  transform: translate3d(0, 4px, 0) scale3d(0.8, 0.8, 1);
+}
+
+/* Left segmented bar (height 56px selaras internal-app) */
+.bottom-dock-wrap .bottom-nav {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  transform: none;
+  width: auto;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 56px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  background: var(--white);
+  border: 2.5px solid var(--bd);
+  border-radius: 20px;
+  box-shadow:
+    3px 3px 0 var(--sh),
+    0 6px 14px rgba(26, 19, 20, 0.14);
+  pointer-events: auto;
+  touch-action: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bottom-dock-wrap .bottom-nav.is-edge-tug {
+  transition: none !important;
+}
+
+/* Gliding pill: merah khas OSIS + GPU spring slide & squash-stretch */
+.bottom-dock-wrap .nav-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: 60px;
+  opacity: 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  z-index: 1;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1.22, 0.36, 1),
+    opacity 0.18s ease;
+}
+.bottom-dock-wrap .nav-pill.no-anim,
+.bottom-dock-wrap .nav-pill.is-scrubbing {
+  transition: none !important;
+}
+
+.bottom-dock-wrap .nav-pill-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  background: var(--red);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.16);
+  transform: scale3d(1, 1, 1);
+  transform-origin: center center;
+  will-change: transform;
+  transition: transform 0.3s cubic-bezier(0.22, 1.34, 0.36, 1);
+}
+.bottom-dock-wrap .nav-pill.is-scrubbing .nav-pill-body {
+  transition: none !important;
+}
+
+@keyframes publicDockStretch {
+  0% {
+    transform: scale3d(1, 1, 1);
+  }
+  38% {
+    transform: scale3d(1.08, 0.91, 1);
+  }
+  78% {
+    transform: scale3d(0.98, 1.02, 1);
+  }
+  100% {
+    transform: scale3d(1, 1, 1);
+  }
+}
+
+.bottom-dock-wrap .nav-pill.is-gliding .nav-pill-body {
+  animation: publicDockStretch 0.36s cubic-bezier(0.22, 1.18, 0.36, 1);
+}
+
+/* Fallback sebelum glider-ready (frame pertama mount) */
+.bottom-dock-wrap .bottom-nav:not(.glider-ready) .tab-item.active {
+  background: var(--red);
+}
+
+.bottom-dock-wrap .tab-item {
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0 2px;
+  border-radius: 14px;
+  border: none;
+  font-size: 0.59rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  color: var(--gray);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.16s ease,
+    transform 0.14s cubic-bezier(0.22, 1.3, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-dock-wrap .bottom-nav:not(.is-scrub-mode) .tab-item:hover:not(.active) {
+  color: var(--ink);
+}
+.bottom-dock-wrap .bottom-nav:not(.is-scrub-mode) .tab-item:active {
+  transform: scale(0.93);
+}
+.bottom-dock-wrap .tab-item .ico {
+  font-size: 1rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bottom-dock-wrap .tab-item .tab-lbl {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transform-origin: center top;
+  transition:
+    opacity 0.22s ease 0.05s,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.04s;
+}
+.bottom-dock-wrap .bottom-nav:not(.is-scrub-mode) .tab-item.active,
+.bottom-dock-wrap .bottom-nav.is-scrub-mode .tab-item.scrub-focus {
+  color: #fff;
+}
+.bottom-dock-wrap .bottom-nav.is-scrub-mode .tab-item:not(.scrub-focus) {
+  color: var(--gray);
+}
+.bottom-dock-wrap .bottom-nav:not(.is-scrub-mode) .tab-item.active .tab-lbl,
+.bottom-dock-wrap .bottom-nav.is-scrub-mode .tab-item.scrub-focus .tab-lbl {
+  font-weight: 900;
+}
+
+/* Compact morph: label fade-out, ikon turun ke tengah & counter-scale */
+.bottom-dock-wrap.is-compact .tab-item .ico,
+.bottom-dock-wrap.is-compact .nav-more-btn i {
+  transform: translate3d(0, 6px, 0) scale3d(1.2, 1.18, 1);
+}
+.bottom-dock-wrap.is-compact .tab-item .tab-lbl,
+.bottom-dock-wrap.is-compact .nav-more-lbl {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0) scale3d(0.84, 0.84, 1);
+  pointer-events: none;
+  transition:
+    opacity 0.14s ease 0s,
+    transform 0.18s ease 0s;
+}
+
+/* Tombol Menu Lain terpisah di kanan (height 56px selaras bar kiri) */
+.bottom-dock-wrap .nav-more-btn {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 66px;
+  width: auto;
+  height: 56px;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: 20px;
+  border: 2.5px solid var(--bd);
+  background: var(--yellow);
+  color: var(--on-yellow);
+  box-shadow:
+    3px 3px 0 var(--sh),
+    0 6px 14px rgba(26, 19, 20, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition:
+    background-color 0.2s ease,
+    color 0.18s ease,
+    transform 0.14s cubic-bezier(0.22, 1.3, 0.36, 1),
+    box-shadow 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.bottom-dock-wrap .nav-more-btn:active {
+  transform: scale(0.94);
+  box-shadow: 1px 1px 0 var(--sh);
+}
+.bottom-dock-wrap .nav-more-btn i {
+  font-size: 1rem;
+  line-height: 1;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bottom-dock-wrap .nav-more-lbl {
+  display: block;
+  font-size: 0.59rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  transform-origin: center top;
+  transition:
+    opacity 0.22s ease 0.05s,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1) 0.04s;
+}
+.bottom-dock-wrap .nav-more-btn.open,
+.bottom-dock-wrap .nav-more-btn.is-in-sheet,
+.bottom-dock-wrap .nav-more-btn[aria-expanded="true"] {
+  background: var(--red);
+  color: #fff;
+}
+.bottom-dock-wrap .nav-more-btn.open i {
+  transform: rotate(90deg);
+}
+.bottom-dock-wrap.is-compact .nav-more-btn.open i {
+  transform: translate3d(0, 6px, 0) scale3d(1.2, 1.18, 1) rotate(90deg);
+}
+.bottom-dock-wrap .nav-more-dot {
+  display: none;
+}
+
+/* Sheet Menu Lainnya diselaraskan */
+.nav-sheet {
+  max-width: 416px;
+  left: 10px;
+  right: 10px;
+  margin: 0 auto;
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  border: 2.5px solid var(--bd);
+  border-radius: 22px;
+  box-shadow: 4px 4px 0 var(--sh);
+  padding: 10px 12px 14px;
+}
+.nav-sheet-handle {
+  width: 40px;
+  height: 4px;
+  border: none;
+  background: var(--line);
+}
+.nav-sheet-close,
+.nav-sheet-gear {
+  border-width: 2px;
+  box-shadow: 2px 2px 0 var(--sh);
+}
+.nav-sheet-item {
+  border-width: 2px;
+  border-radius: 16px;
+  box-shadow: 2px 2px 0 var(--sh);
+}
+.nsi-ico {
+  border-width: 2px;
+}
+
+/* Desktop & tablet: tetap ringkas & proporsional */
+@media (min-width: 1024px) {
+  .bottom-dock-wrap {
+    max-width: 468px;
+    bottom: 18px;
+  }
+  .bottom-dock-wrap .tab-item {
+    gap: 3px;
+    font-size: 0.62rem;
+  }
+  .bottom-dock-wrap .nav-more-btn {
+    min-width: 72px;
+    padding: 0 11px;
+  }
+  .bottom-dock-wrap .nav-more-lbl {
+    font-size: 0.62rem;
+  }
+  .nav-sheet {
+    max-width: 468px;
+    width: min(468px, calc(100vw - 32px));
+    left: 50%;
+    right: auto;
+    margin: 0;
+    bottom: 84px;
+    transform: translate(-50%, 24px) scale(0.98);
+  }
+  .nav-sheet.open {
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* Layar super sempit <= 350px (identik internal-app) */
+@media (max-width: 350px) {
+  .bottom-dock-wrap {
+    gap: 6px;
+  }
+  .bottom-dock-wrap .bottom-nav {
+    height: 52px;
+    padding: 4px;
+    gap: 2px;
+  }
+  .bottom-dock-wrap .nav-pill {
+    top: 4px;
+    bottom: 4px;
+  }
+  .bottom-dock-wrap .tab-item {
+    gap: 2px;
+    font-size: 0.55rem;
+  }
+  .bottom-dock-wrap .tab-item .ico {
+    font-size: 0.92rem;
+  }
+  .bottom-dock-wrap .nav-more-btn {
+    min-width: 58px;
+    height: 52px;
+    padding: 0 7px;
+    gap: 2px;
+  }
+  .bottom-dock-wrap .nav-more-btn i {
+    font-size: 0.92rem;
+  }
+  .bottom-dock-wrap .nav-more-lbl {
+    font-size: 0.55rem;
+  }
+  .bottom-dock-wrap.is-compact .tab-item .ico,
+  .bottom-dock-wrap.is-compact .nav-more-btn i {
+    transform: translate3d(0, 5.5px, 0) scale3d(1.2, 1.18, 1);
+  }
+}
+
+/* Dark mode */
+html[data-theme="dark"] .bottom-dock-wrap .bottom-nav {
+  background: #1b191d;
+  border-color: var(--bd);
+  box-shadow:
+    3px 3px 0 var(--sh),
+    0 8px 18px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .bottom-dock-wrap .nav-pill-body {
+  background: var(--red);
+}
+html[data-theme="dark"] .bottom-dock-wrap .tab-item.active {
+  color: #fff;
+}
+html[data-theme="dark"] .bottom-dock-wrap .nav-more-btn {
+  background: var(--yellow);
+  color: var(--on-yellow);
+}
+html[data-theme="dark"] .bottom-dock-wrap .nav-more-btn.open,
+html[data-theme="dark"] .bottom-dock-wrap .nav-more-btn.is-in-sheet,
+html[data-theme="dark"] .bottom-dock-wrap .nav-more-btn[aria-expanded="true"] {
+  background: var(--red);
+  color: #fff;
+}

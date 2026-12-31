@@ -27,7 +27,7 @@ export default defineConfig({
         name: "OSIS TARPAN ONE — SMK Taruna Harapan 1 Cipatat",
         short_name: "OSIS TARPAN ONE",
         description:
-          "Web OSIS TARPAN ONE SMK Taruna Harapan 1 Cipatat: seksi bidang, pengurus, galeri, feed, arsip, informasi, aspirasi, dan request lagu.",
+          "Situs OSIS TARPAN ONE SMK Taruna Harapan 1 Cipatat untuk informasi, seksi bidang, pengurus, galeri, arsip, aspirasi, dan request lagu.",
         start_url: "/",
         scope: "/",
         display: "standalone",
@@ -68,12 +68,6 @@ export default defineConfig({
             name: "Galeri",
             short_name: "Galeri",
             url: "/galeri",
-            icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
-          },
-          {
-            name: "Feed OSIS",
-            short_name: "Feed",
-            url: "/feed",
             icons: [{ src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
           },
           {

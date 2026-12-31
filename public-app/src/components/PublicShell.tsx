@@ -1,11 +1,13 @@
 import * as React from "react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Eye, History, Menu, Moon, Settings2, Sun, X } from "lucide-react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { EditableText, useSiteEdit } from "@/contexts/SiteEditContext";
+import { EditableText, FOTO_DEFAULT, useSiteEdit } from "@/contexts/SiteEditContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { aktivitasCatat, aktivitasHeartbeat } from "@/lib/aktivitas";
 import { APP_CONFIG } from "@/lib/config";
+import { smoothScrollToTop } from "@/lib/smooth-scroll";
 import { SIM_HAL_OSIS, SIM_HAL_WEB, type SimulasiState } from "@/types/auth";
 import { BottomNav, routeFromPathname } from "./BottomNav";
 import { ContextMenu } from "./ContextMenu";
@@ -17,7 +19,6 @@ const ROUTE_LABEL: Record<string, string> = {
   pengurus: "Pengurus",
   sekbid: "Sekbid",
   galeri: "Galeri",
-  feed: "Feed",
   arsip: "Arsip",
   pelantikan: "Pelantikan",
   aspirasi: "Aspirasi",
@@ -33,32 +34,32 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function PublicShell() {
   const location = useLocation();
-  const navigate = useNavigate();
   const { user, isOsis, isSuper, isSuperAsli, isSimulasi, simulasi, setSimulasiState, logout } =
     useAuth();
-  const { isDark, setTheme } = useTheme();
-  const { editMode, setEditMode, getWebFotoUrl } = useSiteEdit();
+  const { isDark, toggleTheme } = useTheme();
+  const { editMode, setEditMode, photos, getWebFotoUrl } = useSiteEdit();
   const visitor = useVisitorTracker();
 
   const [moreOpen, setMoreOpen] = React.useState(false);
   const [visitorOpen, setVisitorOpen] = React.useState(false);
   const [simOpen, setSimOpen] = React.useState(false);
   const [simHalaman, setSimHalaman] = React.useState<string[]>([]);
-  const [isNarrow, setIsNarrow] = React.useState(
-    () => typeof window !== "undefined" && window.innerWidth <= 700,
-  );
+  const compactWidth = user ? 1220 : 700;
+  const [isNarrow, setIsNarrow] = React.useState(() => window.innerWidth <= compactWidth);
   const [installEvt, setInstallEvt] = React.useState<BeforeInstallPromptEvent | null>(null);
 
   const moreWrapRef = React.useRef<HTMLDivElement>(null);
   const currentRoute = routeFromPathname(location.pathname);
-  const logoSrc = getWebFotoUrl("logo1") || "/logo.png";
+  const logoSrc = photos.logo1 === FOTO_DEFAULT.logo1 ? "/logo-osis.svg" : getWebFotoUrl("logo1") || "/logo.png";
 
-  // Responsive listener untuk narrow header rules (<=700px)
+  // Sisakan ruang untuk profil dan kontrol pengurus.
   React.useEffect(() => {
-    const onResize = () => setIsNarrow(window.innerWidth <= 700);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
+    const media = window.matchMedia(`(max-width: ${compactWidth}px)`);
+    const sync = () => setIsNarrow(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, [compactWidth]);
 
   // PWA install prompt capture
   React.useEffect(() => {
@@ -72,7 +73,7 @@ export function PublicShell() {
 
   // Scroll ke atas setiap pindah halaman + aktivitas heartbeat
   React.useEffect(() => {
-    window.scrollTo(0, 0);
+    smoothScrollToTop(true);
     setMoreOpen(false);
     const label = ROUTE_LABEL[currentRoute] || currentRoute;
     void aktivitasHeartbeat(label, user);
@@ -104,7 +105,10 @@ export function PublicShell() {
       }
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMoreOpen(false);
+      if (e.key === "Escape") {
+        setMoreOpen(false);
+        moreWrapRef.current?.querySelector("button")?.focus();
+      }
     };
     document.addEventListener("click", onClick);
     window.addEventListener("keydown", onKey);
@@ -147,12 +151,33 @@ export function PublicShell() {
   };
 
   const displayName = user?.nama || user?.username || "";
+  const visitorCount = visitor.isLoading ? "…" : visitor.todayCount.toLocaleString("id-ID");
+  const themeLabel = isDark ? "Aktifkan mode terang" : "Aktifkan mode gelap";
+  const profile = user && (
+    <div id="areaAuth">
+      {isOsis ? (
+        <a
+          href={`${APP_CONFIG.INTERNAL_APP_URL}/profil`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="user-chip"
+          title={`${user.jabatan || "Pengurus OSIS"} — klik untuk buka profil`}
+        >
+          <i className="fa-solid fa-id-card" /> {displayName}
+        </a>
+      ) : (
+        <span className="user-chip" title="Akun Siswa">
+          <i className="fa-solid fa-user" /> {displayName}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <>
       {/* ===== PERSISTENT NOTICE PILLS (Edit Mode / Mode Uji) ===== */}
       {(editMode || isSimulasi) && (
-        <div id="notice-stack" style={{ position: "fixed", top: 76, right: 14, zIndex: 130, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div id="notice-stack">
           {editMode && (
             <button
               type="button"
@@ -179,31 +204,30 @@ export function PublicShell() {
         </div>
       )}
 
-      {/* ===== TOP HEADER (1:1 index.html) ===== */}
-      <header className="top-nav">
-        <Link to="/" className="brand">
+      <header className="top-nav public-header">
+        <Link to="/" className="brand" aria-label="Beranda OSIS Tarpan One">
           <div className="logo-box">
-            <img src={logoSrc} data-foto="logo1" alt="Logo OSIS" />
+            <img src={logoSrc} data-foto="logo1" alt="" />
           </div>
           <div className="brand-text">
-            <h2>OSIS TARPAN ONE</h2>
+            <strong>OSIS TARPAN <span>ONE</span></strong>
             <p>SMK Taruna Harapan 1 Cipatat</p>
           </div>
         </Link>
 
         <div className="top-nav-extra">
-          <button
-            type="button"
-            className="visitor-trigger"
-            id="visitorTrigger"
-            onClick={() => setVisitorOpen(true)}
-            title="Pengunjung hari ini"
-          >
-            <i className="fa-solid fa-eye" />
-            <span id="headerVisitorCount">
-              {visitor.isLoading ? "-" : visitor.todayCount.toLocaleString("id-ID")}
-            </span>
-          </button>
+          {!isNarrow && (
+            <button
+              type="button"
+              className="visitor-trigger"
+              id="visitorTrigger"
+              onClick={() => setVisitorOpen(true)}
+              aria-haspopup="dialog"
+            >
+              <Eye size={20} aria-hidden="true" />
+              <span><b>{visitorCount}</b> pengunjung hari ini</span>
+            </button>
+          )}
 
           {isOsis && !isNarrow && (
             <nav className="osis-nav" id="rootOsisNav" aria-label="Menu OSIS" style={{ display: "flex" }}>
@@ -219,39 +243,7 @@ export function PublicShell() {
             </nav>
           )}
 
-          <div id="areaAuth">
-            {!user ? (
-              <Link to="/login" className="btn btn-red btn-sm">
-                <i className="fa-solid fa-right-to-bracket" /> Masuk
-              </Link>
-            ) : (
-              <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                {isOsis ? (
-                  <a
-                    href={`${APP_CONFIG.INTERNAL_APP_URL}/profil`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="user-chip"
-                    title={`${user.jabatan || "Pengurus OSIS"} — klik untuk buka profil`}
-                  >
-                    <i className="fa-solid fa-id-card" /> {displayName}
-                  </a>
-                ) : (
-                  <span className="user-chip" title="Akun Siswa">
-                    <i className="fa-solid fa-user" /> {displayName}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className="icon-btn"
-                  title="Keluar"
-                  onClick={handleLogout}
-                >
-                  <i className="fa-solid fa-arrow-right-from-bracket" />
-                </button>
-              </div>
-            )}
-          </div>
+          {!isNarrow && profile}
 
           {isSuper && !isNarrow && (
             <label className="edit-toggle-wrap" id="editToggleWrap" style={{ display: "inline-flex" }}>
@@ -267,34 +259,32 @@ export function PublicShell() {
             </label>
           )}
 
-          <div ref={moreWrapRef} className="header-more-wrap show" id="headerMoreWrap" style={{ display: "inline-flex" }}>
+          <button
+            type="button"
+            className="icon-btn header-theme"
+            onClick={toggleTheme}
+            title={themeLabel}
+            aria-label={themeLabel}
+          >
+            {isDark ? <Sun size={21} /> : <Moon size={21} />}
+          </button>
+
+          <div ref={moreWrapRef} id="headerMoreWrap">
             <button
               type="button"
-              className={`icon-btn${moreOpen ? " active" : ""}`}
+              className="icon-btn header-menu-btn"
               id="headerMoreBtn"
               onClick={() => setMoreOpen((v) => !v)}
-              title="Menu"
+              aria-label={moreOpen ? "Tutup menu" : "Menu"}
+              aria-controls="headerMoreMenu"
               aria-expanded={moreOpen}
             >
-              <i className="fa-solid fa-ellipsis-vertical" />
+              {moreOpen ? <X size={22} strokeWidth={2.75} /> : <Menu size={22} strokeWidth={2.75} />}
+              <span>Menu</span>
             </button>
 
             <div className={`header-more-menu${moreOpen ? " open" : ""}`} id="headerMoreMenu">
-              <label className="header-more-item" id="headerMoreThemeRow">
-                <span className="more-lbl-ico">
-                  <i className={`fa-solid ${isDark ? "fa-sun" : "fa-moon"}`} id="headerMoreThemeIcon" /> Mode Gelap
-                </span>
-                <span className="edit-toggle-wrap small">
-                  <input
-                    type="checkbox"
-                    id="headerMoreThemeToggle"
-                    checked={isDark}
-                    onChange={(e) => setTheme(e.target.checked ? "dark" : "light")}
-                    autoComplete="off"
-                  />
-                  <span className="edit-slider" />
-                </span>
-              </label>
+              {isNarrow && profile}
 
               {isSuperAsli && (
                 <label className="header-more-item" id="headerMoreSimRow" style={{ display: "flex" }}>
@@ -323,7 +313,11 @@ export function PublicShell() {
                 id="headerMorePengaturan"
                 onClick={() => setMoreOpen(false)}
               >
-                <i className="fa-solid fa-sliders" /> Pengaturan
+                <Settings2 size={19} /> Pengaturan
+              </Link>
+
+              <Link to="/changelog" className="header-more-item" onClick={() => setMoreOpen(false)}>
+                <History size={19} /> Riwayat pembaruan
               </Link>
 
               {isOsis && isNarrow && (
@@ -352,10 +346,10 @@ export function PublicShell() {
                   }}
                 >
                   <span>
-                    <i className="fa-solid fa-eye" /> Visitor
+                    <Eye size={19} /> Pengunjung hari ini
                   </span>
                   <b id="headerMoreVisitorCount">
-                    {visitor.isLoading ? "-" : visitor.todayCount.toLocaleString("id-ID")}
+                    {visitorCount}
                   </b>
                 </button>
               )}
@@ -388,7 +382,7 @@ export function PublicShell() {
                 </button>
               )}
 
-              {user ? (
+              {user && (
                 <button
                   type="button"
                   className="header-more-item danger"
@@ -397,17 +391,6 @@ export function PublicShell() {
                   onClick={handleLogout}
                 >
                   <i className="fa-solid fa-arrow-right-from-bracket" /> Keluar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="header-more-item"
-                  onClick={() => {
-                    setMoreOpen(false);
-                    navigate("/login");
-                  }}
-                >
-                  <i className="fa-solid fa-right-to-bracket" /> Masuk / Daftar
                 </button>
               )}
             </div>

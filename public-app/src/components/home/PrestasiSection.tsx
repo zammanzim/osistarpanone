@@ -1,4 +1,5 @@
 import * as React from "react";
+import { ArrowUpRight, Maximize2, Trophy } from "lucide-react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -16,7 +17,7 @@ import { LightboxModal, type LightboxSlide } from "@/components/LightboxModal";
 import { MediaThumb } from "@/components/MediaThumb";
 import { useAuth } from "@/contexts/AuthContext";
 import { EditableText } from "@/contexts/SiteEditContext";
-import { extDariFile, hapusMediaR2, isVideoPath, uploadMediaR2 } from "@/lib/r2";
+import { extDariFile, getFoto, hapusMediaR2, isVideoPath, uploadMediaR2 } from "@/lib/r2";
 
 const PER_PAGE = 12;
 
@@ -32,6 +33,7 @@ export function PrestasiSection() {
   const bolehEdit = isOsis && bisa("prestasi");
 
   const [lightboxIdx, setLightboxIdx] = React.useState<number | null>(null);
+  const [selectedId, setSelectedId] = React.useState<number | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
   const [tagInput, setTagInput] = React.useState("");
   const [captionInput, setCaptionInput] = React.useState("");
@@ -234,6 +236,8 @@ export function PrestasiSection() {
     return out;
   }, [items, bolehEdit]);
 
+  const current = items.find((item) => item.id === selectedId) ?? items[0];
+  const cover = getMediaPath(current?.fotos?.[0]);
   const openLightboxForItem = (itemId: number) => {
     const validItems = items.filter((p) => Boolean(getMediaPath(p.fotos?.[0])));
     const idx = validItems.findIndex((p) => p.id === itemId);
@@ -288,56 +292,67 @@ export function PrestasiSection() {
               <i className="fa-solid fa-trophy" /> Belum ada prestasi.
             </div>
           ) : (
-            items.map((item) => {
-              const cover = getMediaPath(item.fotos?.[0]);
-              const isVid = isVideoPath(cover);
-              const tag = item.tag || "";
-              return (
-                <div
-                  key={item.id}
-                  className={`prestasi-card${isVid ? " is-video" : ""}`}
-                  data-prestasi-id={item.id}
-                  style={{ position: "relative" }}
-                  onClick={() => openLightboxForItem(item.id)}
+            <>
+              <div className="prestasi-card" key={current.id} data-prestasi-id={current.id}>
+                <button
+                  className="award-open"
+                  type="button"
+                  disabled={!cover}
+                  aria-label={`Perbesar ${current.tag || "prestasi"}`}
+                  onClick={() => openLightboxForItem(current.id)}
                 >
-                  <MediaThumb path={cover} alt={tag || "Prestasi"} className="media-muat-tinggi" />
-                  {(tag || bolehEdit) && (
+                  <MediaThumb path={cover} alt={getPrestasiCaption(current) || current.tag || "Prestasi"} />
+                  {cover && !isVideoPath(cover) && (
+                    <>
+                      <img
+                        className="award-photo"
+                        src={getFoto(cover)}
+                        loading="lazy"
+                        decoding="async"
+                        alt=""
+                        onLoad={(e) => e.currentTarget.classList.add("loaded")}
+                      />
+                      <Maximize2 aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+                {bolehEdit && (
+                  <>
                     <span
                       className="prestasi-tag"
-                      contentEditable={bolehEdit}
+                      contentEditable
                       suppressContentEditableWarning
                       spellCheck={false}
-                      onClick={(e) => {
-                        if (bolehEdit) e.stopPropagation();
-                      }}
-                      onBlur={(e) => {
-                        if (bolehEdit) {
-                          void handleUpdateTag(item, e.currentTarget.textContent || "");
-                        }
-                      }}
+                      onBlur={(e) => void handleUpdateTag(current, e.currentTarget.textContent || "")}
                     >
-                      {tag || (bolehEdit ? "Tag" : "")}
+                      {current.tag || "Tag"}
                     </span>
-                  )}
-                  {bolehEdit && (
-                    <button
-                      type="button"
-                      className="foto-del-btn"
-                      title="Hapus foto"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void handleDelete(item);
-                      }}
-                    >
+                    <button type="button" className="foto-del-btn" title="Hapus foto" onClick={() => void handleDelete(current)}>
                       <i className="fa-solid fa-trash-can" />
                     </button>
-                  )}
-                </div>
-              );
-            })
+                  </>
+                )}
+              </div>
+              <div className="award-list" role="group" aria-label="Pilih prestasi">
+                {items.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    aria-pressed={current.id === item.id}
+                    onClick={() => current.id === item.id ? openLightboxForItem(item.id) : setSelectedId(item.id)}
+                  >
+                    <span className="award-thumb">
+                      <MediaThumb path={getMediaPath(item.fotos?.[0])} alt="" className="mini" />
+                    </span>
+                    <span>{item.tag || getPrestasiCaption(item) || "Prestasi OSIS"}</span>
+                    <ArrowUpRight aria-hidden="true" size={21} />
+                  </button>
+                ))}
+                {query.hasNextPage && <div ref={sentinelRef} aria-hidden="true" style={{ height: 2 }} />}
+              </div>
+            </>
           )}
 
-          <div ref={sentinelRef} id="prestasiSentinel" aria-hidden="true" style={{ gridColumn: "1 / -1", height: 2 }} />
           {query.hasNextPage && (
             <div style={{ gridColumn: "1 / -1", textAlign: "center" }}>
               <button
@@ -362,9 +377,7 @@ export function PrestasiSection() {
         </div>
 
         <div className="prestasi-banner">
-          <span className="medal">
-            <i className="fa-solid fa-trophy" />
-          </span>
+          <Trophy aria-hidden="true" className="medal" />
           <div>
             <EditableText
               as="h4"

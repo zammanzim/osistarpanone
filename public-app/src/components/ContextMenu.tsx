@@ -1,9 +1,9 @@
 import * as React from "react";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSiteEdit } from "@/contexts/SiteEditContext";
 import { APP_CONFIG } from "@/lib/config";
+import { smoothScrollToTop } from "@/lib/smooth-scroll";
 
 interface CtxMenuItem {
   type?: "item" | "sep";
@@ -53,7 +53,6 @@ export function ContextMenu({
   onOpenInstall?: () => void;
   canInstall?: boolean;
 }) {
-  const navigate = useNavigate();
   const { user, isOsis, isSuper, logout } = useAuth();
   const { editMode, setEditMode } = useSiteEdit();
 
@@ -193,7 +192,7 @@ export function ContextMenu({
         items.push({
           label: "Ke atas",
           icon: "fa-solid fa-arrow-up",
-          onSelect: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+          onSelect: () => smoothScrollToTop(),
         });
       }
       items.push({
@@ -226,13 +225,7 @@ export function ContextMenu({
           onSelect: onOpenInstall,
         });
       }
-      if (!user) {
-        items.push({
-          label: "Masuk",
-          icon: "fa-solid fa-right-to-bracket",
-          onSelect: () => navigate("/login"),
-        });
-      } else {
+      if (user) {
         if (isOsis) {
           items.push({
             label: "Profil Saya",
@@ -254,7 +247,7 @@ export function ContextMenu({
       }
       return items;
     },
-    [user, isOsis, isSuper, editMode, setEditMode, canInstall, onOpenInstall, navigate, logout],
+    [user, isOsis, isSuper, editMode, setEditMode, canInstall, onOpenInstall, logout],
   );
 
   React.useEffect(() => {

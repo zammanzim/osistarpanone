@@ -12,6 +12,7 @@ import { FirstVisitSplash } from "@/components/FirstVisitSplash";
 import { PublicShell } from "@/components/PublicShell";
 import { BrandStatusCard, StandalonePageSkeleton } from "@/components/PublicSkeleton";
 import { PwaUpdateNotice } from "@/components/PwaUpdateNotice";
+import { SmoothScroll } from "@/components/SmoothScroll";
 import { Toaster } from "@/components/Toaster";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { SiteEditProvider } from "@/contexts/SiteEditContext";
@@ -24,16 +25,13 @@ import HomePage from "@/pages/HomePage";
 const PengurusPage = React.lazy(() => import("@/pages/PengurusPage"));
 const SekbidPage = React.lazy(() => import("@/pages/SekbidPage"));
 const GaleriPage = React.lazy(() => import("@/pages/GaleriPage"));
-const FeedPage = React.lazy(() => import("@/pages/FeedPage"));
 const ArsipPage = React.lazy(() => import("@/pages/ArsipPage"));
 const PelantikanPage = React.lazy(() => import("@/pages/PelantikanPage"));
 const AspirasiPage = React.lazy(() => import("@/pages/AspirasiPage"));
 const KontakPage = React.lazy(() => import("@/pages/KontakPage"));
 const MusikPage = React.lazy(() => import("@/pages/MusikPage"));
 const InformasiPage = React.lazy(() => import("@/pages/InformasiPage"));
-const LoginPage = React.lazy(() => import("@/pages/LoginPage"));
 const ChangelogPage = React.lazy(() => import("@/pages/ChangelogPage"));
-const PollingPage = React.lazy(() => import("@/pages/PollingPage"));
 const PengaturanPage = React.lazy(() => import("@/pages/PengaturanPage"));
 
 const VALID_HASH_ROUTES = new Set([
@@ -42,16 +40,13 @@ const VALID_HASH_ROUTES = new Set([
   "pengurus",
   "sekbid",
   "galeri",
-  "feed",
   "arsip",
   "pelantikan",
   "aspirasi",
   "kontak",
   "musik",
   "informasi",
-  "login",
   "changelog",
-  "polling",
   "hasil-wawancara",
   "pengaturan",
 ]);
@@ -61,16 +56,13 @@ const PAGE_TITLES: Record<string, string> = {
   "/pengurus": "Pengurus OSIS — OSIS TARPAN ONE",
   "/sekbid": "Seksi Bidang — OSIS TARPAN ONE",
   "/galeri": "Galeri Kegiatan — OSIS TARPAN ONE",
-  "/feed": "Feed OSIS — OSIS TARPAN ONE",
   "/arsip": "Arsip Galeri — OSIS TARPAN ONE",
   "/pelantikan": "Foto Pelantikan — OSIS TARPAN ONE",
   "/aspirasi": "Suara Tarpan (Aspirasi) — OSIS TARPAN ONE",
   "/kontak": "Kontak & Sosial Media — OSIS TARPAN ONE",
   "/musik": "Request Lagu Radio Tarpan — OSIS TARPAN ONE",
   "/informasi": "Papan Informasi — OSIS TARPAN ONE",
-  "/login": "Masuk — OSIS TARPAN ONE",
   "/changelog": "Changelog Situs Publik — OSIS TARPAN ONE",
-  "/polling": "Polling Waketos — OSIS TARPAN ONE",
   "/hasil-wawancara": "Hasil Wawancara Calon OSIS — OSIS TARPAN ONE",
   "/pengaturan": "Pengaturan — OSIS TARPAN ONE",
 };
@@ -93,7 +85,7 @@ function StandaloneRoute({ children }: { children: React.ReactNode }) {
 }
 
 /**
- * Bridge kompatibilitas URL hash lama (#/sekbid, #/feed?id=5, #/informasi?id=slug)
+ * Bridge kompatibilitas URL hash lama (#/sekbid, #/informasi?id=slug)
  * agar bookmark, tautan share lama, dan push notification tetap mendarat mulus.
  */
 function HashRouteBridge() {
@@ -108,6 +100,10 @@ function HashRouteBridge() {
       const qIdx = raw.indexOf("?");
       const seg = (qIdx >= 0 ? raw.slice(0, qIdx) : raw).replace(/^\/+|\/+$/g, "").toLowerCase();
       const query = qIdx >= 0 ? raw.slice(qIdx) : "";
+      if (seg === "feed" || seg === "polling") {
+        navigate("/", { replace: true });
+        return;
+      }
       if (!VALID_HASH_ROUTES.has(seg)) return;
       const targetPath = seg === "" || seg === "home" ? "/" : `/${seg}`;
       navigate(`${targetPath}${query}`, { replace: true });
@@ -206,29 +202,14 @@ export default function App() {
           <SiteEditProvider>
             <BrowserRouter>
               <HashRouteBridge />
+              <SmoothScroll />
               <Routes>
                 {/* Halaman standalone (tanpa BottomNav) */}
-                <Route
-                  path="/login"
-                  element={
-                    <StandaloneRoute>
-                      <LoginPage />
-                    </StandaloneRoute>
-                  }
-                />
                 <Route
                   path="/changelog"
                   element={
                     <StandaloneRoute>
                       <ChangelogPage />
-                    </StandaloneRoute>
-                  }
-                />
-                <Route
-                  path="/polling"
-                  element={
-                    <StandaloneRoute>
-                      <PollingPage />
                     </StandaloneRoute>
                   }
                 />
@@ -245,9 +226,8 @@ export default function App() {
 
                 {/* Kompatibilitas URL .html lama & redirect Hasil Wawancara ke app.osistarpanone.my.id/hasil */}
                 <Route path="/index.html" element={<PreserveQueryRedirect to="/" />} />
-                <Route path="/login.html" element={<PreserveQueryRedirect to="/login" />} />
+                <Route path="/login.html" element={<PreserveQueryRedirect to="/" />} />
                 <Route path="/changelog.html" element={<PreserveQueryRedirect to="/changelog" />} />
-                <Route path="/polling.html" element={<PreserveQueryRedirect to="/polling" />} />
                 <Route path="/pengaturan.html" element={<PreserveQueryRedirect to="/pengaturan" />} />
                 <Route path="/hasil-wawancara" element={<ExternalHasilWawancaraRedirect />} />
                 <Route path="/hasil-wawancara.html" element={<ExternalHasilWawancaraRedirect />} />
@@ -258,7 +238,6 @@ export default function App() {
                   <Route path="/pengurus" element={<PengurusPage />} />
                   <Route path="/sekbid" element={<SekbidPage />} />
                   <Route path="/galeri" element={<GaleriPage />} />
-                  <Route path="/feed" element={<FeedPage />} />
                   <Route path="/arsip" element={<ArsipPage />} />
                   <Route path="/pelantikan" element={<PelantikanPage />} />
                   <Route path="/aspirasi" element={<AspirasiPage />} />

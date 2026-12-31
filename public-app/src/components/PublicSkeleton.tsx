@@ -51,7 +51,7 @@ export function PublicPageSkeleton() {
 }
 
 /**
- * Kerangka halaman standalone (/login, /changelog, /polling, /pengaturan)
+ * Kerangka halaman standalone (/changelog, /pengaturan)
  * saat lazy chunk dimuat.
  */
 export function StandalonePageSkeleton() {

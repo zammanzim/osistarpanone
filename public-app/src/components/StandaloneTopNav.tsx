@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSiteEdit } from "@/contexts/SiteEditContext";
@@ -13,32 +13,19 @@ interface StandaloneTopNavProps {
 }
 
 /**
- * Header atas 1:1 untuk halaman standalone publik (Changelog, Polling,
- * Hasil Wawancara, Pengaturan) — memakai .top-nav tanpa BottomNav.
+ * Header halaman Changelog dan Pengaturan tanpa BottomNav.
  */
 export function StandaloneTopNav({
   subtitle = "SMK Taruna Harapan 1 Cipatat",
   extraBefore,
   showThemeToggle = false,
 }: StandaloneTopNavProps) {
-  const location = useLocation();
   const { user, isOsis, logout } = useAuth();
   const { getWebFotoUrl } = useSiteEdit();
   const { isDark, setTheme } = useTheme();
 
   const logoSrc = getWebFotoUrl("logo1") || "/logo.png";
   const displayName = user?.nama || user?.username || "";
-
-  const saveBack = () => {
-    try {
-      const target = `${location.pathname}${location.search || ""}`;
-      if (target.startsWith("/")) {
-        sessionStorage.setItem("osis_login_back", target);
-      }
-    } catch {
-      // Abaikan
-    }
-  };
 
   const handleLogout = () => {
     if (!window.confirm("Yakin mau logout?")) return;
@@ -74,12 +61,8 @@ export function StandaloneTopNav({
           </button>
         )}
 
-        <div id="areaAuth">
-          {!user ? (
-            <Link to="/login" className="btn btn-red btn-sm" onClick={saveBack}>
-              <i className="fa-solid fa-right-to-bracket" /> Masuk
-            </Link>
-          ) : (
+        {user && (
+          <div id="areaAuth">
             <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
               {isOsis ? (
                 <a
@@ -106,8 +89,8 @@ export function StandaloneTopNav({
                 <i className="fa-solid fa-arrow-right-from-bracket" />
               </button>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </header>
   );

@@ -2,16 +2,11 @@ import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  cekStatusPolling,
-  getPollingJudul,
-  getSemuaPengaturan,
-  setPollingStatus,
-  simpanPengaturan,
-} from "@/api/standalone";
+import { getSemuaPengaturan, simpanPengaturan } from "@/api/standalone";
 import {
   ALL_PUBLIC_ROUTES,
   DEFAULT_BOTTOMNAV,
+  sanitizeBottomNav,
   type BottomNavConfig,
   type BottomNavItem,
 } from "@/components/BottomNav";
@@ -174,31 +169,17 @@ function measureLocalStorage() {
   return { cacheBytes, cacheCount };
 }
 
-function readBoolPref(key: string, defaultVal: boolean): boolean {
-  try {
-    const v = localStorage.getItem(key);
-    if (v === null) return defaultVal;
-    return v === "1";
-  } catch {
-    return defaultVal;
-  }
-}
-
 export default function PengaturanPage() {
   const queryClient = useQueryClient();
   const { user, akses, isOsis, isBiasa, isSuper, isSimulasi, bisa, logout } = useAuth();
   const { isDark, setTheme } = useTheme();
   const { texts, photos, getWebFotoUrl, saveText, uploadWebFoto } = useSiteEdit();
 
-  const canFiturPublik = bisa("aspirasi") || bisa("lagu") || bisa("polling") || bisa("site");
+  const canFiturPublik = bisa("aspirasi") || bisa("lagu") || bisa("site");
   const canSite = bisa("site");
 
   const [activeCat, setActiveCat] = React.useState<CatId>("akun");
   const [searchQ, setSearchQ] = React.useState("");
-
-  // Local device preferences
-  const [feedAutoplay, setFeedAutoplay] = React.useState(() => readBoolPref("feed_autoplay", true));
-  const [feedSuara, setFeedSuara] = React.useState(() => readBoolPref("feed_suara", false));
 
   // PWA & Storage info
   const [swReady, setSwReady] = React.useState(false);
@@ -211,7 +192,6 @@ export default function PengaturanPage() {
   }>(() => ({ usage: 0, quota: 0, ...measureLocalStorage() }));
 
   // Site content form drafts
-  const [polJudulDraft, setPolJudulDraft] = React.useState("");
   const [siteDrafts, setSiteDrafts] = React.useState<Record<string, string>>({});
   const [savingGroup, setSavingGroup] = React.useState<string>("");
   const [subOpen, setSubOpen] = React.useState<Record<string, boolean>>({
@@ -239,20 +219,6 @@ export default function PengaturanPage() {
     staleTime: 60_000,
   });
 
-  const polStatusQuery = useQuery<"BUKA" | "TUTUP">({
-    queryKey: ["polling_status"],
-    queryFn: cekStatusPolling,
-    enabled: canFiturPublik,
-    staleTime: 60_000,
-  });
-
-  const polJudulQuery = useQuery<string>({
-    queryKey: ["polling_judul"],
-    queryFn: getPollingJudul,
-    enabled: canFiturPublik,
-    staleTime: 60_000,
-  });
-
   const bottomnavQuery = useQuery<BottomNavConfig>({
     queryKey: ["bottomnav"],
     queryFn: async () => {
@@ -263,27 +229,17 @@ export default function PengaturanPage() {
         .maybeSingle();
       if (error || !data?.nilai) return DEFAULT_BOTTOMNAV;
       try {
-        const parsed = JSON.parse(String(data.nilai)) as Partial<BottomNavConfig>;
-        if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
-          return {
-            tabs: parsed.tabs.slice(0, 4),
-            sheet: Array.isArray(parsed.sheet) ? parsed.sheet.slice(0, 12) : [],
-          };
-        }
+        return JSON.parse(String(data.nilai)) as BottomNavConfig;
       } catch {
-        // fallback
+        return DEFAULT_BOTTOMNAV;
       }
-      return DEFAULT_BOTTOMNAV;
     },
     enabled: canSite,
+    select: sanitizeBottomNav,
     staleTime: 60_000,
   });
 
   // Sync draft state saat data server masuk
-  React.useEffect(() => {
-    if (polJudulQuery.data) setPolJudulDraft(polJudulQuery.data);
-  }, [polJudulQuery.data]);
-
   React.useEffect(() => {
     if (bottomnavQuery.data) {
       setBnavDraft(JSON.parse(JSON.stringify(bottomnavQuery.data)) as BottomNavConfig);
@@ -337,7 +293,7 @@ export default function PengaturanPage() {
     const list: Array<{ id: CatId; grup: string; label: string; icon: string }> = [
       { id: "semua", grup: "Ringkas", label: "Semua Pengaturan", icon: "fa-solid fa-layer-group" },
       { id: "akun", grup: "Perangkat & Akun", label: "Akun & Sesi", icon: "fa-solid fa-circle-user" },
-      { id: "tampilan", grup: "Perangkat & Akun", label: "Tampilan & Media", icon: "fa-solid fa-palette" },
+      { id: "tampilan", grup: "Perangkat & Akun", label: "Tampilan", icon: "fa-solid fa-palette" },
       { id: "aplikasi", grup: "Perangkat & Akun", label: "Aplikasi & Data", icon: "fa-solid fa-mobile-screen-button" },
     ];
     if (canFiturPublik) {
@@ -393,26 +349,6 @@ export default function PengaturanPage() {
   };
 
   // ============ HANDLERS LOKAL ============
-  const toggleFeedAuto = (checked: boolean) => {
-    setFeedAutoplay(checked);
-    try {
-      localStorage.setItem("feed_autoplay", checked ? "1" : "0");
-    } catch {
-      // ignore
-    }
-    toast.success(checked ? "Putar video otomatis aktif." : "Mode hemat kuota aktif (autoplay mati).");
-  };
-
-  const toggleFeedSuara = (checked: boolean) => {
-    setFeedSuara(checked);
-    try {
-      localStorage.setItem("feed_suara", checked ? "1" : "0");
-    } catch {
-      // ignore
-    }
-    toast.success(checked ? "Video Feed dimulai dengan suara." : "Video Feed dimulai dalam mode bisu.");
-  };
-
   const resetHints = () => {
     try {
       ["fotoSwipeHintOff", "angkatanSwipeHintOff", "navMoreOpened"].forEach((k) =>
@@ -483,16 +419,14 @@ export default function PengaturanPage() {
   };
 
   const handleResetPrefs = () => {
-    if (!window.confirm("Kembalikan tema dan preferensi media ke setelan bawaan?")) return;
+    if (!window.confirm("Kembalikan tema ke setelan bawaan?")) return;
     try {
-      ["tarpan_theme", "feed_autoplay", "feed_suara"].forEach((k) => localStorage.removeItem(k));
+      localStorage.removeItem("tarpan_theme");
     } catch {
       // ignore
     }
     setTheme("light");
-    setFeedAutoplay(true);
-    setFeedSuara(false);
-    toast.success("Preferensi perangkat dikembalikan ke bawaan.");
+    toast.success("Tema dikembalikan ke bawaan.");
   };
 
   const handleWipeAll = async () => {
@@ -525,8 +459,6 @@ export default function PengaturanPage() {
       queryClient.invalidateQueries({ queryKey: ["site_content"] }),
       queryClient.invalidateQueries({ queryKey: ["web_foto"] }),
       queryClient.invalidateQueries({ queryKey: ["pengaturan_semua"] }),
-      queryClient.invalidateQueries({ queryKey: ["polling_status"] }),
-      queryClient.invalidateQueries({ queryKey: ["polling_judul"] }),
       queryClient.invalidateQueries({ queryKey: ["bottomnav"] }),
       refreshStorageInfo(),
     ]);
@@ -545,32 +477,6 @@ export default function PengaturanPage() {
       toast.success(`Pengaturan ${kunci.replace(/_/g, " ")} disimpan (${nilai}).`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Gagal menyimpan pengaturan");
-    }
-  };
-
-  const handleSetPolStatus = async (val: "BUKA" | "TUTUP") => {
-    if (!user || user.mode !== "osis") return;
-    try {
-      await setPollingStatus(user.id, val);
-      queryClient.setQueryData(["polling_status"], val);
-      toast.success(`Status Polling diubah menjadi ${val}.`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Gagal ubah status polling");
-    }
-  };
-
-  const handleSavePolJudul = async () => {
-    const val = polJudulDraft.trim();
-    if (!val) {
-      toast.error("Judul polling wajib diisi.");
-      return;
-    }
-    setSavingGroup("pol_judul");
-    try {
-      await saveText("polling_judul", val);
-      queryClient.setQueryData(["polling_judul"], val);
-    } finally {
-      setSavingGroup("");
     }
   };
 
@@ -749,11 +655,11 @@ export default function PengaturanPage() {
       return;
     }
     const nextItem: BottomNavItem = {
-      href: `${APP_CONFIG.PUBLIC_SITE_URL}/polling`,
-      label: "Polling OSIS",
-      sub: "E-Voting",
-      icon: "fa-solid fa-check-to-slot",
-      short: "Polling",
+      href: APP_CONFIG.PUBLIC_SITE_URL,
+      label: "Beranda OSIS",
+      sub: "Situs publik",
+      icon: "fa-solid fa-link",
+      short: "Beranda",
     };
     const nextIdx = bnavDraft.sheet.length;
     setBnavDraft((prev) => ({ ...prev, sheet: [...prev.sheet, nextItem] }));
@@ -794,7 +700,7 @@ export default function PengaturanPage() {
   const showAkun = isSecVisible("akun", "akun sesi login logout profil perangkat id device portal osis");
   const showTampilan = isSecVisible(
     "tampilan",
-    "tampilan tema mode gelap terang dark light media feed video suara autoplay hemat kuota petunjuk geser hint",
+    "tampilan tema mode gelap terang dark light petunjuk geser hint",
   );
   const showAplikasi = isSecVisible(
     "aplikasi",
@@ -804,7 +710,7 @@ export default function PengaturanPage() {
     canFiturPublik &&
     isSecVisible(
       "fitur-publik",
-      "sakelar kuota kotak aspirasi batas harian request lagu radio polling evoting waketos buka tutup judul",
+      "sakelar kuota kotak aspirasi batas harian request lagu radio buka tutup",
     );
   const showKonten =
     canSite &&
@@ -823,7 +729,6 @@ export default function PengaturanPage() {
   const laguBuka = String(pData.status_lagu || "BUKA").toUpperCase() !== "TUTUP";
   const batasAsp = pData.batas_harian_aspirasi ?? "1";
   const batasLagu = pData.batas_harian_lagu ?? "1";
-  const polBuka = (polStatusQuery.data || "BUKA") !== "TUTUP";
   const isStandalone = modeAkses() === "app";
   const devId = getDeviceId();
   const storagePct =
@@ -873,7 +778,7 @@ export default function PengaturanPage() {
                   Pengaturan <span className="red">TARPAN ONE</span>
                 </h1>
                 <p>
-                  Atur tampilan, media Feed, penyimpanan perangkat ini, dan konfigurasi halaman
+                  Atur tampilan, penyimpanan perangkat ini, dan konfigurasi halaman
                   publik sesuai hak aksesmu.
                 </p>
               </div>
@@ -927,7 +832,7 @@ export default function PengaturanPage() {
           <input
             type="search"
             className="stg-search-inp"
-            placeholder="Cari pengaturan... (cth: tema, feed, cache, aspirasi, lagu, polling, logo, navigasi)"
+            placeholder="Cari tema, cache, aspirasi, lagu, logo, navigasi..."
             autoComplete="off"
             aria-label="Cari pengaturan"
             value={searchQ}
@@ -1058,7 +963,7 @@ export default function PengaturanPage() {
                       </div>
                       <div className="stg-acc-info">
                         <h3>{user.nama || user.username}</h3>
-                        <p>@{user.username} · Akun Siswa Terdaftar (Polling, Feed, Aspirasi)</p>
+                        <p>@{user.username} · Akun Siswa Terdaftar</p>
                       </div>
                       <div className="stg-row-ctrl">
                         <button
@@ -1079,26 +984,10 @@ export default function PengaturanPage() {
                         <i className="fa-solid fa-user-astronaut" />
                       </div>
                       <div className="stg-acc-info">
-                        <h3>Belum Masuk Akun</h3>
+                        <h3>Mode Publik</h3>
                         <p>
-                          Preferensi tema, media, dan cache di bawah tetap tersimpan di perangkat
-                          ini.
+                          Preferensi tema dan cache tersimpan di perangkat ini.
                         </p>
-                      </div>
-                      <div className="stg-row-ctrl">
-                        <Link
-                          to="/login"
-                          className="btn btn-red btn-sm"
-                          onClick={() => {
-                            try {
-                              sessionStorage.setItem("osis_login_back", "/pengaturan");
-                            } catch {
-                              // ignore
-                            }
-                          }}
-                        >
-                          <i className="fa-solid fa-right-to-bracket" /> Masuk / Daftar
-                        </Link>
                       </div>
                     </div>
                   )}
@@ -1108,8 +997,7 @@ export default function PengaturanPage() {
                       <div className="stg-row-info">
                         <div className="stg-row-title">Identitas Perangkat</div>
                         <div className="stg-row-desc">
-                          Dipakai untuk kuota harian Aspirasi, Request Lagu, dan satu-perangkat satu
-                          suara Polling.
+                          Dipakai untuk kuota harian Aspirasi dan Request Lagu.
                         </div>
                       </div>
                       <div className="stg-row-ctrl">
@@ -1149,7 +1037,7 @@ export default function PengaturanPage() {
               </section>
             )}
 
-            {/* ===== 2. TAMPILAN & MEDIA ===== */}
+            {/* ===== 2. TAMPILAN ===== */}
             {showTampilan && (
               <section className="stg-section">
                 <article className="stg-card">
@@ -1159,8 +1047,8 @@ export default function PengaturanPage() {
                         <i className="fa-solid fa-palette" />
                       </span>
                       <div>
-                        <h2>Tampilan &amp; Media Feed</h2>
-                        <p>Sesuaikan warna tema, pemutaran video Feed, dan petunjuk navigasi.</p>
+                        <h2>Tampilan</h2>
+                        <p>Sesuaikan tema dan petunjuk navigasi.</p>
                       </div>
                     </div>
                     <span className="stg-scope-badge">
@@ -1199,45 +1087,6 @@ export default function PengaturanPage() {
                             <i className="fa-solid fa-moon" /> Gelap
                           </button>
                         </div>
-                      </div>
-                    </div>
-
-                    <div className="stg-row">
-                      <div className="stg-row-info">
-                        <div className="stg-row-title">Putar Video Feed Otomatis</div>
-                        <div className="stg-row-desc">
-                          Matikan untuk hemat kuota data — video hanya berputar saat diketuk.
-                        </div>
-                      </div>
-                      <div className="stg-row-ctrl">
-                        <label className="edit-toggle-wrap">
-                          <input
-                            type="checkbox"
-                            checked={feedAutoplay}
-                            onChange={(e) => toggleFeedAuto(e.target.checked)}
-                          />
-                          <span className="edit-slider" />
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="stg-row">
-                      <div className="stg-row-info">
-                        <div className="stg-row-title">Suara Bawaan Video Feed</div>
-                        <div className="stg-row-desc">
-                          Aktifkan agar video di Feed langsung bersuara saat diputar (jika diizinkan
-                          browser).
-                        </div>
-                      </div>
-                      <div className="stg-row-ctrl">
-                        <label className="edit-toggle-wrap">
-                          <input
-                            type="checkbox"
-                            checked={feedSuara}
-                            onChange={(e) => toggleFeedSuara(e.target.checked)}
-                          />
-                          <span className="edit-slider" />
-                        </label>
                       </div>
                     </div>
 
@@ -1396,9 +1245,9 @@ export default function PengaturanPage() {
                   <div className="stg-rows">
                     <div className="stg-row">
                       <div className="stg-row-info">
-                        <div className="stg-row-title">Reset Preferensi Tampilan &amp; Feed</div>
+                        <div className="stg-row-title">Reset Tema</div>
                         <div className="stg-row-desc">
-                          Mengembalikan tema dan setelan video Feed ke bawaan tanpa logout.
+                          Mengembalikan tema ke bawaan tanpa logout.
                         </div>
                       </div>
                       <div className="stg-row-ctrl">
@@ -1577,86 +1426,6 @@ export default function PengaturanPage() {
                             ))}
                           </select>
                         </div>
-                      </div>
-                    </div>
-                  </article>
-                )}
-
-                {(bisa("polling") || canSite) && (
-                  <article className="stg-card">
-                    <div className="stg-card-head">
-                      <div className="stg-card-title-wrap">
-                        <span className="stg-card-ico green">
-                          <i className="fa-solid fa-check-to-slot" />
-                        </span>
-                        <div>
-                          <h2>E-Voting / Polling OSIS</h2>
-                          <p>Kontrol status bilik suara dan judul halaman Polling secara live.</p>
-                        </div>
-                      </div>
-                      <span className="stg-scope-badge server">
-                        <i className="fa-solid fa-globe" /> Publik Global
-                      </span>
-                    </div>
-
-                    <div className="stg-rows">
-                      <div className="stg-row">
-                        <div className="stg-row-info">
-                          <div className="stg-row-title">Status Pemungutan Suara</div>
-                          <div className="stg-row-desc">
-                            Saat ditutup, pemilih tidak bisa memberikan atau mengubah suara lagi.
-                          </div>
-                        </div>
-                        <div className="stg-row-ctrl">
-                          <div className="stg-seg">
-                            <button
-                              type="button"
-                              className={polBuka ? "on" : ""}
-                              onClick={() => void handleSetPolStatus("BUKA")}
-                            >
-                              <i className="fa-solid fa-unlock" /> Dibuka
-                            </button>
-                            <button
-                              type="button"
-                              className={!polBuka ? "on" : ""}
-                              onClick={() => void handleSetPolStatus("TUTUP")}
-                            >
-                              <i className="fa-solid fa-lock" /> Ditutup
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="stg-grid-2">
-                      <div className="stg-field full">
-                        <label htmlFor="stgInpPolJudul">
-                          Judul Halaman Polling <small>polling_judul</small>
-                        </label>
-                        <input
-                          type="text"
-                          id="stgInpPolJudul"
-                          className="stg-inp"
-                          maxLength={100}
-                          value={polJudulDraft}
-                          onChange={(e) => setPolJudulDraft(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="stg-foot-bar">
-                      <Link to="/polling" className="btn btn-white btn-sm">
-                        <i className="fa-solid fa-up-right-from-square" /> Buka Halaman Polling
-                      </Link>
-                      <div className="stg-foot-acts">
-                        <button
-                          type="button"
-                          className="btn btn-red btn-sm"
-                          disabled={savingGroup === "pol_judul"}
-                          onClick={() => void handleSavePolJudul()}
-                        >
-                          <i className="fa-solid fa-floppy-disk" /> Simpan Judul Polling
-                        </button>
                       </div>
                     </div>
                   </article>

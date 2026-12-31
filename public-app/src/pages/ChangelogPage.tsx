@@ -19,8 +19,8 @@ import { APP_CONFIG } from "@/lib/config";
 
 const REPO_COMMIT_BASE = "https://github.com/zammanzim/osistarpanone/commit/";
 const QUICK_TAGS = [
-  "Beranda", "Galeri", "Feed", "Arsip", "Aspirasi", "Lagu",
-  "Informasi", "Pengurus", "Polling", "Pengaturan", "Tema",
+  "Beranda", "Galeri", "Arsip", "Aspirasi", "Lagu",
+  "Informasi", "Pengurus", "Pengaturan", "Tema",
   "PWA", "Offline", "Auth", "Keamanan", "UI/UX", "Media", "SEO",
   "QR", "Quiz", "Wawancara",
 ];
@@ -578,7 +578,7 @@ export default function ChangelogPage() {
                   </h1>
                   <p className="cl-hero-sub">
                     Catatan lengkap pembaruan <b>osistarpanone.my.id</b> — dari beranda, galeri,
-                    arsip, feed, aspirasi, lagu, sampai mode gelap &amp; PWA. Pembaruan khusus
+                    arsip, aspirasi, lagu, sampai mode gelap &amp; PWA. Pembaruan khusus
                     pengurus ada di Portal Internal.
                   </p>
                 </div>

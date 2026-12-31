@@ -21,11 +21,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://osistarpanone.my.id/feed</loc>
-    <changefreq>daily</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
     <loc>https://osistarpanone.my.id/informasi</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
@@ -47,11 +42,6 @@
   </url>
   <url>
     <loc>https://osistarpanone.my.id/changelog</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
-    <loc>https://osistarpanone.my.id/polling</loc>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>

@@ -369,10 +369,16 @@ const INFO_PUBLIK_KOLOM =
 export async function getInformasiPublikList(
   limit = 12,
   offset = 0,
+  maxAgeMs?: number,
 ): Promise<InformasiPublikRow[]> {
-  const { data, error } = await supabase
-    .from("informasi_publik")
-    .select(INFO_PUBLIK_KOLOM)
+  let query = supabase.from("informasi_publik").select(INFO_PUBLIK_KOLOM);
+  if (maxAgeMs !== undefined) {
+    const now = Date.now();
+    query = query
+      .gt("created_at", new Date(now - maxAgeMs).toISOString())
+      .lte("created_at", new Date(now).toISOString());
+  }
+  const { data, error } = await query
     .order("is_pinned", { ascending: false })
     .order("created_at", { ascending: false })
     .range(offset, offset + limit - 1);

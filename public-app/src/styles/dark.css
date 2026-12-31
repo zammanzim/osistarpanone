@@ -317,9 +317,9 @@ html[data-theme="dark"] .visimisi {
     var(--paper-2);
   background-size: 20px 20px, auto;
 }
-html[data-theme="dark"] .pengurus-wrap {
+html[data-theme="dark"] .pg-wrap {
   background-image: radial-gradient(
-    rgba(255, 255, 255, 0.06) 1.5px,
+    rgba(255, 255, 255, 0.055) 1.5px,
     transparent 1.6px
   );
 }
@@ -348,20 +348,27 @@ html[data-theme="dark"] .poster-media {
     ),
     var(--paper-2);
 }
-html[data-theme="dark"] .logo-makna-card[data-area="osis"]::after,
-html[data-theme="dark"] .logo-makna-card[data-area="padi"]::after,
-html[data-theme="dark"] .logo-makna-card[data-area="bintang"]::after,
-html[data-theme="dark"] .logo-makna-card[data-area="kapas"]::after {
-  border-top-color: rgba(255, 255, 255, 0.25);
-}
 html[data-theme="dark"] .struktur-close,
 html[data-theme="dark"] .struktur-nav,
 html[data-theme="dark"] .struktur-edit {
   border-color: rgba(255, 255, 255, 0.35);
 }
-html[data-theme="dark"] .pg-pop-visi,
-html[data-theme="dark"] .pg-pop-misi {
+html[data-theme="dark"] .pg-vm-surface {
   background: #27171c;
+}
+html[data-theme="dark"] .pg-card-media,
+html[data-theme="dark"] .pg-leader-media,
+html[data-theme="dark"] .pg-modal-photo {
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.07) 1.5px, transparent 1.6px) 0 0 / 12px 12px,
+    var(--paper-2);
+}
+html[data-theme="dark"] .pg-card-num {
+  background: rgba(27, 25, 29, 0.92);
+  color: var(--ink);
+}
+html[data-theme="dark"] .pg-modal-edit-btn {
+  border-color: rgba(255, 255, 255, 0.35);
 }
 html[data-theme="dark"] body.edit-mode [data-edit-key]:focus {
   background: #2c2019;
@@ -373,9 +380,7 @@ html[data-theme="dark"] .dok-card-foot {
   background: var(--dm-chrome);
 }
 html[data-theme="dark"] .vid-play i,
-html[data-theme="dark"] .foto-oleh,
-html[data-theme="dark"] .feed-play,
-html[data-theme="dark"] .feed-mute {
+html[data-theme="dark"] .foto-oleh {
   background: rgba(17, 16, 18, 0.88);
   color: var(--ink);
 }
@@ -537,7 +542,6 @@ html[data-theme="dark"] .misi-ico.m-amber,
 html[data-theme="dark"] .osis-det-mico.amber,
 html[data-theme="dark"] .osis-det-kv-ico.t-amber,
 html[data-theme="dark"] .osis-det-alert.warn,
-html[data-theme="dark"] .feed-kat-kocak,
 html[data-theme="dark"] .osis-sb-filter-btn.has-active,
 html[data-theme="dark"] .osis-top-search.in-topnav .osis-sb-filter-btn.has-active,
 html[data-theme="dark"] .osis-top-search:not(.open) .osis-sb-filter-btn.has-active,
@@ -641,14 +645,12 @@ html[data-theme="dark"] .not-keputusan,
 html[data-theme="dark"] .tes-rev-kunci,
 html[data-theme="dark"] .osis-det-alert.ok,
 html[data-theme="dark"] .upload-row[data-status="done"],
-html[data-theme="dark"] .pol-open,
 html[data-theme="dark"] .jep-answer.correct,
 html[data-theme="dark"] .jep-feedback.good,
 html[data-theme="dark"] .hw-status-inline.hw-lolos {
   background: var(--dm-green-bg);
   color: var(--ink);
 }
-html[data-theme="dark"] .pol-open,
 html[data-theme="dark"] .jep-answer.correct,
 html[data-theme="dark"] .jep-feedback.good,
 html[data-theme="dark"] .tes-rev-kunci,
@@ -747,16 +749,6 @@ html[data-theme="dark"] .gal-save {
 html[data-theme="dark"] .tb-meta-pill.ok {
   border-color: var(--dm-green-bd);
 }
-html[data-theme="dark"] #polStatusBadge[style*="#d6f5d6"],
-html[data-theme="dark"] #polStatusBadge[style*="214, 245, 214"] {
-  background: var(--dm-green-bg) !important;
-  color: var(--dm-green-fg) !important;
-}
-html[data-theme="dark"] #polStatusBadge[style*="#ffe1e4"],
-html[data-theme="dark"] #polStatusBadge[style*="255, 225, 228"] {
-  background: var(--dm-red-bg) !important;
-  color: var(--dm-red-fg) !important;
-}
 
 /* ---- Red / rose pastel surfaces ---- */
 html[data-theme="dark"] .stat-ico.red,
@@ -800,15 +792,12 @@ html[data-theme="dark"] .uk-week.belum,
 html[data-theme="dark"] .tes-pill.ditutup,
 html[data-theme="dark"] .tes-bs-btn.salah.selected,
 html[data-theme="dark"] .login-shell .login-error,
-html[data-theme="dark"] .feed-kat-aib,
-html[data-theme="dark"] .feed-del,
 html[data-theme="dark"] .hw-chip.merah,
 html[data-theme="dark"] .hw-ka-x:hover,
 html[data-theme="dark"] .hw-status-inline.hw-tidak_lolos,
 html[data-theme="dark"] .hw-detail.hw-tidak_lolos .hw-detail-head,
 html[data-theme="dark"] .jep-answer.wrong,
 html[data-theme="dark"] .jep-feedback.bad,
-html[data-theme="dark"] .pol-closed,
 html[data-theme="dark"] .misi-ico.m-red,
 html[data-theme="dark"] .infv-badge.k-penting,
 html[data-theme="dark"] .sm-stat-pill.red,
@@ -860,7 +849,6 @@ html[data-theme="dark"] .prof-ico.blue,
 html[data-theme="dark"] .prog-tag.berjalan,
 html[data-theme="dark"] .tes-pill.kat,
 html[data-theme="dark"] .tes-rev-bahas,
-html[data-theme="dark"] .feed-kat-serius,
 html[data-theme="dark"] .misi-ico.m-blue,
 html[data-theme="dark"] .infv-badge.k-pengumuman,
 html[data-theme="dark"] .asp-rule-ico.r-blue,
@@ -953,8 +941,7 @@ html[data-theme="dark"] .login-tab.active,
 html[data-theme="dark"] .angg-chip.active,
 html[data-theme="dark"] .uk-chip.active,
 html[data-theme="dark"] .info-chip.active,
-html[data-theme="dark"] .stg-seg button.on,
-html[data-theme="dark"] .pol-seg button.on {
+html[data-theme="dark"] .stg-seg button.on {
   background: #332e38;
   color: var(--yellow);
 }
@@ -972,8 +959,6 @@ html[data-theme="dark"] .osis-sb-pill[aria-pressed="true"],
 html[data-theme="dark"] .osis-top-search.open .osis-sb-filter-btn,
 html[data-theme="dark"] .osis-top-search.in-topnav.open .osis-sb-filter-btn,
 html[data-theme="dark"] .stg-nav-btn.active,
-html[data-theme="dark"] .feed-chip.on,
-html[data-theme="dark"] .feed-kat-pick-btn.on,
 html[data-theme="dark"] .sm-pill.active,
 html[data-theme="dark"] .vmode-filter.active {
   background: #2f2a35;

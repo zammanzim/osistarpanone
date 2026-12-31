@@ -469,21 +469,39 @@ export function KegiatanSection() {
           </div>
         ) : (
           items.map((item) => (
-            <div className="bento-block" key={item.id} data-kegiatan-id={item.id}>
+            <article className="bento-block album" key={item.id} data-kegiatan-id={item.id}>
               <div className="bento-meta">
-                <h4
-                  contentEditable={bolehEdit}
-                  suppressContentEditableWarning
-                  spellCheck={false}
-                  data-ph="Judul Kegiatan"
-                  onBlur={(e) => {
-                    if (bolehEdit) {
-                      void handleUpdateText(item, "judul", e.currentTarget.textContent || "");
-                    }
-                  }}
-                >
-                  {item.judul}
-                </h4>
+                <div className="album-heading">
+                  <h3
+                    contentEditable={bolehEdit}
+                    suppressContentEditableWarning
+                    spellCheck={false}
+                    data-ph="Judul Kegiatan"
+                    onBlur={(e) => {
+                      if (bolehEdit) {
+                        void handleUpdateText(item, "judul", e.currentTarget.textContent || "");
+                      }
+                    }}
+                  >
+                    {item.judul}
+                  </h3>
+                  {(item.badge || bolehEdit) && (
+                    <span
+                      className="bento-badge"
+                      contentEditable={bolehEdit}
+                      suppressContentEditableWarning
+                      spellCheck={false}
+                      data-ph="BADGE"
+                      onBlur={(e) => {
+                        if (bolehEdit) {
+                          void handleUpdateText(item, "badge", e.currentTarget.textContent || "");
+                        }
+                      }}
+                    >
+                      {item.badge || ""}
+                    </span>
+                  )}
+                </div>
                 {(item.deskripsi || bolehEdit) && (
                   <p
                     contentEditable={bolehEdit}
@@ -520,35 +538,25 @@ export function KegiatanSection() {
               </div>
 
               <div className="bento-grid">
-                {(item.fotos || []).map((f, idx) => {
+                {item.fotos.slice(0, bolehEdit ? undefined : 4).map((f, idx) => {
                   const path = getMediaPath(f);
                   return (
                     <div
                       key={`${item.id}-${idx}-${path}`}
                       className="item"
                       data-foto-idx={idx}
-                      onClick={() => openLightbox(item.id, idx)}
                     >
-                      <MediaThumb path={path} alt={item.judul || "Kegiatan"} />
-                      {idx === 0 && (item.badge || bolehEdit) && (
-                        <span
-                          className="bento-badge"
-                          contentEditable={bolehEdit}
-                          suppressContentEditableWarning
-                          spellCheck={false}
-                          data-ph="BADGE"
-                          onClick={(e) => {
-                            if (bolehEdit) e.stopPropagation();
-                          }}
-                          onBlur={(e) => {
-                            if (bolehEdit) {
-                              void handleUpdateText(item, "badge", e.currentTarget.textContent || "");
-                            }
-                          }}
-                        >
-                          {item.badge || ""}
-                        </span>
-                      )}
+                      <button
+                        type="button"
+                        className="album-open"
+                        aria-label={`Buka ${item.judul}, media ${idx + 1} dari ${item.fotos.length}`}
+                        onClick={() => openLightbox(item.id, idx)}
+                      >
+                        <MediaThumb path={path} alt={getMediaCaption(f) || item.judul} className="mini" />
+                        {!bolehEdit && idx === 3 && item.fotos.length > 4 && (
+                          <span className="album-more">+{item.fotos.length - 4}</span>
+                        )}
+                      </button>
                       {bolehEdit && (
                         <button
                           type="button"
@@ -566,7 +574,7 @@ export function KegiatanSection() {
                   );
                 })}
               </div>
-            </div>
+            </article>
           ))
         )}
 
